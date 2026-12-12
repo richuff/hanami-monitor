@@ -12,6 +12,7 @@ import {
   ArrowUpRight,
   Network,
 } from 'lucide-react'
+import { RichSortableTable, type SortableColumn } from './rui'
 
 export type Status = 'ok' | 'error' | 'degraded' | 'down'
 export type Kind = 'host' | 'docker' | 'node' | 'remote' | 'push' | 'http' | 'tcp'
@@ -39,6 +40,7 @@ export type Source = {
   icon: string
   container: string
   tags: string[]
+  staleAfter?: number
   enabled: boolean
   interval: number
   secured: boolean
@@ -98,11 +100,38 @@ export type State = {
   recent: Entry[]
   events: { id: number; time: number; level: string; content: string }[]
 }
+export type StorageSourceRow = {
+  id: string
+  name: string
+  kind: Kind
+  group: string
+  enabled: boolean
+  count: number
+  bytes: number
+  oldest: number | null
+  newest: number | null
+}
+export type StorageInfo = {
+  dbBytes: number
+  walBytes: number
+  totalBytes: number
+  payloadBytes: number
+  payloadLimit: number
+  samples: number
+  sampleLimit: number
+  points: number
+  events: number
+  retention: number
+  oldest: number | null
+  newest: number | null
+  sources: StorageSourceRow[]
+}
 export type Modal =
   | { kind: 'new' | 'alerts' | 'protocol' | 'search' }
   | { kind: 'container'; container: Container }
   | { kind: 'source' | 'edit'; id: string }
   | { kind: 'record'; id: number }
+  | { kind: 'compare'; ids: [number, number] }
   | { kind: 'confirm'; title: string; description: string; action: () => Promise<unknown>; danger?: boolean }
 export type Page = 'overview' | 'host' | 'systems' | 'records' | 'events' | 'settings'
 export const pages: Record<Page, string> = {
@@ -146,18 +175,21 @@ export const intervals: Record<number, string> = {
   900: '15 分钟',
   3600: '1 小时',
 }
-export const format = (n: number) => Number(n.toFixed(n < 10 ? 2 : 1)).toString()
-export const bytes = (n: number | null) => {
-  if (n == null) return '—'
+export const format = (n: number) => (Number.isFinite(n) ? Number(n.toFixed(n < 10 ? 2 : 1)).toString() : '—')
+export const bytes = (n: number | null | undefined) => {
+  if (n == null || !Number.isFinite(n)) return '—'
+  const sign = n < 0 ? '-' : ''
+  let val = Math.abs(n)
   const b = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
   let i = 0
-  while (n >= 1024 && i < b.length - 1) {
-    n /= 1024
+  while (val >= 1024 && i < b.length - 1) {
+    val /= 1024
     i++
   }
-  return format(n) + ' ' + b[i]
+  return sign + format(val) + ' ' + b[i]
 }
-export function duration(n: number) {
+export function duration(n: number | null | undefined) {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return '—'
   const days = Math.floor(n / 86400),
     hrs = Math.floor(n / 3600) % 24,
     mins = Math.floor(n / 60) % 60
@@ -182,14 +214,12 @@ export function time(t: number | null, mode: 'full' | 'short' | 'clock' = 'full'
   )
 }
 export const ms = (n: number) => (n === 0 ? '<1 ms' : n + ' ms')
-export const statusOf = (s: Source, now: number) =>
-  !s.enabled
-    ? 'paused'
-    : !s.status
-      ? 'pending'
-      : now - (s.time || 0) > s.interval * 1000 + 15000
-        ? 'stale'
-        : s.status
+export const statusOf = (s: Source, now: number) => {
+  if (!s.enabled) return 'paused'
+  if (!s.status) return 'pending'
+  const limitMs = s.staleAfter && s.staleAfter > 0 ? s.staleAfter * 1000 : s.interval * 1000 + 15000
+  return now - (s.time || 0) > limitMs ? 'stale' : s.status
+}
 export const sourceTitle = (s: Source) => (s.url ? new URL(s.url).host : s.message || kinds[s.kind])
 
 export function entryHref(raw: string) {
@@ -406,42 +436,91 @@ export function CollectButton({ id, small = false }: { id?: string; small?: bool
     </button>
   )
 }
-export function Table({ rows }: { rows: Entry[] }) {
+export function Table({
+  rows,
+  selectedIds,
+  onToggleId,
+  onToggleAll,
+}: {
+  rows: Entry[]
+  selectedIds?: ReadonlySet<string | number>
+  onToggleId?: (id: number) => void
+  onToggleAll?: (checked: boolean) => void
+}) {
   const { open } = useApp()
   if (!rows.length) return <Empty>暂无匹配的采集记录</Empty>
+  const columns: SortableColumn<Entry>[] = [
+    {
+      key: 'name',
+      title: '系统名称',
+      sortable: true,
+      sortValue: (r) => r.name,
+      render: (r) => (
+        <span className="with-icon">
+          <SourceIcon kind={r.kind} />
+          {r.name}
+        </span>
+      ),
+    },
+    {
+      key: 'trigger',
+      title: '采集方式',
+      sortable: true,
+      sortValue: (r) => triggers[r.trigger] || r.trigger,
+      render: (r) => triggers[r.trigger] || r.trigger,
+    },
+    {
+      key: 'status',
+      title: '状态',
+      sortable: true,
+      sortValue: (r) => r.status,
+      render: (r) => <Badge status={r.status} />,
+    },
+    {
+      key: 'elapsed',
+      title: '耗时',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.elapsed,
+      render: (r) => <span className="mono-cell">{ms(r.elapsed)}</span>,
+    },
+    {
+      key: 'time',
+      title: '采集时间',
+      sortable: true,
+      sortValue: (r) => r.time,
+      render: (r) => <span className="mono-cell">{time(r.time)}</span>,
+    },
+    {
+      key: 'action',
+      title: '操作',
+      align: 'right',
+      render: (r) => (
+        <button
+          type="button"
+          className="link"
+          onClick={(e) => {
+            e.stopPropagation()
+            open({ kind: 'record', id: r.id })
+          }}
+        >
+          查看详情
+        </button>
+      ),
+    },
+  ]
   return (
-    <div className="table-wrap">
-      <table className="records">
-        <thead>
-          <tr>
-            {['系统名称', '采集方式', '状态', '耗时', '采集时间', '操作'].map((label) => (
-              <th key={label}>{label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} onClick={() => open({ kind: 'record', id: r.id })}>
-              <td>
-                <span className="with-icon">
-                  <SourceIcon kind={r.kind} />
-                  {r.name}
-                </span>
-              </td>
-              <td>{triggers[r.trigger]}</td>
-              <td>
-                <Badge status={r.status} />
-              </td>
-              <td>{ms(r.elapsed)}</td>
-              <td>{time(r.time)}</td>
-              <td>
-                <button className="link">查看详情</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <RichSortableTable
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.id}
+      tableClassName="records"
+      onRowClick={(r) => open({ kind: 'record', id: r.id })}
+      selectedKeys={selectedIds}
+      onToggleRow={onToggleId ? (k) => onToggleId(Number(k)) : undefined}
+      onToggleAll={onToggleAll}
+      checkLabel={(r) => '选择记录 #' + r.id}
+    />
   )
 }
 export function SaveError({ msg }: { msg: string }) {

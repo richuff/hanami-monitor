@@ -102,6 +102,9 @@ export function metadata(body, previous = {}) {
     tags.some((t) => typeof t !== 'string' || !t.trim() || t.length > 20)
   )
     throw new Fault('最多 10 个标签，每个 1–20 字')
+  const rawStale = body.staleAfter === undefined ? (previous.staleAfter ?? 0) : Number(body.staleAfter)
+  if (!Number.isInteger(rawStale) || (rawStale !== 0 && (rawStale < 30 || rawStale > 86400)))
+    throw new Fault('超时告警阈值需为 0（自动）或 30–86400 秒')
   return {
     entryUrl,
     pinned,
@@ -109,6 +112,7 @@ export function metadata(body, previous = {}) {
     icon: field('icon', 12),
     container: field('container', 128),
     tags: [...new Set(tags.map((t) => t.trim()))],
+    staleAfter: rawStale,
   }
 }
 

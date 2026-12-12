@@ -21,6 +21,7 @@ import {
 
 import { Docker } from './docker'
 import type { Container } from './lib'
+import { RichSortableTable, RuiProgress, type SortableColumn } from './rui'
 export function Facts({ rows }: { rows: Record<string, string | number | undefined> }) {
   return (
     <dl className="facts">
@@ -33,35 +34,41 @@ export function Facts({ rows }: { rows: Record<string, string | number | undefin
     </dl>
   )
 }
-function Processes({ list, pid }: { list: { pid: number; rss: number; threads: number }[]; pid: number }) {
+type ProcRow = { pid: number; rss: number; threads: number }
+function Processes({ list, pid }: { list: ProcRow[]; pid: number }) {
+  const columns: SortableColumn<ProcRow>[] = [
+    { key: 'pid', title: '进程 ID', sortable: true, sortValue: (r) => r.pid, render: (r) => <span className="mono-cell">{r.pid}</span> },
+    {
+      key: 'role',
+      title: '运行时',
+      sortable: true,
+      sortValue: (r) => (pid === r.pid ? '花见服务' : 'Node.js'),
+      render: (r) => (pid === r.pid ? '花见服务' : 'Node.js'),
+    },
+    {
+      key: 'threads',
+      title: '线程',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.threads,
+      render: (r) => <span className="mono-cell">{r.threads}</span>,
+    },
+    {
+      key: 'rss',
+      title: '常驻内存',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.rss,
+      render: (r) => <span className="mono-cell">{bytes(r.rss)}</span>,
+    },
+  ]
   return (
     <section className="panel">
       <Header title="Node.js 进程">
         <small>同一用户下按内存排序，最多 100 项</small>
       </Header>
       {list.length ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>进程 ID</th>
-                <th>运行时</th>
-                <th>线程</th>
-                <th>常驻内存</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((row) => (
-                <tr key={row.pid}>
-                  <td>{row.pid}</td>
-                  <td>{pid === row.pid ? '花见服务' : 'Node.js'}</td>
-                  <td>{row.threads}</td>
-                  <td>{bytes(row.rss)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <RichSortableTable columns={columns} rows={list} rowKey={(r) => r.pid} striped />
       ) : (
         <Empty>暂无可读取的进程</Empty>
       )}
@@ -104,9 +111,11 @@ function Runtime({ source: s }: { source: Source }) {
                 {title}
               </span>
               <strong>{format(n)}%</strong>
-              <div>
-                <i style={{ width: n + '%' }} />
-              </div>
+              <RuiProgress
+                percent={n}
+                showText={false}
+                status={n >= 85 ? 'danger' : n >= 70 ? 'warning' : 'default'}
+              />
               <small>{note}</small>
             </div>
           ))}

@@ -11,6 +11,7 @@ import {
   Settings,
   Sun,
   Moon,
+  Wind,
   Bell,
   RefreshCw,
   Menu,
@@ -39,8 +40,30 @@ import { Overview } from './overview'
 import { Host } from './host'
 import { Modals, Systems } from './systems'
 import { Records, Events, Settings as Preferences } from './history'
+import { RuiTooltipProvider } from './rui'
+import './vendor/richuff-ui/richuff-ui.css'
 import './style.css'
 import './operations.css'
+import './hanami-rui.css'
+
+function GlobalPetals() {
+  return (
+    <div className="petals global-petals" aria-hidden="true">
+      {Array.from({ length: 26 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: ((i * 41) % 98) + 2 + '%',
+            animationDelay: -((i * 5.73) % 14) + 's',
+            animationDuration: 9 + (i % 7) * 1.4 + 's',
+          }}
+        >
+          <i style={{ animationDelay: -i + 's', animationDuration: 3 + (i % 5) / 2 + 's' }} />
+        </span>
+      ))}
+    </div>
+  )
+}
 
 const views = {
   overview: Overview,
@@ -250,8 +273,9 @@ function App() {
   const View = views[page]
   const alerts = state.sources.some((s) => !['ok', 'paused'].includes(statusOf(s, state.now)))
   return (
-    <AppContext.Provider
-      value={{
+    <RuiTooltipProvider>
+      <AppContext.Provider
+        value={{
         state,
         modal,
         open,
@@ -354,6 +378,15 @@ function App() {
               <RefreshCw size={17} className={updating ? 'spin' : ''} />
             </button>
             <i className="divider" />
+            <button
+              className="icon wind-toggle"
+              title={petals ? '关闭全局落花' : '开启全局落花'}
+              aria-label={petals ? '关闭落花' : '开启落花'}
+              aria-pressed={petals}
+              onClick={() => setPetals(!petals)}
+            >
+              <Wind size={17} />
+            </button>
             <button className="icon" title="切换主题" aria-label="切换主题" onClick={() => setDark(!dark)}>
               {dark ? <Sun /> : <Moon />}
             </button>
@@ -372,9 +405,11 @@ function App() {
           </main>
         </div>
       </div>
+      {petals && <GlobalPetals />}
       <Modals />
       {message && <Toast message={message} />}
     </AppContext.Provider>
+    </RuiTooltipProvider>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

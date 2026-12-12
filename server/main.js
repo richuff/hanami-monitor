@@ -145,9 +145,21 @@ async function api(req, res, url) {
       })
     if (route === '/api/settings/export') return send(res, monitor.exportConfig())
     if (route === '/api/events/export') return send(res, monitor.exportEvents())
+    if (route === '/api/storage') return send(res, monitor.storage())
+    if (route === '/api/storage/backup') {
+      res.setHeader('Content-Disposition', 'attachment; filename="hanami-backup.json"')
+      return send(res, monitor.exportBackup())
+    }
     if (route === '/api/state') return send(res, monitor.state(Number(params.minutes), Number(params.day)))
     if (route === '/api/records') return send(res, monitor.records(params))
     if (route === '/api/export') {
+      if (params.format === 'csv') {
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="hanami-records.csv"',
+        })
+        return res.end(monitor.recordsCsv(params))
+      }
       res.setHeader('Content-Disposition', 'attachment; filename="hanami-records.json"')
       return send(res, monitor.records(params, true).rows)
     }
@@ -159,11 +171,13 @@ async function api(req, res, url) {
   }
   if (method === 'POST' && route === '/api/collect') return send(res, await monitor.collectAll())
   if (method === 'POST' && route === '/api/systems/batch') return send(res, await monitor.batch(body))
+  if (method === 'POST' && route === '/api/storage/prune') return send(res, monitor.pruneNow())
+  if (method === 'POST' && route === '/api/storage/vacuum') return send(res, monitor.vacuum())
   if (method === 'POST' && route === '/api/docker') {
     await monitor.control(body.id, body.action, body.group)
     return send(res, { ok: true })
   }
-  const match = route.match(/^\/api\/systems(?:\/([a-z0-9-]+)(?:\/(enable|collect|history))?)?$/)
+  const match = route.match(/^\/api\/systems(?:\/([a-z0-9-]+)(?:\/(enable|collect|history|clear))?)?$/)
   if (match) {
     const [, id, operation] = match
     if (!operation && ((!id && method === 'POST') || (id && method === 'PUT'))) {
@@ -181,8 +195,9 @@ async function api(req, res, url) {
       if (body.enabled && monitor.source(id).kind !== 'push') await monitor.collect(id, 'setup')
       return send(res, { ok: true })
     }
-    if (operation === 'history' && method === 'GET') return send(res, monitor.history(id))
+    if (operation === 'history' && method === 'GET') return send(res, monitor.history(id, params.limit))
     if (operation === 'collect' && method === 'POST') return send(res, await monitor.collect(id))
+    if (operation === 'clear' && method === 'POST') return send(res, monitor.clearSamples(id))
   }
   throw new Fault('接口不存在', 404)
 }

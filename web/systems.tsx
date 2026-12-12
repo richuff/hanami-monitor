@@ -10,6 +10,7 @@ import {
   Clipboard,
   Search,
   Download,
+  Eraser,
 } from 'lucide-react'
 import {
   useApp,
@@ -42,6 +43,7 @@ import {
 import { Facts } from './host'
 import { ContainerDrawer } from './docker'
 import { CommandMenu } from './search'
+import { CompareRecordsDialog, TelemetryDashboard, type HistoryReading } from './telemetry'
 
 function Manage({ s }: { s: Source }) {
   const { open, refresh, notify } = useApp()
@@ -109,13 +111,18 @@ export function Systems() {
       (!filter || statusOf(s, state.now) === filter),
   )
   const selected = list.filter((s) => checked.includes(s.id))
-  function batch(action: 'pause' | 'resume' | 'collect') {
-    const title = { pause: '批量暂停', resume: '批量恢复', collect: '立即采集' }[action]
+  function batch(action: 'pause' | 'resume' | 'collect' | 'delete') {
+    const title = { pause: '批量暂停', resume: '批量恢复', collect: '立即采集', delete: '批量删除' }[action]
     const targets = selected.filter((s) =>
-      action === 'collect' ? s.kind !== 'push' : s.enabled === (action === 'pause'),
+      action === 'collect'
+        ? s.kind !== 'push'
+        : action === 'delete'
+          ? !builtIn(s.kind)
+          : s.enabled === (action === 'pause'),
     )
     open({
       kind: 'confirm',
+      danger: action === 'delete',
       title,
       description:
         '对 ' +
@@ -124,7 +131,8 @@ export function Systems() {
         title +
         '」？' +
         targets.map((s) => s.name).join('、') +
-        (targets.length < selected.length ? '。其余已符合目标状态或无需拉取，已跳过。' : ''),
+        (action === 'delete' ? '。此操作会同时删除历史样本且无法撤销。' : '') +
+        (targets.length < selected.length ? ' 其余已符合目标状态、不可删除或无需拉取，已跳过。' : ''),
       action: async () => {
         const result = await request<{ count: number; failed: number }>('systems/batch', 'POST', {
           ids: targets.map((s) => s.id),
@@ -133,7 +141,10 @@ export function Systems() {
         select([])
         await refresh()
         notify(
-          '已处理 ' + result.count + ' 个系统' + (result.failed ? '，' + result.failed + ' 个采集失败' : ''),
+          (action === 'delete' ? '已删除 ' : '已处理 ') +
+            result.count +
+            ' 个系统' +
+            (result.failed ? '，' + result.failed + ' 个采集失败' : ''),
           !!result.failed,
         )
       },
@@ -227,6 +238,13 @@ export function Systems() {
               onClick={() => batch('collect')}
             >
               批量采集
+            </button>
+            <button
+              className="btn compact"
+              disabled={!selected.some((s) => !builtIn(s.kind))}
+              onClick={() => batch('delete')}
+            >
+              批量删除
             </button>
           </div>
         )}
@@ -323,6 +341,7 @@ function Edit({ s }: { s?: Source }) {
   const [name, setName] = useState(s?.name || ''),
     [url, setUrl] = useState(s?.url || ''),
     [interval, setInterval] = useState(s?.interval || 60),
+    [staleAfter, setStaleAfter] = useState(s?.staleAfter ?? 0),
     [token, setToken] = useState('')
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -348,6 +367,7 @@ function Edit({ s }: { s?: Source }) {
           group,
           container,
           icon,
+          staleAfter,
           tags: tags
             .split(/[,，]/)
             .map((t) => t.trim())
@@ -487,6 +507,20 @@ function Edit({ s }: { s?: Source }) {
             </datalist>
           </label>
         </div>
+        {s?.kind === 'push' && (
+          <label>
+            上报超时告警阈值（秒）
+            <input
+              type="number"
+              min={0}
+              max={86400}
+              step={1}
+              value={staleAfter}
+              onChange={(e) => setStaleAfter(Math.max(0, Math.min(86400, Number(e.target.value) || 0)))}
+            />
+            <small>填 0 表示自动（期望周期 + 15 秒）；自定义范围 30–86400 秒，超时后标记为「已过期」并触发提醒。</small>
+          </label>
+        )}
         <label>
           系统入口
           <input
@@ -684,9 +718,29 @@ function MetricChart({ s }: { s: Source }) {
   )
 }
 function SourceDetail({ s }: { s: Source }) {
-  const { state, go } = useApp()
+  const { state, go, open, refresh, notify } = useApp()
+  const [sampleLimit, setSampleLimit] = useState(60)
+  const { value: latest } = useData<Detail>(s.last ? 'records/' + s.last : '', s.last || 0, true)
+  const { value: history } = useData<HistoryReading[]>(
+    s.last ? 'systems/' + s.id + '/history?limit=' + sampleLimit : '',
+    s.last || 0,
+    true,
+  )
+  function clearHistory() {
+    open({
+      kind: 'confirm',
+      danger: true,
+      title: '清空历史样本',
+      description: '确定清空「' + s.name + '」的全部历史采样快照吗？系统本身的配置将被保留，此操作不可撤销。',
+      action: async () => {
+        const res = await request<{ removed: number }>('systems/' + s.id + '/clear', 'POST')
+        await refresh()
+        notify('已清空 ' + res.removed + ' 条历史样本')
+      },
+    })
+  }
   return (
-    <Dialog title="系统详情">
+    <Dialog title="系统详情" className="dialog-wide">
       <div className="stack">
         <div className="sys-title">
           <SourceIcon kind={s.kind} icon={s.icon} />
@@ -702,6 +756,9 @@ function SourceDetail({ s }: { s: Source }) {
             ...(s.container && { 关联容器: s.container }),
             ...(s.url && { 采集接口: s.url }),
             定时采集: s.enabled ? '每 ' + intervals[s.interval] : '已暂停',
+            ...(s.kind === 'push'
+              ? { 超时告警阈值: s.staleAfter && s.staleAfter > 0 ? s.staleAfter + ' 秒' : '自动（周期 + 15 秒）' }
+              : {}),
             最近采集: time(s.time),
             耗时: s.time ? ms(s.elapsed) : '—',
             ...(s.kind === 'remote' ? { 令牌: s.secured ? '已配置' : '未配置' } : {}),
@@ -709,6 +766,12 @@ function SourceDetail({ s }: { s: Source }) {
         />
         {s.last && (
           <>
+            <TelemetryDashboard
+              payload={latest?.payload}
+              history={history}
+              sampleLimit={sampleLimit}
+              onSampleLimitChange={setSampleLimit}
+            />
             <MetricChart s={s} />
             <Snapshot id={s.last} />
           </>
@@ -720,6 +783,12 @@ function SourceDetail({ s }: { s: Source }) {
           {builtIn(s.kind) && (
             <button className="link" onClick={() => go('host', s.id)}>
               本机监控
+            </button>
+          )}
+          {s.last && (
+            <button className="link danger" onClick={clearHistory}>
+              <Eraser size={14} />
+              清空历史样本
             </button>
           )}
           <div className="push">
@@ -753,15 +822,13 @@ function Snapshot({ id, full = false }: { id: number; full?: boolean }) {
         </>
       )}
       {r.message && <div className={r.status === 'ok' ? 'notice' : 'notice warn'}>{r.message}</div>}
-      {r.payload &&
-        (full ? (
+      {full && r.payload && <TelemetryDashboard payload={r.payload} />}
+      {r.payload && (
+        <details>
+          <summary>原始快照</summary>
           <Json value={r.payload} />
-        ) : (
-          <details>
-            <summary>原始快照</summary>
-            <Json value={r.payload} />
-          </details>
-        ))}
+        </details>
+      )}
     </>
   )
 }
@@ -830,9 +897,10 @@ export function Modals() {
   }
   if (m.kind === 'new') return <Edit />
   if (m.kind === 'protocol') return <Protocol />
+  if (m.kind === 'compare') return <CompareRecordsDialog ids={m.ids} />
   if (m.kind === 'record')
     return (
-      <Dialog title="采集详情">
+      <Dialog title="采集详情" className="dialog-wide">
         <div className="stack">
           <Snapshot id={m.id} full />
         </div>

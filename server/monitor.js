@@ -119,11 +119,13 @@ export function createMonitor({
       point.swap?.percent ?? null,
     )
     if (source('host').enabled) notifier.resources(point)
-    const overdue = all(
-      base + " WHERE s.kind='push' AND s.enabled=1 AND h.time+s.interval*1000+15000<?",
-      Date.now(),
-    )
-    for (const s of overdue) notifier.stale(s)
+    const now = Date.now()
+    const pushRows = all(base + " WHERE s.kind='push' AND s.enabled=1 AND h.time IS NOT NULL")
+    for (const s of pushRows) {
+      const meta = metadata({}, JSON.parse(s.meta))
+      const limitMs = meta.staleAfter > 0 ? meta.staleAfter * 1000 : s.interval * 1000 + 15000
+      if (s.time + limitMs < now) notifier.stale(s)
+    }
   }
   const base =
     'SELECT s.*,h.status,h.message,h.time,h.elapsed FROM sources s LEFT JOIN samples h ON s.last=h.id'
@@ -344,13 +346,21 @@ export function createMonitor({
       !ids.length ||
       ids.length > 50 ||
       ids.some((id) => typeof id !== 'string') ||
-      !['pause', 'resume', 'collect'].includes(action)
+      !['pause', 'resume', 'collect', 'delete'].includes(action)
     )
       throw new Fault('请选择系统及批量操作')
     const rows = [...new Set(ids)].map((id) => (action === 'collect' ? source(id) : writable(id)))
     const targets = rows.filter((s) =>
-      action === 'collect' ? s.kind !== 'push' : !!s.enabled === (action === 'pause'),
+      action === 'collect'
+        ? s.kind !== 'push'
+        : action === 'delete'
+          ? !Object.hasOwn(builtins, s.kind)
+          : !!s.enabled === (action === 'pause'),
     )
+    if (action === 'delete') {
+      for (const s of targets) remove(s.id)
+      return { count: targets.length, skipped: rows.length - targets.length, failed: 0 }
+    }
     if (action !== 'collect') for (const s of targets) enable(s.id, action === 'resume')
     const results =
       action === 'pause'
@@ -365,6 +375,94 @@ export function createMonitor({
       skipped: rows.length - targets.length,
       failed: results.filter((r) => r.status === 'error').length,
     }
+  }
+  function clearSamples(id) {
+    const s = writable(id)
+    const removed = Number(run('DELETE FROM samples WHERE source=?', id).changes || 0)
+    run('UPDATE sources SET last=NULL WHERE id=?', id)
+    event('已清空历史样本 · ' + [s.name, s.kind, id, removed + ' 条'].join(' · '), 'warn')
+    return { ok: true, id, removed }
+  }
+  function fileSize(name) {
+    try {
+      return fs.statSync(path.join(dir, name)).size
+    } catch {
+      return 0
+    }
+  }
+  function storage() {
+    const dbBytes = fileSize('hanami.sqlite')
+    const walBytes = fileSize('hanami.sqlite-wal')
+    const shmBytes = fileSize('hanami.sqlite-shm')
+    const sampleStat = one(
+      'SELECT count(*) AS n, COALESCE(sum(length(CAST(payload AS BLOB))),0) AS bytes, min(time) AS oldest, max(time) AS newest FROM samples',
+    )
+    const points = one('SELECT count(*) AS n FROM points').n
+    const events = one('SELECT count(*) AS n FROM events').n
+    const perSource = all(
+      'SELECT s.id,s.name,s.kind,s.enabled,s.meta,count(h.id) AS count,COALESCE(sum(length(CAST(h.payload AS BLOB))),0) AS bytes,min(h.time) AS oldest,max(h.time) AS newest FROM sources s LEFT JOIN samples h ON h.source=s.id GROUP BY s.id ORDER BY bytes DESC, count DESC, s.rowid ASC',
+    ).map(({ meta, enabled, ...row }) => ({
+      ...row,
+      enabled: !!enabled,
+      group: metadata({}, JSON.parse(meta)).group,
+    }))
+    return {
+      dbBytes,
+      walBytes,
+      totalBytes: dbBytes + walBytes + shmBytes,
+      payloadBytes: Number(sampleStat.bytes || 0),
+      payloadLimit: 268435456,
+      samples: Number(sampleStat.n || 0),
+      sampleLimit: 50000,
+      points: Number(points || 0),
+      events: Number(events || 0),
+      retention: config.retention,
+      oldest: sampleStat.oldest || null,
+      newest: sampleStat.newest || null,
+      sources: perSource,
+    }
+  }
+  function pruneNow() {
+    const before = one('SELECT count(*) AS n FROM samples').n
+    prune()
+    const remaining = one('SELECT count(*) AS n FROM samples').n
+    const removed = Math.max(0, before - remaining)
+    event('已执行过期数据清理 · 清理 ' + removed + ' 条样本')
+    return { ok: true, removed, remaining, storage: storage() }
+  }
+  function vacuum() {
+    const before = storage().totalBytes
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE); VACUUM;')
+    const after = storage().totalBytes
+    event('已执行数据库 VACUUM 压缩')
+    return { ok: true, before, after, storage: storage() }
+  }
+  function exportBackup() {
+    const cfg = exportConfig()
+    const samples = all(
+      'SELECT id,source,time,trigger,elapsed,status,message,payload FROM samples ORDER BY id DESC LIMIT 10000',
+    ).map((r) => ({ ...r, payload: JSON.parse(r.payload) }))
+    const events = all('SELECT * FROM events ORDER BY id DESC LIMIT 1000')
+    event('已导出全量归档包 · ' + samples.length + ' 条样本')
+    return { version: 1, exportedAt: new Date().toISOString(), config: cfg, samples, events }
+  }
+  function recordsCsv(params) {
+    const { rows } = records(params, true)
+    const esc = (raw) => {
+      let s = raw == null ? '' : String(raw)
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+    }
+    const header = ['ID', '系统名称', '系统ID', '类型', '采集方式', '状态', '耗时(ms)', '采集时间', '消息']
+    const lines = [
+      header.map(esc).join(','),
+      ...rows.map((r) =>
+        [r.id, r.name, r.source, r.kind, r.trigger, r.status, r.elapsed, new Date(r.time).toISOString(), r.message]
+          .map(esc)
+          .join(','),
+      ),
+    ]
+    return '\uFEFF' + lines.join('\r\n') + '\r\n'
   }
   function exportConfig() {
     const systems = all('SELECT id,kind,name,url,interval,enabled,meta FROM sources ORDER BY rowid').map(
@@ -517,11 +615,13 @@ export function createMonitor({
     }
     return { version: 1, status, message: 'Hanami Monitor', metrics, data }
   }
-  function history(id) {
+  function history(id, limit = 60) {
     source(id)
+    const max = Math.max(1, Math.min(240, Math.floor(Number(limit) || 60)))
     return all(
-      "SELECT time,elapsed,status,json_extract(payload,'$.metrics') AS metrics FROM samples WHERE source=? ORDER BY id DESC LIMIT 60",
+      "SELECT time,elapsed,status,json_extract(payload,'$.metrics') AS metrics FROM samples WHERE source=? ORDER BY id DESC LIMIT ?",
       id,
+      max,
     )
       .reverse()
       .map(({ metrics, ...s }) => ({ ...s, metrics: JSON.parse(metrics) || {} }))
@@ -609,8 +709,14 @@ export function createMonitor({
     enable,
     remove,
     records,
+    recordsCsv,
     detail,
     history,
+    clearSamples,
+    storage,
+    pruneNow,
+    vacuum,
+    exportBackup,
     publish,
     state,
     configure,

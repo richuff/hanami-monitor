@@ -8,8 +8,8 @@ import {
   Layers,
   MemoryStick,
   Plus,
-  Wind,
 } from 'lucide-react'
+import { PushOverviewStrip } from './telemetry'
 import {
   useApp,
   Header,
@@ -57,7 +57,7 @@ function Shortcuts() {
 }
 
 function Panorama() {
-  const { state, open, petals, setPetals } = useApp()
+  const { state, open } = useApp()
   const hour = new Date().getHours()
   const greeting =
     hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
@@ -66,22 +66,6 @@ function Panorama() {
   return (
     <section className="panorama">
       <div className="scenery" />
-      {petals && (
-        <div className="petals" aria-hidden="true">
-          {Array.from({ length: 30 }, (_, i) => (
-            <span
-              key={i}
-              style={{
-                left: ((i * 47) % 102) + 7 + '%',
-                animationDelay: -((i * 7.392) % 12) + 's',
-                animationDuration: 7 + (i % 7) + 's',
-              }}
-            >
-              <i style={{ animationDelay: -i + 's', animationDuration: 2.8 + (i % 5) / 2 + 's' }} />
-            </span>
-          ))}
-        </div>
-      )}
       <div className="greeting">
         <h1>
           {greeting}，{state.config.name}
@@ -101,15 +85,6 @@ function Panorama() {
           <CollectButton />
         </div>
       </div>
-      <button
-        className="wind icon"
-        title={petals ? '关闭落花' : '开启落花'}
-        aria-label={petals ? '关闭落花' : '开启落花'}
-        aria-pressed={petals}
-        onClick={() => setPetals(!petals)}
-      >
-        <Wind size={17} />
-      </button>
     </section>
   )
 }
@@ -417,6 +392,7 @@ export function Overview() {
       <Panorama />
       <Shortcuts />
       <Stats />
+      <PushOverviewStrip />
       <div className="split overview-split">
         <Trend />
         <section className="panel status-panel">

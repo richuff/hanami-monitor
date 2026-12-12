@@ -186,6 +186,10 @@ test('separate read token cannot read Docker logs, settings or perform mutations
     fetch(url + '/api/' + route, { method, headers: { 'x-hanami': '1', authorization: 'Bearer ' + key } })
   assert.equal((await read('state')).status, 200)
   assert.equal((await read('settings/export')).status, 403)
+  assert.equal((await read('storage')).status, 403)
+  assert.equal((await read('storage/backup')).status, 403)
+  assert.equal((await read('storage/prune', 'POST')).status, 403)
+  assert.equal((await read('storage/vacuum', 'POST')).status, 403)
   assert.equal((await read('docker/' + 'a'.repeat(64) + '/logs')).status, 403)
   assert.equal((await read('collect', 'POST')).status, 403)
 })
@@ -307,4 +311,54 @@ test('push silence is detected during resource sampling and cooldown survives mo
   next.sample()
   await next.close()
   assert.equal(messages.length, 2)
+})
+
+test('storage stats, prune, vacuum, single-system clear, secret-free backup, CSV export, batch delete and custom staleAfter', async (t) => {
+  const dir = temp(t)
+  const m = createMonitor({ dir })
+  t.after(() => m.close())
+  for (let i = 0; i < 4; i++) {
+    m.ingest({
+      id: 'traffic-ledger',
+      name: '本机 Clash 代理流量',
+      interval: 60,
+      version: 1,
+      status: 'ok',
+      message: '=SUM(A1) 正常上报 #' + i,
+      metrics: { proxy_down_rate_bps: 1024 * (i + 1), proxy_today_mb: 12.5 + i },
+      data: { node: 'HK-01', topHosts: [{ host: 'github.com', up: 100, down: 500, total: 600 }] },
+    })
+  }
+  m.save('traffic-ledger', { name: '本机 Clash 代理流量', interval: 60, staleAfter: 180, group: '代理网络' })
+  assert.equal(m.history('traffic-ledger', 2).length, 2)
+  assert.equal(m.history('traffic-ledger', 120).length, 4)
+
+  const info = m.storage()
+  assert.ok(info.dbBytes > 0)
+  assert.equal(info.samples, 4)
+  const ledger = info.sources.find((s) => s.id === 'traffic-ledger')
+  assert.equal(ledger.count, 4)
+  assert.equal(ledger.group, '代理网络')
+
+  const csv = m.recordsCsv({ id: 'traffic-ledger' })
+  assert.ok(csv.startsWith('\uFEFF'))
+  assert.match(csv, /'=SUM\(A1\)/)
+
+  const backup = m.exportBackup()
+  assert.equal(backup.samples.length, 4)
+  assert.doesNotMatch(JSON.stringify(backup), /vault-secret/)
+
+  const pruned = m.pruneNow()
+  assert.equal(pruned.ok, true)
+  const vac = m.vacuum()
+  assert.equal(vac.ok, true)
+
+  const cleared = m.clearSamples('traffic-ledger')
+  assert.equal(cleared.removed, 4)
+  assert.equal(m.storage().samples, 0)
+  assert.equal(m.source('traffic-ledger').last, null)
+
+  const delRes = await m.batch({ ids: ['host', 'traffic-ledger'], action: 'delete' })
+  assert.deepEqual(delRes, { count: 1, skipped: 1, failed: 0 })
+  assert.throws(() => m.source('traffic-ledger'))
 })
