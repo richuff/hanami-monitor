@@ -2,6 +2,8 @@
 
 ![花见山景](public/spring.webp)
 
+[PNG 插画](artwork/spring.png) · [SVG 矢量图](artwork/spring.svg) · [绘图源码](scripts/landscape.mjs) · [接入协议](PROTOCOL.md)
+
 面向单个管理员的自托管监控与数据采集平台。一个 Node.js 进程提供中文控制台、定时采集和 SQLite 存储。前端使用 React、TypeScript 和 Vite，运行时不需要安装第三方服务。
 
 ## 运行
