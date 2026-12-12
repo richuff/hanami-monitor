@@ -221,7 +221,7 @@ export function createMonitor({
     }
   }
 
-  function records({ id, status, page = 1, trigger }, exporting = false) {
+  function records({ id, status, page = 1, trigger, hours, q }, exporting = false) {
     const args = [],
       filters = []
     for (const [key, value] of Object.entries({ source: id, status, trigger }))
@@ -229,6 +229,16 @@ export function createMonitor({
         filters.push('h.' + key + '=?')
         args.push(value)
       }
+    if (hours) {
+      if (![1, 6, 24, 168].includes(Number(hours))) throw new Fault('不支持的时间范围')
+      filters.push('h.time>=?')
+      args.push(Date.now() - Number(hours) * 3600000)
+    }
+    if (q?.trim()) {
+      if (q.length > 80) throw new Fault('关键词最多 80 字')
+      filters.push('(instr(lower(s.name), lower(?))>0 OR instr(lower(h.message), lower(?))>0)')
+      args.push(q.trim(), q.trim())
+    }
     const from =
       ' FROM samples h JOIN sources s ON s.id=h.source' +
       (filters.length ? ' WHERE ' + filters.join(' AND ') : '')

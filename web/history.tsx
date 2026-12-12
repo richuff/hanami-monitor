@@ -32,8 +32,10 @@ export function Records() {
   const [id, setId] = useState(filter),
     [status, setStatus] = useState(''),
     [trigger, setTrigger] = useState(''),
+    [hours, setHours] = useState(''),
+    [q, setQ] = useState(''),
     [page, setPage] = useState(1)
-  const params = new URLSearchParams({ id, status, trigger, page: String(page) })
+  const params = new URLSearchParams({ id, status, trigger, hours, q, page: String(page) })
   const { value, error } = useData<{ rows: Entry[]; total: number }>('records?' + params, state.recent[0]?.id)
   const count = Math.max(1, Math.ceil((value?.total || 0) / 12))
   async function download() {
@@ -65,6 +67,31 @@ export function Records() {
       </div>
       <section className="panel">
         <div className="toolbar">
+          <input
+            type="search"
+            aria-label="搜索采集记录"
+            placeholder="搜索系统名称或消息"
+            maxLength={80}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
+          />
+          <select
+            aria-label="采集时间范围"
+            value={hours}
+            onChange={(e) => {
+              setHours(e.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="">全部时间</option>
+            <option value="1">近 1 小时</option>
+            <option value="6">近 6 小时</option>
+            <option value="24">近 24 小时</option>
+            <option value="168">近 7 天</option>
+          </select>
           <select
             aria-label="系统筛选"
             value={id}
@@ -118,6 +145,8 @@ export function Records() {
               setId('')
               setStatus('')
               setTrigger('')
+              setQ('')
+              setHours('')
               setPage(1)
             }}
           >
