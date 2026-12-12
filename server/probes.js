@@ -62,10 +62,29 @@ export function hostReport(r){
     data:{...r,hostname:os.hostname(),platform:os.platform(),release:os.release(),distribution:read('/etc/os-release').match(/^PRETTY_NAME="?([^"\n]+)/m)?.[1]||os.type(),arch:os.arch(),cpuModel:os.cpus()[0]?.model || os.arch(),load:os.loadavg().map(round)}}
 }
 
+// Read process accounting only. Arguments and environment can contain credentials.
+function nodeProcesses(){
+  if(process.platform!=='linux')return null
+  try{
+    const rows=[]
+    for(const entry of fs.readdirSync('/proc')){
+      if(!/^\d+$/.test(entry))continue
+      const file='/proc/'+entry
+      if(!['node','nodejs','MainThread'].includes(read(file+'/comm')))continue
+      const info=read(file+'/status')
+      if(Number(info.match(/^Uid:\s+(\d+)/m)?.[1])!==process.getuid())continue
+      try{
+        if(!/\/node(js)?( \(deleted\))?$/.test(fs.readlinkSync(file+'/exe')))continue
+      }catch{continue}
+      rows.push({pid:Number(entry),rss:1024*(Number(info.match(/^VmRSS:\s+(\d+)/m)?.[1])||0),threads:Number(info.match(/^Threads:\s+(\d+)/m)?.[1])||0})
+    }
+    return rows.sort((a,b)=>b.rss-a.rss).slice(0,100)
+  }catch{return null}
+}
 export function nodeReport(){
   const {rss,heapUsed,heapTotal,external}=process.memoryUsage()
   return {version:1,status:'ok',message:process.version,metrics:{rss,heapUsed,heapTotal,external,uptime:Math.round(process.uptime())},
-  data:{version:process.version,pid:process.pid,arch:process.arch,v8:process.versions.v8,openssl:process.versions.openssl,uv:process.versions.uv,sqlite:process.versions.sqlite,env:process.env.NODE_ENV||'production'}}
+  data:{processes:nodeProcesses(),version:process.version,pid:process.pid,arch:process.arch,v8:process.versions.v8,openssl:process.versions.openssl,uv:process.versions.uv,sqlite:process.versions.sqlite,env:process.env.NODE_ENV||'production'}}
 }
 
 // Use only local Unix socket calls. Do not expose inspect, logs, environment or shell commands.

@@ -22,6 +22,11 @@ function Docker({list}:{list:Container[]}){
  {state.config.allowControl?<div className="row">{c.state==='running'?<><button className="link" onClick={()=>act(c,'restart','重启')}><RefreshCw size={14}/>重启</button><button className="link danger" onClick={()=>act(c,'stop','停止')}><Square size={13}/>停止</button></>:['exited','created'].includes(c.state)?<button className="link" onClick={()=>act(c,'start','启动')}><Play size={14}/>启动</button>:c.state}</div>:'只读'}</td></tr>)}
  </tbody></table></div>}</section>
 }
+function Processes({list,pid}:{list:{pid:number,rss:number,threads:number}[],pid:number}){
+ return <section className="panel"><Header title="Node.js 进程"><small>同一用户下按内存排序，最多 100 项</small></Header>
+ {list.length?<div className="table-wrap"><table><thead><tr><th>进程 ID</th><th>运行时</th><th>线程</th><th>常驻内存</th></tr></thead>
+ <tbody>{list.map(row=><tr key={row.pid}><td>{row.pid}</td><td>{pid===row.pid?'花见服务':'Node.js'}</td><td>{row.threads}</td><td>{bytes(row.rss)}</td></tr>)}</tbody></table></div>:<Empty>暂无可读取的进程</Empty>}</section>
+}
 function Runtime({source:s}:{source:Source}){
  const {state,open}=useApp()
  const {value,error}=useData<Detail>('records/'+s.last)
@@ -50,6 +55,7 @@ function Runtime({source:s}:{source:Source}){
  <div className="panel-foot">最近快照 · {time(s.time)}{s.id==='node'?' · 当前花见服务进程':''}<button className="link" onClick={()=>open({kind:'source',id:s.id})}>查看详情</button></div>
  </section>
  {p&&docker&&<Docker list={data.containers as Container[]}/>}
+ {p&&s.id==='node'&&Array.isArray(data.processes)&&<Processes list={data.processes} pid={Number(data.pid)}/>}
  </>
 }
 export function Host(){
