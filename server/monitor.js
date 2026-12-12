@@ -159,25 +159,32 @@ export function createMonitor({
       message = err instanceof Fault || s.kind === 'docker' ? err.message : '采集失败，请检查配置和凭据'
     }
     const elapsed = Math.round(performance.now() - start)
-    const { lastInsertRowid } = run(
-      'INSERT INTO samples(source,time,trigger,elapsed,status,message,payload) VALUES(?,?,?,?,?,?,?)',
-      s.id,
-      Date.now(),
-      trigger,
-      elapsed,
-      status,
-      message,
-      json(report),
-    )
-    run('UPDATE sources SET last=? WHERE id=?', lastInsertRowid, s.id)
-    if (s.status !== status || trigger === 'manual') {
-      const label = { ok: '正常', degraded: '告警', down: '故障', error: '采集失败' }[status]
-      event(
-        s.name + ' · ' + (trigger === 'manual' ? '手动采集' : '状态更新') + ' · ' + label,
-        status === 'ok' ? 'info' : 'warn',
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const { lastInsertRowid } = run(
+        'INSERT INTO samples(source,time,trigger,elapsed,status,message,payload) VALUES(?,?,?,?,?,?,?)',
+        s.id,
+        Date.now(),
+        trigger,
+        elapsed,
+        status,
+        message,
+        json(report),
       )
+      run('UPDATE sources SET last=? WHERE id=?', lastInsertRowid, s.id)
+      if (s.status !== status || trigger === 'manual') {
+        const label = { ok: '正常', degraded: '告警', down: '故障', error: '采集失败' }[status]
+        event(
+          s.name + ' · ' + (trigger === 'manual' ? '手动采集' : '状态更新') + ' · ' + label,
+          status === 'ok' ? 'info' : 'warn',
+        )
+      }
+      db.exec('COMMIT')
+      return { id: lastInsertRowid, status, message }
+    } catch (err) {
+      db.exec('ROLLBACK')
+      throw err
     }
-    return { id: lastInsertRowid, status, message }
   }
   function collect(id, trigger = 'manual') {
     if (busy.has(id)) return busy.get(id)

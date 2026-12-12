@@ -231,3 +231,14 @@ test('optional federation token grants only a non-recursive snapshot, never admi
   assert.equal(snapshot.data.containers, undefined)
   assert.equal((await fetch(url + '/api/state', { headers: { ...headers, 'X-Hanami': '1' } })).status, 401)
 })
+test('hostile deep JSON cannot break later SQLite history queries', () => {
+  const data = {}
+  let current = data
+  for (let i = 0; i < 40; i++) current = current.nested = {}
+  assert.throws(() => normalize({ ...response, data }), /32/)
+})
+test('restoring the database without its original key fails closed', (t) => {
+  const dir = temp(t)
+  fs.writeFileSync(path.join(dir, 'hanami.sqlite'), '')
+  assert.throws(() => vault(dir), /credentials.key/)
+})

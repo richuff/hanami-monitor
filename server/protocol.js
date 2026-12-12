@@ -14,6 +14,8 @@ export class Fault extends Error {
 }
 export function vault(dir) {
   const file = path.join(dir, 'credentials.key')
+  if (!fs.existsSync(file) && fs.existsSync(path.join(dir, 'hanami.sqlite')))
+    throw new Error('已有数据库缺少 credentials.key，请从备份恢复配套密钥')
   if (!fs.existsSync(file)) fs.writeFileSync(file, randomBytes(32), { mode: 0o600, flag: 'wx' })
   const key = fs.readFileSync(file)
   if (key.length !== 32) throw new Error('无效的 credentials.key')
@@ -95,6 +97,15 @@ export function normalize(value) {
     Array.isArray(data)
   )
     throw new Fault('message 最长 240 字，data 应为 JSON 对象')
+  // Keep untrusted values within SQLite JSON and browser rendering limits.
+  function validateData(obj, depth) {
+    if (depth > 32) throw new Fault('data 嵌套超过 32 层')
+    for (const item of Object.values(obj)) {
+      if (item && typeof item === 'object') validateData(item, depth + 1)
+      if (typeof item === 'number' && !Number.isFinite(item)) throw new Fault('data 包含非有限数值')
+    }
+  }
+  validateData(data, 1)
   return { version: 1, status: value.status, message, metrics, data }
 }
 
@@ -143,7 +154,8 @@ export async function collectRemote(urlString, token, allowed, timeout = 8000) {
             try {
               const value = normalize(JSON.parse(Buffer.concat(chunks).toString()))
               const json = JSON.stringify(value)
-              if (token && json.includes(token)) return fail('接口回显了凭据，已拒绝存储')
+              if (token && json.includes(JSON.stringify(token).slice(1, -1)))
+                return fail('接口回显了凭据，已拒绝存储')
               resolve(value)
             } catch (err) {
               reject(err instanceof Fault ? err : new Fault('JSON 响应无效或嵌套过深'))
