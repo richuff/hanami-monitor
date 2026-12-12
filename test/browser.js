@@ -2,7 +2,135 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { app, listen } from './fixtures.js'
+import { mockDocker } from './docker.js'
 import fs from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+
+const executablePath =
+  process.env.CHROMIUM ||
+  [
+    '/usr/bin/chromium',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  ].find((p) => existsSync(p))
+
+test(
+  'light probes, shortcuts, batch actions, Docker drawer, command menu and settings',
+  { timeout: 60000 },
+  async (t) => {
+    const service = await listen(t, (_, res) => res.end('hello'))
+    const { socket, calls } = await mockDocker(t)
+    const url = await app(t, {
+      HANAMI_ALLOWED_ORIGINS: service,
+      HANAMI_SOCKET: socket,
+      HANAMI_DOCKER_CONTROL: '1',
+      HANAMI_DOCKER_PROTECTED: 'postgres',
+    })
+    const browser = await chromium.launch({ executablePath })
+    t.after(() => browser.close())
+    const p = await browser.newPage({ viewport: { width: 1360, height: 930 }, reducedMotion: 'reduce' })
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.setDefaultTimeout(4500)
+    const button = (name, root = p) => root.getByRole('button', { name, exact: true })
+    const nav = (name) => p.locator('nav').getByText(name, { exact: true }).click()
+    const modal = p.locator('dialog')
+    const screenshot = async (name) => {
+      if (process.env.HANAMI_TEST_SCREENSHOTS) await p.screenshot({ path: 'test-results/' + name + '.png' })
+    }
+    await p.goto(url)
+    await button('接入系统').click()
+    await p.getByLabel('系统名称').fill('QQ Bot')
+    await p.getByLabel('采集类型').selectOption('http')
+    await p.getByLabel('采集接口地址').fill(service)
+    await p.getByLabel('系统入口').fill('http://{host}:8000/dashboard')
+    await p.getByLabel('置顶到概览快捷栏').check()
+    await p.getByLabel('系统分组').fill('AI Bot')
+    await p.getByLabel('关联容器').fill('bot-stack/bot')
+    await p.getByLabel('标签', { exact: true }).fill('WEB，主机')
+    await p.getByLabel('图标').fill('🌸')
+    await screenshot('editor')
+    await button('保存并采集').click()
+    const shortcut = p.locator('.shortcuts a')
+    await shortcut.waitFor()
+    const entry = 'http://127.0.0.1:8000/dashboard'
+    assert.equal(await shortcut.getAttribute('href'), entry)
+    assert.equal(await shortcut.getAttribute('target'), '_blank')
+    await screenshot('overview')
+    await nav('系统管理')
+    await screenshot('systems')
+    await p.getByLabel('按分组筛选').selectOption('AI Bot')
+    const card = p.locator('.system')
+    assert.equal(await card.count(), 1)
+    assert.equal(await card.getByRole('link', { name: '打开系统' }).getAttribute('href'), entry)
+    await button('系统详情', card).click()
+    assert.equal(await modal.getByRole('link', { name: '打开系统' }).getAttribute('href'), entry)
+    await button('关闭').click()
+    await p.getByLabel(/全选当前/).check()
+    await button('批量暂停').click()
+    await button('确认').click()
+    await card.getByText('已暂停').waitFor()
+    await p.getByLabel('选择 QQ Bot').check()
+    await button('批量恢复').click()
+    await button('确认').click()
+    await card.getByText('正常', { exact: true }).waitFor()
+    await p.keyboard.press('Control+k')
+    const search = modal.getByRole('combobox')
+    await search.waitFor()
+    await p.keyboard.type('btsckbt1')
+    await modal.getByText('bot-stack-bot-1', { exact: true }).waitFor()
+    await search.press('Enter')
+    await modal.getByText('150%').waitFor()
+    await modal.getByText(/worker ERROR/).waitFor()
+    await p.getByLabel('过滤日志').fill('error')
+    const log = modal.getByLabel('只读日志')
+    assert.equal(await log.textContent(), 'worker ERROR')
+    await p.getByLabel('每 5 秒刷新').check()
+    await p.waitForResponse((response) => response.url().endsWith('/logs?tail=200'), { timeout: 8000 })
+    assert.equal(await log.textContent(), 'worker ERROR')
+    await screenshot('drawer')
+    await p.keyboard.press('Escape')
+    await nav('本机监控')
+    await p.locator('.tabs').getByText('Docker').click()
+    const project = p.locator('.compose')
+    await project.getByText('bot-stack', { exact: true }).waitFor()
+    const row = project.locator('tbody tr').first()
+    assert.equal(
+      await row.getByRole('link', { name: /8000→/ }).getAttribute('href'),
+      'http://127.0.0.1:8000/',
+    )
+    assert.equal(await row.getByRole('link', { name: /1800→/ }).count(), 0)
+    assert.equal(await row.getByRole('link', { name: 'QQ Bot' }).getAttribute('href'), entry)
+    const pg = project.locator('tbody tr').filter({ hasText: 'postgres' })
+    await pg.getByText('受保护').waitFor()
+    assert.equal(await button('重启', pg).count(), 0)
+    await screenshot('docker')
+    await p.setViewportSize({ width: 360, height: 840 })
+    await screenshot('docker-mobile')
+    await row.locator('.container-name').click()
+    await modal.getByText('150%').waitFor()
+    await screenshot('drawer-mobile')
+    assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await p.keyboard.press('Escape')
+    await button('重启项目').click()
+    await modal.getByText(/跳过 2 个/).waitFor()
+    await button('确认').click()
+    await modal.waitFor({ state: 'hidden' })
+    assert.equal(calls.filter((c) => c.startsWith('POST')).length, 1)
+    for (const page of ['host/docker', 'systems', 'overview', 'settings']) {
+      await p.goto(url + '/#' + page)
+      await p.waitForTimeout(120)
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), page)
+      if (page === 'systems') await screenshot('systems-mobile')
+    }
+    await button('检测外部访问安全').click()
+    await p.getByText(/未设置管理密码/).waitFor()
+    const [download] = await Promise.all([p.waitForEvent('download'), button('导出配置（不含密钥）').click()])
+    const config = JSON.parse(await fs.readFile(await download.path(), 'utf8'))
+    assert.equal(config.systems.find((s) => s.kind === 'http').group, 'AI Bot')
+    assert.deepEqual(errors, [])
+  },
+)
 
 test(
   'administrator flow from sign-in to system onboarding, history, settings and removal',
@@ -23,7 +151,7 @@ test(
     })
     const password = 'hanami-test-password'
     const url = await app(t, { HANAMI_PASSWORD: password, HANAMI_ALLOWED_ORIGINS: service })
-    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
+    const browser = await chromium.launch({ executablePath })
     t.after(() => browser.close())
     const p = await browser.newPage({ viewport: { width: 1350, height: 920 }, reducedMotion: 'reduce' })
     p.setDefaultTimeout(4500)

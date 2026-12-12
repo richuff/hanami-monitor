@@ -25,6 +25,7 @@ import {
   SaveError,
   errorText,
   type Entry,
+  downloadJSON,
 } from './lib'
 
 export function Records() {
@@ -62,7 +63,7 @@ export function Records() {
             <Download size={16} />
             导出摘要
           </button>
-          <CollectButton id={id || undefined} />
+          {state.sources.find((s) => s.id === id)?.kind !== 'push' && <CollectButton id={id || undefined} />}
         </div>
       </div>
       <section className="panel">
@@ -180,6 +181,25 @@ export function Records() {
     </>
   )
 }
+function ExportButton({ events = false }: { events?: boolean }) {
+  const { notify } = useApp()
+  return (
+    <button
+      className="btn compact"
+      onClick={async () => {
+        try {
+          await downloadJSON(events ? 'events/export' : 'settings/export', events ? 'events' : 'config')
+          notify(events ? '已导出事件日志' : '已导出配置，不包含令牌')
+        } catch (e) {
+          notify(errorText(e), true)
+        }
+      }}
+    >
+      <Download size={15} />
+      {events ? '导出日志' : '导出配置（不含密钥）'}
+    </button>
+  )
+}
 export function Events() {
   const { state } = useApp()
   const [warn, setWarn] = useState(false)
@@ -198,7 +218,9 @@ export function Events() {
         </select>
       </div>
       <section className="panel">
-        <Header title="最近 100 条事件" />
+        <Header title="最近 100 条事件">
+          <ExportButton events />
+        </Header>
         {list.length ? (
           list.map((e) => (
             <div className="event" key={e.id}>
@@ -212,6 +234,69 @@ export function Events() {
         )}
       </section>
     </>
+  )
+}
+function Operations() {
+  const {
+    state: {
+      config: { alerts },
+    },
+  } = useApp()
+  type Security = {
+    password: boolean
+    origin: string
+    https: boolean
+    proxy: boolean
+    local: boolean
+    apiToken: boolean
+  }
+  const [security, setSecurity] = useState<Security>()
+  const [error, setError] = useState('')
+  async function check() {
+    try {
+      setSecurity(await request<Security>('settings/security'))
+      setError('')
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+  return (
+    <section className="panel">
+      <Header title="告警与访问安全" />
+      <div className="stack">
+        <p>
+          Webhook {alerts.webhook ? '已启用' : '未启用'}，同类告警冷却 {alerts.cooldown} 秒。内存达到{' '}
+          {alerts.memory}% 或 Swap 达到 {alerts.swap}% 时记录提醒。
+        </p>
+        <div className="row wrap">
+          <button className="btn compact" onClick={check}>
+            检测外部访问安全
+          </button>
+          <ExportButton />
+        </div>
+        <SaveError msg={error} />
+        {security && (
+          <>
+            <div className="notice">
+              {[
+                security.local ? '仅监听本机' : '监听外部地址',
+                security.password ? '已启用管理密码' : '未设置管理密码',
+                security.proxy ? '已声明信任代理，需确认上游强制认证' : '未声明信任代理',
+                security.apiToken ? '已配置只读 API 令牌' : '未配置只读 API 令牌',
+                security.origin ? 'Origin 为 ' + security.origin : '未配置 HANAMI_ORIGIN',
+              ].join(' · ')}
+            </div>
+            {(!security.password || !security.https || security.origin !== location.origin) && (
+              <div className="notice warn">
+                外部访问建议启用管理密码，通过 HTTPS 反向代理访问，并将 HANAMI_ORIGIN
+                设为浏览器使用的完整来源。
+              </div>
+            )}
+            <small>检查当前配置与浏览器来源，无法验证防火墙或代理的实际认证策略。</small>
+          </>
+        )}
+      </div>
+    </section>
   )
 }
 export function Settings() {
@@ -317,6 +402,7 @@ export function Settings() {
             )}
           </div>
         </section>
+        <Operations />
       </div>
     </>
   )

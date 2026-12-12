@@ -1,6 +1,60 @@
 import { useId, useState } from 'react'
-import { Check, ChevronDown, Cpu, Database, Layers, MemoryStick, Plus, Wind } from 'lucide-react'
-import { useApp, Header, StatusList, CollectButton, Table, time, format, statusOf, type Point } from './lib'
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Cpu,
+  Database,
+  Layers,
+  MemoryStick,
+  Plus,
+  Wind,
+} from 'lucide-react'
+import {
+  useApp,
+  Header,
+  StatusList,
+  CollectButton,
+  Table,
+  time,
+  format,
+  statusOf,
+  statuses,
+  entryHref,
+  type Point,
+} from './lib'
+
+function Shortcuts() {
+  const { state } = useApp()
+  const pinned = state.sources.filter((s) => s.pinned && entryHref(s.entryUrl))
+  if (!pinned.length) return null
+  return (
+    <div className="shortcuts row" role="region" aria-label="工作台快捷入口">
+      {pinned.map((s) => {
+        const status = statusOf(s, state.now)
+        return (
+          <a
+            key={s.id}
+            className="row"
+            href={entryHref(s.entryUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={s.name + ' · ' + statuses[status]}
+          >
+            <span className={'badge ' + status} aria-label={statuses[status]}>
+              <i />
+            </span>
+            <strong>
+              {s.icon && s.icon + ' '}
+              {s.name}
+            </strong>
+            <ArrowUpRight size={14} />
+          </a>
+        )
+      })}
+    </div>
+  )
+}
 
 function Panorama() {
   const { state, open, petals, setPetals } = useApp()
@@ -218,19 +272,21 @@ function Stats() {
   )
 }
 
-const keys = ['cpu', 'mem'] as const
-const labels = { cpu: 'CPU', mem: '内存' }
-const colors = { cpu: 'var(--chart-pink)', mem: 'var(--chart-purple)' }
+const labels = { cpu: 'CPU', mem: '内存', swap: 'Swap' }
+const colors = { cpu: 'var(--chart-pink)', mem: 'var(--chart-purple)', swap: 'var(--green)' }
 function Trend() {
   const {
-    state: { points },
+    state: { points, point },
     minutes,
     setMinutes,
   } = useApp()
-  const [visible, setVisible] = useState({ cpu: true, mem: true })
+  const keys = (['cpu', 'mem', 'swap'] as const).filter(
+    (k) => k !== 'swap' || point.swap || points.some((p) => p.swap != null),
+  )
+  const [visible, setVisible] = useState({ cpu: true, mem: true, swap: true })
   const [fraction, setFraction] = useState<number | null>(null)
   const active = keys.filter((k) => visible[k])
-  const max = Math.max(1, ...points.flatMap((p) => active.map((k) => p[k])))
+  const max = Math.max(1, ...points.flatMap((p) => active.map((k) => p[k] ?? 0)))
   const cap = [2, 4, 8, 12, 20, 40, 60, 80, 100].find((n) => n >= max * 1.1) || 100
   const first = points[0]?.time || 0,
     last = points.at(-1)?.time || first,
@@ -247,11 +303,18 @@ function Trend() {
   const ticks = Array.from({ length: 6 }, (_, i) =>
     time(first + (range / 5) * i, range < 300000 ? 'clock' : 'short'),
   )
-  const chunks = points.reduce<Point[][]>((acc, p, i) => {
-    if (!i || p.time - points[i - 1].time > Math.max(15000, (minutes * 60000) / 60)) acc.push([])
-    acc[acc.length - 1].push(p)
-    return acc
-  }, [])
+  const chunks = (key: keyof typeof labels) =>
+    points.reduce<Point[][]>((acc, p, i) => {
+      if (p[key] == null) return acc
+      if (
+        !i ||
+        points[i - 1][key] == null ||
+        p.time - points[i - 1].time > Math.max(15000, (minutes * 60000) / 60)
+      )
+        acc.push([])
+      acc[acc.length - 1].push(p)
+      return acc
+    }, [])
   return (
     <section className="panel trend">
       <Header title="资源趋势">
@@ -301,10 +364,10 @@ function Trend() {
             aria-label="采样曲线，横轴为采样时间，纵轴为使用率"
           >
             {active.map((k) =>
-              chunks.map((c, i) => (
+              chunks(k).map((c, i) => (
                 <Series
                   key={k + i}
-                  xy={c.map((p) => [x(p) * 760, y(p[k]) * 1.8])}
+                  xy={c.map((p) => [x(p) * 760, y(p[k]!) * 1.8])}
                   color={colors[k]}
                   baseline={180}
                   thick={2.2}
@@ -319,16 +382,19 @@ function Trend() {
           </div>
           {nearest && (
             <div className="cursor" style={{ left: x(nearest) * 100 + '%' }}>
-              {active.map((k) => (
-                <i key={k} style={{ top: y(nearest[k]) + '%', background: colors[k] }} />
-              ))}
+              {active.map(
+                (k) =>
+                  nearest[k] != null && (
+                    <i key={k} style={{ top: y(nearest[k]) + '%', background: colors[k] }} />
+                  ),
+              )}
               <div className={'tip ' + (x(nearest) > 0.55 ? 'reverse' : '')}>
                 {time(nearest.time, 'clock')}
                 {active.map((k) => (
                   <div key={k}>
                     <i style={{ background: colors[k] }} />
                     {labels[k]}
-                    <b>{nearest[k]}%</b>
+                    <b>{nearest[k] == null ? '—' : nearest[k] + '%'}</b>
                   </div>
                 ))}
               </div>
@@ -349,6 +415,7 @@ export function Overview() {
   return (
     <>
       <Panorama />
+      <Shortcuts />
       <Stats />
       <div className="split overview-split">
         <Trend />

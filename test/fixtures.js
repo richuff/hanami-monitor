@@ -4,13 +4,22 @@ import { join } from 'node:path'
 import http from 'node:http'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { after } from 'node:test'
+import { randomUUID } from 'node:crypto'
+
+// Windows keeps SQLite files locked until the test's monitor / child process has closed.
+const directories = []
+after(() => {
+  for (const dir of directories) rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+})
 export function temp(t) {
   const dir = mkdtempSync(join(tmpdir(), 'hanami-test-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  directories.push(dir)
   return dir
 }
 export async function listen(t, handler, socket) {
   const server = http.createServer(handler)
+  if (socket && process.platform === 'win32') socket = '\\\\.\\pipe\\hanami-' + randomUUID()
   if (socket) server.listen(socket)
   else server.listen(0, '127.0.0.1')
   await once(server, 'listening')

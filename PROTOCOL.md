@@ -56,6 +56,16 @@ Authorization: Bearer <token>
 
 在采集端的「系统管理」接入该地址，令牌栏只填写令牌值。只读接口提供 CPU、内存、磁盘以及启用的 Docker 与 Node.js 汇总信息，不包含其他外接系统、容器清单、主机名或进程列表。若不使用 Docker，可暂停该内置探针。只读令牌不创建管理会话。
 
+## 主动推送
+
+设置独立的 `HANAMI_PUSH_TOKEN` 后，客户端可向 `POST /api/hanami/v1/push` 提交上述 JSON 快照，使用 `Authorization: Bearer <令牌>`，正文不超过 256 KiB。每个客户端应设置唯一 `id`，使用 1–40 个小写字母、数字或连字符。省略时共用 `push-default`。首次上报可提供 `name`。每次上报可用 `interval` 指定预期周期秒数，取值为 15、30、60、300、900、3600，默认 60。超过周期加 15 秒未上报会标记过期。
+
+```json
+{"id":"queue","name":"任务队列","interval":30,"version":1,"status":"ok","metrics":{"depth":12}}
+```
+
+与已有非推送系统的 ID 冲突时请求会被拒绝。暂停后提交返回 `paused: true`，不写入快照。推送令牌只交给可信客户端，持有者可以向任一推送系统写入数据。
+
 可用以下命令在已授权的终端验证返回值。
 
 ```sh

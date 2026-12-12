@@ -2,6 +2,7 @@ import os from 'node:os'
 import fs from 'node:fs'
 import http from 'node:http'
 import { performance } from 'node:perf_hooks'
+import { Fault } from './protocol.js'
 
 const round = (n) => Math.round(n * 100) / 100
 const read = (file) => {
@@ -33,6 +34,25 @@ function cpuCounters() {
   return { cores: times.length, busy: total - times.reduce((n, t) => n + t.idle, 0), total, limited: false }
 }
 
+export function swapUsage(info) {
+  const total = Number(info.match(/^SwapTotal:\s+(\d+)/m)?.[1]) * 1024
+  const free = Number(info.match(/^SwapFree:\s+(\d+)/m)?.[1]) * 1024
+  if (!total || !(free >= 0 && free <= total)) return null
+  return { total, used: total - free, percent: clamp(((total - free) * 100) / total) }
+}
+
+// Sum whole backing devices only, excluding partitions and virtual device stacks.
+export function diskCounters(stats, device = (name) => fs.existsSync('/sys/block/' + name + '/device')) {
+  let result = null
+  for (const line of stats.split('\n')) {
+    const fields = line.trim().split(/\s+/)
+    if (fields.length < 14 || !device(fields[2])) continue
+    result ??= { read: 0, write: 0 }
+    result.read += Number(fields[5]) * 512
+    result.write += Number(fields[9]) * 512
+  }
+  return result
+}
 function memory() {
   const limit = Number(cgroup('memory.max')),
     current = Number(cgroup('memory.current'))
@@ -62,18 +82,22 @@ function traffic() {
 export function resourceProbe() {
   let previous = cpuCounters(),
     prevNet = traffic(),
+    prevDisk = diskCounters(read('/proc/diskstats')),
     prevAt = performance.now()
   return () => {
     const cpu = cpuCounters(),
       net = traffic(),
+      io = diskCounters(read('/proc/diskstats')),
       now = performance.now()
     const delta = cpu.total - previous.total
     const usage = delta > 0 ? clamp(((cpu.busy - previous.busy) / delta) * 100) : 0
-    const rate = (key) =>
-      net && prevNet && now > prevAt
-        ? Math.max(0, Math.round(((net[key] - prevNet[key]) * 1000) / (now - prevAt)))
+    const rate = (curr, prev, key) =>
+      curr && prev && now > prevAt
+        ? Math.max(0, Math.round(((curr[key] - prev[key]) * 1000) / (now - prevAt)))
         : null
-    const network = { receive: rate('rx'), send: rate('tx') }
+    const network = { receive: rate(net, prevNet, 'rx'), send: rate(net, prevNet, 'tx') }
+    const diskIO = { read: rate(io, prevDisk, 'read'), write: rate(io, prevDisk, 'write') }
+    prevDisk = io
     previous = cpu
     prevNet = net
     prevAt = now
@@ -89,6 +113,8 @@ export function resourceProbe() {
       cores: cpu.cores,
       limited: cpu.limited,
       memory: memory(),
+      swap: swapUsage(read('/proc/meminfo')),
+      diskIO,
       disk,
       network,
     }
@@ -100,7 +126,14 @@ export function hostReport(r) {
     version: 1,
     status: 'ok',
     message: os.hostname(),
-    metrics: { cpu: r.cpu, memory: r.memory.percent, disk: r.disk.percent, uptime: Math.round(os.uptime()) },
+    metrics: {
+      cpu: r.cpu,
+      memory: r.memory.percent,
+      disk: r.disk.percent,
+      uptime: Math.round(os.uptime()),
+      ...(r.swap && { swap: r.swap.percent }),
+      ...(r.diskIO.read != null && { disk_read_bps: r.diskIO.read, disk_write_bps: r.diskIO.write }),
+    },
     data: {
       ...r,
       hostname: os.hostname(),
@@ -162,25 +195,28 @@ export function nodeReport() {
   }
 }
 
-// Use only local Unix socket calls. Do not expose inspect, logs, environment or shell commands.
-export function dockerRequest(socketPath, path, method = 'GET') {
+// Socket paths are built from fixed routes and validated IDs, never caller-provided paths.
+export function dockerRequest(socketPath, path, method = 'GET', binary = false) {
   return new Promise((resolve, reject) => {
     const fail = () => reject(new Error('无法连接 Docker，请检查本机套接字和访问权限'))
     const req = http.request({ socketPath, path, method, agent: false }, (res) => {
-      let size = 0,
-        body = ''
-      res.setEncoding('utf8')
+      let size = 0
+      const chunks = []
       res.on('data', (chunk) => {
-        size += Buffer.byteLength(chunk)
-        if (size > 4 * 1024 * 1024) req.destroy(new Error('oversize'))
-        else body += chunk
+        size += chunk.length
+        if (size > 4 * 1024 * 1024) {
+          reject(new Fault('Docker 响应超过 4 MiB' + (binary ? '，请减少日志行数' : ''), 502))
+          req.destroy()
+        } else chunks.push(chunk)
       })
       res.on('error', fail)
       res.on('end', () => {
         if (res.statusCode < 200 || res.statusCode >= 300)
-          return reject(new Error('Docker 返回 HTTP ' + res.statusCode))
+          return reject(new Fault('Docker 返回 HTTP ' + res.statusCode, res.statusCode === 404 ? 404 : 502))
+        const body = Buffer.concat(chunks)
+        if (binary) return resolve(body)
         try {
-          resolve(body ? JSON.parse(body) : null)
+          resolve(size ? JSON.parse(body.toString()) : null)
         } catch {
           fail()
         }
@@ -192,7 +228,17 @@ export function dockerRequest(socketPath, path, method = 'GET') {
     req.end()
   })
 }
-export async function dockerReport(socket) {
+export const containerProblem = (c) =>
+  c.status?.includes('(unhealthy)')
+    ? 'unhealthy'
+    : ['restarting', 'dead', 'exited'].includes(c.state)
+      ? c.state
+      : ''
+
+export function isProtected(c, prefixes) {
+  return prefixes.some((prefix) => c.name.startsWith(prefix) || c.service?.startsWith(prefix))
+}
+export async function dockerReport(socket, prefixes = []) {
   const [version, list] = await Promise.all([
     dockerRequest(socket, '/version'),
     dockerRequest(socket, '/containers/json?all=1'),
@@ -200,6 +246,8 @@ export async function dockerReport(socket) {
   const containers = list.map((c) => ({
     id: c.Id,
     name: c.Names?.[0]?.replace(/^\//, '') || c.Id.slice(0, 12),
+    project: c.Labels?.['com.docker.compose.project'] || '',
+    service: c.Labels?.['com.docker.compose.service'] || '',
     image: c.Image,
     state: c.State,
     status: c.Status,
@@ -212,10 +260,9 @@ export async function dockerReport(socket) {
       ),
     ],
   }))
+  for (const c of containers) c.protected = isProtected(c, prefixes)
   const running = containers.filter((c) => c.state === 'running').length
-  const unhealthy = containers.filter(
-    (c) => c.status.includes('(unhealthy)') || ['restarting', 'dead'].includes(c.state),
-  ).length
+  const unhealthy = containers.filter(containerProblem).length
   return {
     version: 1,
     status: unhealthy ? 'degraded' : 'ok',
@@ -227,6 +274,70 @@ export async function dockerReport(socket) {
       os: version.Os,
       arch: version.Arch,
       containers,
+    },
+  }
+}
+
+function decodeLogs(buffer) {
+  // Non-TTY logs use 8-byte headers. Decode UTF-8 after joining all frame payloads.
+  if (buffer.length < 8 || buffer.readUIntBE(1, 3) !== 0 || buffer[0] > 2) return buffer.toString('utf8')
+  let written = 0
+  for (let offset = 0; offset < buffer.length;) {
+    if (offset + 8 > buffer.length || buffer[offset] > 2 || buffer.readUIntBE(offset + 1, 3) !== 0)
+      throw new Fault('Docker 日志帧无效', 502)
+    const size = buffer.readUInt32BE(offset + 4)
+    offset += 8
+    if (offset + size > buffer.length) throw new Fault('Docker 日志不完整', 502)
+    buffer.copy(buffer, written, offset, offset + size)
+    written += size
+    offset += size
+  }
+  return buffer.toString('utf8', 0, written)
+}
+
+export async function dockerDetail(socket, id, kind, tail = '200') {
+  if (!/^[0-9a-f]{64}$/.test(id)) throw new Fault('无效的容器 ID')
+  const path = '/containers/' + id
+  if (kind === 'logs') {
+    if (!/^\d{1,4}$/.test(tail) || +tail < 1 || +tail > 1000) throw new Fault('日志行数须为 1–1000')
+    const logs = await dockerRequest(
+      socket,
+      path + '/logs?stdout=1&stderr=1&tail=' + Number(tail),
+      'GET',
+      true,
+    )
+    return { logs: decodeLogs(logs) }
+  }
+  if (kind === 'inspect') {
+    const { RestartCount, State, Mounts } = await dockerRequest(socket, path + '/json')
+    const health = State?.Health
+    const last = health?.Log?.at(-1)
+    return {
+      restartCount: RestartCount ?? 0,
+      startedAt: State?.StartedAt || null,
+      health: health
+        ? { status: health.Status, exitCode: last?.ExitCode, output: last?.Output?.slice(-4096) || '' }
+        : null,
+      mounts: (Mounts || []).map((m) => ({ type: m.Type, destination: m.Destination, rw: !!m.RW })),
+    }
+  }
+  if (kind !== 'stats') throw new Fault('未知容器查询')
+  const {
+    cpu_stats: cpu,
+    precpu_stats: prev,
+    memory_stats: mem,
+  } = await dockerRequest(socket, path + '/stats?stream=false')
+  const diff = cpu?.cpu_usage?.total_usage - prev?.cpu_usage?.total_usage
+  const system = cpu?.system_cpu_usage - prev?.system_cpu_usage
+  const cores = cpu?.online_cpus || cpu?.cpu_usage?.percpu_usage?.length || 1
+  const cache = mem?.stats?.total_inactive_file ?? mem?.stats?.inactive_file ?? mem?.stats?.cache ?? 0
+  const used = mem?.usage == null ? null : mem.usage - (cache <= mem.usage ? cache : 0)
+  return {
+    cpuPercent: diff >= 0 && system > 0 ? round((diff / system) * cores * 100) : null,
+    memory: {
+      used,
+      limit: mem?.limit ?? null,
+      percent: used != null && mem.limit ? clamp((used / mem.limit) * 100) : null,
     },
   }
 }

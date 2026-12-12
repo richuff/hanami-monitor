@@ -14,6 +14,7 @@ import {
   Bell,
   RefreshCw,
   Menu,
+  Search,
   Ellipsis,
   WifiOff,
   LockKeyhole,
@@ -39,6 +40,7 @@ import { Host } from './host'
 import { Modals, Systems } from './systems'
 import { Records, Events, Settings as Preferences } from './history'
 import './style.css'
+import './operations.css'
 
 const views = {
   overview: Overview,
@@ -161,6 +163,14 @@ function App() {
     }
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') toggleMenu(false)
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !document.querySelector('dialog[open]')
+      ) {
+        e.preventDefault()
+        if (document.querySelector('main')) open({ kind: 'search' })
+      }
     }
     window.addEventListener('hashchange', change)
     window.addEventListener('unauthorized', login)
@@ -316,7 +326,16 @@ function App() {
               <ChevronRight size={14} />
               <b>{pages[page]}</b>
             </div>
-            <div className={'live push' + (offline ? ' lost' : '')}>
+            <button
+              className="icon global-search push"
+              title="搜索系统与容器 (Ctrl+K)"
+              aria-label="搜索系统与容器"
+              onClick={() => open({ kind: 'search' })}
+            >
+              <Search />
+              <kbd>Ctrl K</kbd>
+            </button>
+            <div className={'live' + (offline ? ' lost' : '')}>
               {offline ? <WifiOff size={15} /> : <i />}
               {offline ? '已断开连接' : '实时更新'}
               <span>{time(state.now, 'clock')}</span>

@@ -1,18 +1,32 @@
 import http from 'node:http'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
 import { createMonitor } from './monitor.js'
-import { Fault } from './protocol.js'
+import { alertOptions } from './alerts.js'
+import { Fault, tcpOrigin } from './protocol.js'
 
 const env = process.env
 const host = env.HOST || '127.0.0.1',
   port = Number(env.PORT || 3000)
 const password = env.HANAMI_PASSWORD || ''
 const reportToken = env.HANAMI_REPORT_TOKEN
+const pushToken = env.HANAMI_PUSH_TOKEN
+const apiToken = env.HANAMI_API_TOKEN
+if (
+  apiToken &&
+  (!/^[\x21-\x7e]{24,256}$/.test(apiToken) || [password, reportToken, pushToken].includes(apiToken))
+)
+  throw new Error('管理只读 API 令牌须使用独立的 24–256 字符值')
 if (reportToken && (!/^[\x21-\x7e]{24,256}$/.test(reportToken) || reportToken === password))
   throw new Error('只读采集令牌须使用独立的 24–256 字符值')
+if (
+  pushToken &&
+  (!/^[\x21-\x7e]{24,256}$/.test(pushToken) || pushToken === password || pushToken === reportToken)
+)
+  throw new Error('推送接收令牌须使用独立的 24–256 字符值')
 const origin = env.HANAMI_ORIGIN ? new URL(env.HANAMI_ORIGIN) : null
 const local = ['127.0.0.1', 'localhost', '::1'].includes(host)
 if (password && password.length < 12) throw new Error('HANAMI_PASSWORD 请使用至少 12 个字符')
@@ -22,16 +36,25 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const allowed = new Set(
   (env.HANAMI_ALLOWED_ORIGINS || '')
     .split(',')
+    .map((o) => o.trim())
     .filter(Boolean)
-    .map((o) => new URL(o.trim()).origin),
+    .map((o) => (/^tcp:/i.test(o) ? tcpOrigin(o) : new URL(o).origin)),
 )
+const requester = new AsyncLocalStorage()
 const monitor = createMonitor({
+  requester: () => requester.getStore(),
   dir: env.HANAMI_DATA || path.resolve('data'),
   socket: env.HANAMI_SOCKET,
   allowControl: env.HANAMI_DOCKER_CONTROL === '1',
+  protectedPrefixes: (env.HANAMI_DOCKER_PROTECTED || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   allowed,
   displayName: env.HANAMI_NAME,
   auth: !!password,
+  botStack: env.HANAMI_BOT_STACK === '1',
+  alerts: alertOptions(env),
 })
 const sessions = new Map()
 let attempts = []
@@ -41,12 +64,12 @@ const send = (res, value, code = 200) => {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' })
   res.end(JSON.stringify(value))
 }
-async function parse(req) {
+async function parse(req, maxBytes = 16384) {
   const chunks = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > 16384) throw new Fault('请求过大', 413)
+    if (size > maxBytes) throw new Fault('请求过大', 413)
     chunks.push(chunk)
   }
   if (!size) return {}
@@ -64,6 +87,12 @@ async function api(req, res, url) {
     if (!timingSafeEqual(hash(req.headers.authorization || ''), hash('Bearer ' + reportToken)))
       throw new Fault('令牌无效', 401)
     return send(res, monitor.publish())
+  }
+  if (method === 'POST' && route === '/api/hanami/v1/push' && pushToken) {
+    if (!timingSafeEqual(hash(req.headers.authorization || ''), hash('Bearer ' + pushToken)))
+      throw new Fault('令牌无效', 401)
+    const payload = await parse(req, 262144)
+    return send(res, monitor.ingest(payload))
   }
   if (req.headers['x-hanami'] !== '1' || req.headers['sec-fetch-site'] === 'cross-site')
     throw new Fault('请求来源不受信任', 403)
@@ -90,7 +119,12 @@ async function api(req, res, url) {
     )
     return send(res, { ok: true })
   }
-  if (password && !(sessions.get(token) > Date.now())) throw new Fault('请先登录', 401)
+  if (req.headers.authorization) {
+    if (!apiToken || !timingSafeEqual(hash(req.headers.authorization), hash('Bearer ' + apiToken)))
+      throw new Fault('令牌无效', 401)
+    if (method !== 'GET' || !['/api/state', '/api/records', '/api/export'].includes(route))
+      throw new Fault('只读令牌无权访问此接口', 403)
+  } else if (password && !(sessions.get(token) > Date.now())) throw new Fault('请先登录', 401)
   if (method === 'POST' && route === '/api/logout') {
     sessions.delete(token)
     res.setHeader('Set-Cookie', 'hanami_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' + secure)
@@ -98,6 +132,19 @@ async function api(req, res, url) {
   }
   const params = Object.fromEntries(url.searchParams)
   if (method === 'GET') {
+    const docker = route.match(/^\/api\/docker\/([0-9a-f]{64})\/(stats|inspect|logs)$/)
+    if (docker) return send(res, await monitor.inspect(docker[1], docker[2], params.tail))
+    if (route === '/api/settings/security')
+      return send(res, {
+        password: !!password,
+        origin: origin?.origin || '',
+        https: origin?.protocol === 'https:',
+        local,
+        proxy: env.HANAMI_TRUST_PROXY === '1',
+        apiToken: !!apiToken,
+      })
+    if (route === '/api/settings/export') return send(res, monitor.exportConfig())
+    if (route === '/api/events/export') return send(res, monitor.exportEvents())
     if (route === '/api/state') return send(res, monitor.state(Number(params.minutes), Number(params.day)))
     if (route === '/api/records') return send(res, monitor.records(params))
     if (route === '/api/export') {
@@ -111,8 +158,9 @@ async function api(req, res, url) {
     return send(res, { ok: true })
   }
   if (method === 'POST' && route === '/api/collect') return send(res, await monitor.collectAll())
+  if (method === 'POST' && route === '/api/systems/batch') return send(res, await monitor.batch(body))
   if (method === 'POST' && route === '/api/docker') {
-    await monitor.control(body.id, body.action)
+    await monitor.control(body.id, body.action, body.group)
     return send(res, { ok: true })
   }
   const match = route.match(/^\/api\/systems(?:\/([a-z0-9-]+)(?:\/(enable|collect|history))?)?$/)
@@ -120,7 +168,8 @@ async function api(req, res, url) {
     const [, id, operation] = match
     if (!operation && ((!id && method === 'POST') || (id && method === 'PUT'))) {
       const key = monitor.save(id, body)
-      const result = monitor.source(key).enabled ? await monitor.collect(key, 'setup') : null
+      const s = monitor.source(key)
+      const result = s.enabled && s.kind !== 'push' ? await monitor.collect(key, 'setup') : null
       return send(res, { id: key, result })
     }
     if (id && method === 'DELETE' && !operation) {
@@ -129,7 +178,7 @@ async function api(req, res, url) {
     }
     if (operation === 'enable' && method === 'POST') {
       monitor.enable(id, body.enabled)
-      if (body.enabled) await monitor.collect(id, 'setup')
+      if (body.enabled && monitor.source(id).kind !== 'push') await monitor.collect(id, 'setup')
       return send(res, { ok: true })
     }
     if (operation === 'history' && method === 'GET') return send(res, monitor.history(id))
@@ -164,7 +213,8 @@ const server = http.createServer(async (req, res) => {
     )
       throw new Fault('请设置正确的 HANAMI_ORIGIN', 403)
     const url = new URL(req.url, 'http://localhost')
-    if (url.pathname.startsWith('/api/')) return await api(req, res, url)
+    if (url.pathname.startsWith('/api/'))
+      return await requester.run(req.socket.remoteAddress, () => api(req, res, url))
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
     const type = types[path.extname(file)]
     if (!type || !/^([a-zA-Z0-9_-]+\/)*[\w.-]+$/.test(file) || !fs.existsSync(path.join(dist, file)))

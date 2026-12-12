@@ -2,21 +2,35 @@ import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { resourceProbe, hostReport, dockerReport, nodeReport, dockerAction } from './probes.js'
-import { Fault, endpoint, collectRemote, vault } from './protocol.js'
+import { createAlerts } from './alerts.js'
+import {
+  resourceProbe,
+  hostReport,
+  dockerReport,
+  nodeReport,
+  dockerAction,
+  dockerDetail,
+  isProtected,
+} from './probes.js'
+import { Fault, probeURL, metadata, collectLight, collectRemote, normalize, vault } from './protocol.js'
 
 const intervals = [15, 30, 60, 300, 900, 3600]
 const json = JSON.stringify
 const builtins = { host: '本机服务器', docker: 'Docker Engine', node: 'Node.js' }
+const pullKinds = ['remote', 'http', 'tcp']
 const pointLimit = 24 * 3600 * 1000
 
 export function createMonitor({
   dir,
   socket = '/var/run/docker.sock',
   allowControl = false,
+  protectedPrefixes = [],
   allowed = new Set(),
   displayName = '管理员',
   auth = false,
+  requester = () => '',
+  botStack = false,
+  alerts,
 }) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const secrets = vault(dir)
@@ -33,16 +47,34 @@ export function createMonitor({
   const one = (sql, ...p) => db.prepare(sql).get(...p)
   const all = (sql, ...p) => db.prepare(sql).all(...p)
   const run = (sql, ...p) => db.prepare(sql).run(...p)
+  const addColumn = (table, name, spec) => {
+    if (!all('PRAGMA table_info(' + table + ')').some((c) => c.name === name))
+      db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + spec)
+  }
+  addColumn('sources', 'meta', "TEXT NOT NULL DEFAULT '{}'")
+  addColumn('points', 'swap', 'REAL')
   for (const [id, name] of Object.entries(builtins))
-    run('INSERT OR IGNORE INTO sources VALUES(?,?,?,?,?,?,?,NULL)', id, id, name, '', '', 60, 1)
+    run(
+      'INSERT OR IGNORE INTO sources(id,kind,name,url,secret,interval,enabled) VALUES(?,?,?,?,?,?,?)',
+      id,
+      id,
+      name,
+      '',
+      '',
+      60,
+      1,
+    )
   const config = {
     name: displayName,
     retention: 7,
     ...JSON.parse(one('SELECT value FROM config WHERE key=?', 'settings')?.value || '{}'),
   }
   function event(content, level = 'info') {
+    const address = requester()
+    if (address) content += ' · 来源 ' + address
     run('INSERT INTO events(time,level,content) VALUES(?,?,?)', Date.now(), level, content)
   }
+  const notifier = createAlerts(db, event, alerts)
   function configure(body) {
     if (
       typeof body.name !== 'string' ||
@@ -57,6 +89,7 @@ export function createMonitor({
     prune()
   }
   function prune() {
+    notifier.prune()
     run('DELETE FROM points WHERE time<?', Date.now() - pointLimit)
     run('DELETE FROM events WHERE id<=(SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET 1000)')
     run(
@@ -78,12 +111,19 @@ export function createMonitor({
   function sample() {
     point = probe()
     run(
-      'INSERT OR REPLACE INTO points VALUES(?,?,?,?)',
+      'INSERT OR REPLACE INTO points(time,cpu,mem,disk,swap) VALUES(?,?,?,?,?)',
       point.time,
       point.cpu,
       point.memory.percent,
       point.disk.percent,
+      point.swap?.percent ?? null,
     )
+    if (source('host').enabled) notifier.resources(point)
+    const overdue = all(
+      base + " WHERE s.kind='push' AND s.enabled=1 AND h.time+s.interval*1000+15000<?",
+      Date.now(),
+    )
+    for (const s of overdue) notifier.stale(s)
   }
   const base =
     'SELECT s.*,h.status,h.message,h.time,h.elapsed FROM sources s LEFT JOIN samples h ON s.last=h.id'
@@ -105,41 +145,124 @@ export function createMonitor({
       throw new Fault('名称需为 1–40 字，请选择有效周期')
     if (one('SELECT id FROM sources WHERE name=? AND id!=?', name, id || ''))
       throw new Fault('系统名称已存在')
-    const kind = prev?.kind || 'remote'
-    const url = kind === 'remote' ? endpoint(body.url, allowed).href : ''
+    const kind = body.kind ?? prev?.kind ?? 'remote'
+    if (prev ? prev.kind !== kind : !pullKinds.includes(kind)) throw new Fault('采集类型无效或不可修改')
+    const url = pullKinds.includes(kind) ? probeURL(kind, body.url, allowed) : ''
+    const meta = metadata(body, prev ? JSON.parse(prev.meta) : {})
     const moved = prev && url !== prev.url
     if (body.token != null && (typeof body.token !== 'string' || !/^[\x21-\x7e]{0,1024}$/.test(body.token)))
       throw new Fault('令牌必须为不含空格的可见 ASCII 字符')
     if (moved && prev.secret && body.token == null)
       throw new Fault('修改地址时请重新输入令牌，或明确选择清除')
+    if (kind !== 'remote' && body.token) throw new Fault('此采集类型不支持令牌')
     const secret =
       kind !== 'remote' ? '' : body.token == null ? prev?.secret || '' : secrets.encrypt(body.token)
     const key = id || randomUUID()
     if (prev)
       run(
-        'UPDATE sources SET name=?,url=?,secret=?,interval=?,last=? WHERE id=?',
+        'UPDATE sources SET name=?,url=?,secret=?,interval=?,last=?,meta=? WHERE id=?',
         name,
         url,
         secret,
         body.interval,
         moved ? null : prev.last,
+        json(meta),
         key,
       )
-    else run('INSERT INTO sources VALUES(?,?,?,?,?,?,1,NULL)', key, kind, name, url, secret, body.interval)
-    event((prev ? '已更新系统 · ' : '已接入系统 · ') + name)
+    else
+      run(
+        'INSERT INTO sources(id,kind,name,url,secret,interval,enabled,meta) VALUES(?,?,?,?,?,?,1,?)',
+        key,
+        kind,
+        name,
+        url,
+        secret,
+        body.interval,
+        json(meta),
+      )
+    event(
+      [
+        prev ? '已更新系统' : '已接入系统',
+        name,
+        kind,
+        key,
+        body.interval + ' 秒',
+        moved && '变更采集地址',
+        body.token != null && (secret ? '更新令牌' : '移除令牌'),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )
     return key
+  }
+  if (botStack && !one("SELECT 1 FROM config WHERE key='botStack'")) {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const [name, kind, port, container] of [
+        ['QQ Bot', 'http', 8000, 'bot'],
+        ['NapCat', 'http', 6099, 'napcat'],
+        ['PostgreSQL', 'tcp', 5432, 'postgres'],
+      ]) {
+        const url = kind + '://127.0.0.1:' + port
+        if (one('SELECT 1 FROM sources WHERE name=? OR url=?', name, probeURL(kind, url, allowed))) continue
+        save(null, {
+          name,
+          kind,
+          url,
+          interval: 60,
+          container,
+          group: 'AI Bot',
+          pinned: kind === 'http',
+          entryUrl: kind === 'http' ? 'http://{host}:' + port : '',
+        })
+      }
+      run("INSERT INTO config VALUES('botStack','1')")
+      db.exec('COMMIT')
+    } catch (err) {
+      db.exec('ROLLBACK')
+      throw err
+    }
+  }
+  function ingest(body) {
+    const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : 'push-default'
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) throw new Fault('系统 id 须为 1–40 位小写字母、数字或连字符')
+    const report = normalize(body)
+    const rawName = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : id
+    const interval = intervals.includes(Number(body.interval)) ? Number(body.interval) : 60
+    let s = one(base + ' WHERE s.id=?', id)
+    if (!s) {
+      if (one('SELECT count(*) AS n FROM sources').n >= 50) throw new Fault('最多可接入 50 个系统')
+      if (one('SELECT id FROM sources WHERE name=? AND id!=?', rawName, id)) throw new Fault('系统名称已存在')
+      run(
+        'INSERT INTO sources(id,kind,name,url,secret,interval,enabled) VALUES(?,?,?,?,?,?,1)',
+        id,
+        'push',
+        rawName,
+        '',
+        '',
+        interval,
+      )
+      event('已接入推送系统 · ' + rawName + ' · ' + id)
+      s = one(base + ' WHERE s.id=?', id)
+    } else {
+      if (s.kind !== 'push') throw new Fault('该系统不支持被动推送', 409)
+      if (!s.enabled) return { ok: true, id, paused: true }
+    }
+    const result = record(s, 'push', 0, report.status, report.message, report, interval)
+    return { ok: true, id: s.id, sampleId: result.id, status: result.status }
   }
   function enable(id, enabled) {
     const s = writable(id)
     if (typeof enabled !== 'boolean') throw new Fault('无效开关')
     run('UPDATE sources SET enabled=? WHERE id=?', Number(enabled), id)
-    event((enabled ? '已恢复定时采集 · ' : '已暂停定时采集 · ') + s.name)
+    event((enabled ? '已恢复采集 · ' : '已暂停采集 · ') + [s.name, s.kind, id].join(' · '))
   }
   function remove(id) {
     const s = writable(id)
-    if (s.kind !== 'remote') throw new Fault('内置系统不可删除')
+    if (Object.hasOwn(builtins, s.kind)) throw new Fault('内置系统不可删除')
     run('DELETE FROM sources WHERE id=?', id)
-    event('已删除系统和记录 · ' + s.name, 'warn')
+    notifier.remove(id)
+    event('已删除系统和记录 · ' + [s.name, s.kind, id].join(' · '), 'warn')
   }
 
   async function execute(s, trigger) {
@@ -148,9 +271,15 @@ export function createMonitor({
       message,
       status
     try {
-      if (s.kind === 'host') report = hostReport(point)
-      else if (s.kind === 'node') report = nodeReport()
-      else if (s.kind === 'docker') report = await dockerReport(socket)
+      if (s.kind === 'host') {
+        report = hostReport(point)
+        if (s.enabled && notifier.resources(point)) {
+          report.status = 'degraded'
+          report.message = '内存或 Swap 使用率达到阈值'
+        }
+      } else if (s.kind === 'node') report = nodeReport()
+      else if (s.kind === 'docker') report = await dockerReport(socket, protectedPrefixes)
+      else if (s.kind === 'http' || s.kind === 'tcp') report = await collectLight(s.kind, s.url, allowed)
       else report = await collectRemote(s.url, secrets.decrypt(s.secret), allowed)
       message = report.message
       status = report.status
@@ -159,9 +288,13 @@ export function createMonitor({
       message = err instanceof Fault || s.kind === 'docker' ? err.message : '采集失败，请检查配置和凭据'
     }
     const elapsed = Math.round(performance.now() - start)
+    return record(s, trigger, elapsed, status, message, report)
+  }
+  function record(s, trigger, elapsed, status, message, report, interval = s.interval) {
+    let sampleId
     db.exec('BEGIN IMMEDIATE')
     try {
-      const { lastInsertRowid } = run(
+      sampleId = run(
         'INSERT INTO samples(source,time,trigger,elapsed,status,message,payload) VALUES(?,?,?,?,?,?,?)',
         s.id,
         Date.now(),
@@ -170,54 +303,154 @@ export function createMonitor({
         status,
         message,
         json(report),
-      )
-      run('UPDATE sources SET last=? WHERE id=?', lastInsertRowid, s.id)
+      ).lastInsertRowid
+      run('UPDATE sources SET last=?,interval=? WHERE id=?', sampleId, interval, s.id)
       if (s.status !== status || trigger === 'manual') {
         const label = { ok: '正常', degraded: '告警', down: '故障', error: '采集失败' }[status]
         event(
-          s.name + ' · ' + (trigger === 'manual' ? '手动采集' : '状态更新') + ' · ' + label,
+          [s.name, trigger === 'manual' ? '手动采集' : '状态更新', label, s.kind, s.id, '#' + sampleId].join(
+            ' · ',
+          ),
           status === 'ok' ? 'info' : 'warn',
         )
       }
       db.exec('COMMIT')
-      return { id: lastInsertRowid, status, message }
     } catch (err) {
       db.exec('ROLLBACK')
       throw err
     }
+    notifier.result(s, status, report)
+    return { id: sampleId, status, message }
   }
   function collect(id, trigger = 'manual') {
+    const s = source(id)
+    if (s.kind === 'push') throw new Fault('推送系统由客户端主动上报，无需手动拉取', 400)
     if (busy.has(id)) return busy.get(id)
-    const task = execute(source(id), trigger).finally(() => busy.delete(id))
+    const task = execute(s, trigger).finally(() => busy.delete(id))
     busy.set(id, task)
     return task
   }
   function collectAll(trigger = 'manual', due = false) {
-    const rows = all(base + ' WHERE s.enabled=1')
+    const rows = all(base + " WHERE s.enabled=1 AND s.kind!='push'")
     return Promise.all(
       rows
         .filter((s) => !due || !s.time || s.time + s.interval * 1000 <= Date.now())
         .map((s) => collect(s.id, trigger)),
     )
   }
+  async function batch({ ids, action }) {
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 50 ||
+      ids.some((id) => typeof id !== 'string') ||
+      !['pause', 'resume', 'collect'].includes(action)
+    )
+      throw new Fault('请选择系统及批量操作')
+    const rows = [...new Set(ids)].map((id) => (action === 'collect' ? source(id) : writable(id)))
+    const targets = rows.filter((s) =>
+      action === 'collect' ? s.kind !== 'push' : !!s.enabled === (action === 'pause'),
+    )
+    if (action !== 'collect') for (const s of targets) enable(s.id, action === 'resume')
+    const results =
+      action === 'pause'
+        ? []
+        : await Promise.all(
+            targets
+              .filter((s) => s.kind !== 'push')
+              .map((s) => collect(s.id, action === 'collect' ? 'manual' : 'setup')),
+          )
+    return {
+      count: targets.length,
+      skipped: rows.length - targets.length,
+      failed: results.filter((r) => r.status === 'error').length,
+    }
+  }
+  function exportConfig() {
+    const systems = all('SELECT id,kind,name,url,interval,enabled,meta FROM sources ORDER BY rowid').map(
+      ({ meta, ...s }) => {
+        const fields = metadata({}, JSON.parse(meta))
+        return { ...s, enabled: !!s.enabled, ...fields, entryUrl: fields.entryUrl.split(/[?#]/)[0] }
+      },
+    )
+    event('已导出配置 · ' + systems.length + ' 个系统')
+    return { version: 1, settings: { name: config.name, retention: config.retention }, systems }
+  }
+  function exportEvents() {
+    event('已导出事件日志')
+    return all('SELECT * FROM events ORDER BY id DESC LIMIT 1000')
+  }
   const controlling = new Set()
-  async function control(id, action) {
-    if (!allowControl) throw new Fault('容器操作未启用', 403)
-    if (controlling.has(id)) throw new Fault('容器正在操作中', 409)
-    controlling.add(id)
+  async function control(id, action, group) {
+    const locked = []
+    let context = 'Docker · ' + (['start', 'stop', 'restart'].includes(action) ? action : '无效操作')
     try {
-      const latest = await dockerReport(socket)
-      const c = latest.data.containers.find((c) => c.id === id)
-      if (!c) throw new Fault('容器不存在', 404)
-      await dockerAction(socket, id, action)
-      event(c.name + ' · Docker ' + action)
+      if (!allowControl) throw new Fault('容器操作未启用', 403)
+      if (!['start', 'stop', 'restart'].includes(action)) throw new Fault('无效的容器操作')
+      const {
+        data: { containers },
+      } = await dockerReport(socket, protectedPrefixes)
+      let targets
+      if (group) {
+        const { project, service, ids } = group
+        if (
+          action !== 'restart' ||
+          !project ||
+          typeof project !== 'string' ||
+          !Array.isArray(ids) ||
+          !ids.length
+        )
+          throw new Fault('请选择要重启的 Compose 项目')
+        targets = containers.filter(
+          (c) =>
+            c.project === project &&
+            (!service || c.service === service) &&
+            c.state === 'running' &&
+            !c.protected,
+        )
+        // Only restart the exact set the administrator saw in the confirmation.
+        if (targets.length !== ids.length || targets.some((c) => !ids.includes(c.id)))
+          throw new Fault('项目成员或保护规则已变化，请重新采集后确认', 409)
+        context += ' · ' + project + (service ? '/' + service : '')
+      } else {
+        targets = containers.filter((c) => c.id === id)
+        if (!targets.length) throw new Fault('容器不存在', 404)
+        context += ' · ' + targets[0].name + ' · ' + id.slice(0, 12)
+        if (action !== 'start' && targets[0].protected) throw new Fault('受保护容器不可停止或重启', 403)
+      }
+      if (targets.some((c) => controlling.has(c.id))) throw new Fault('容器正在操作中', 409)
+      for (const c of targets) {
+        controlling.add(c.id)
+        locked.push(c.id)
+      }
+      const results = await Promise.allSettled(
+        targets.map(async (c) => {
+          const label = [c.project, c.service, c.name, c.id.slice(0, 12), c.state].filter(Boolean).join(' · ')
+          try {
+            await dockerAction(socket, c.id, action)
+            event('Docker ' + action + ' 成功 · ' + label)
+          } catch (e) {
+            event('Docker ' + action + ' 失败 · ' + label + ' · ' + e.message, 'warn')
+            throw e
+          }
+        }),
+      )
       if (busy.has('docker')) await busy.get('docker')
       await collect('docker', 'control')
+      const failures = results.filter((r) => r.status === 'rejected')
+      if (failures.length) throw new Fault(failures.length + ' 个容器操作失败，请查看事件日志', 502)
     } catch (err) {
-      event('Docker 操作失败', 'warn')
+      event(context + ' · ' + err.message, 'warn')
       throw err instanceof Fault ? err : new Fault(err.message, 502)
     } finally {
-      controlling.delete(id)
+      for (const key of locked) controlling.delete(key)
+    }
+  }
+  async function inspect(id, kind, tail) {
+    try {
+      return await dockerDetail(socket, id, kind, tail)
+    } catch (err) {
+      throw err instanceof Fault ? err : new Fault('Docker 查询失败，请检查本机套接字和访问权限', 502)
     }
   }
 
@@ -260,11 +493,16 @@ export function createMonitor({
       id,
     )
     if (!row) throw new Fault('该记录已删除或过期', 404)
-    return { ...row, payload: JSON.parse(row.payload) }
+    const payload = JSON.parse(row.payload)
+    if (row.kind === 'docker' && payload) {
+      for (const c of payload.data.containers) c.protected = isProtected(c, protectedPrefixes)
+    }
+    return { ...row, payload }
   }
   // Only share built-in aggregate metrics. Never relay other connected systems.
   function publish() {
     const metrics = { cpu: point.cpu, memory: point.memory.percent, disk: point.disk.percent }
+    if (point.swap) metrics.swap = point.swap.percent
     const data = { cores: point.cores }
     let status = 'ok'
     for (const key of ['node', 'docker']) {
@@ -293,13 +531,14 @@ export function createMonitor({
     const span = ([15, 60, 1440].includes(minutes) ? minutes : 15) * 60000
     const bucket = Math.max(5000, Math.floor(span / 180))
     const points = all(
-      'SELECT max(time) time,round(avg(cpu),2) cpu,round(avg(mem),2) mem,round(avg(disk),2) disk FROM points WHERE time>? GROUP BY CAST(time/? AS integer) ORDER BY time',
+      'SELECT max(time) time,round(avg(cpu),2) cpu,round(avg(mem),2) mem,round(avg(disk),2) disk,round(avg(swap),2) swap FROM points WHERE time>? GROUP BY CAST(time/? AS integer) ORDER BY time',
       now - span,
       bucket,
     )
     const checks = db.prepare('SELECT time,status FROM samples WHERE source=? ORDER BY id DESC LIMIT 30')
-    const sources = all(base + ' ORDER BY s.rowid').map(({ secret, ...s }) => ({
+    const sources = all(base + ' ORDER BY s.rowid').map(({ secret, meta, ...s }) => ({
       ...s,
+      ...metadata({}, JSON.parse(meta)),
       enabled: !!s.enabled,
       secured: !!secret,
       busy: busy.has(s.id),
@@ -322,7 +561,7 @@ export function createMonitor({
       point,
       today,
       activity,
-      config: { ...config, allowControl, auth },
+      config: { ...config, allowControl, auth, alerts: notifier.summary },
       recent: records({}).rows.slice(0, 5),
       events: all('SELECT * FROM events ORDER BY id DESC LIMIT 100'),
     }
@@ -356,6 +595,7 @@ export function createMonitor({
   async function close() {
     timers.forEach(clearTimeout)
     await Promise.allSettled(busy.values())
+    await notifier.close()
     db.close()
   }
   return {
@@ -364,6 +604,7 @@ export function createMonitor({
     collect,
     collectAll,
     save,
+    ingest,
     source,
     enable,
     remove,
@@ -373,7 +614,11 @@ export function createMonitor({
     publish,
     state,
     configure,
+    batch,
+    exportConfig,
+    exportEvents,
     control,
+    inspect,
     sample,
   }
 }

@@ -1,16 +1,5 @@
 import { useState } from 'react'
-import {
-  Settings2,
-  RefreshCw,
-  Play,
-  Square,
-  LockKeyhole,
-  Server,
-  Cpu,
-  HardDrive,
-  MemoryStick,
-  Globe,
-} from 'lucide-react'
+import { Settings2, Server, Cpu, HardDrive, MemoryStick, Globe } from 'lucide-react'
 import {
   useApp,
   Header,
@@ -23,22 +12,15 @@ import {
   format,
   duration,
   time,
-  request,
+  builtIn,
   statusOf,
   useData,
   type Detail,
   type Source,
 } from './lib'
 
-type Container = {
-  id: string
-  name: string
-  state: string
-  image: string
-  status: string
-  ports: string[]
-  created: number
-}
+import { Docker } from './docker'
+import type { Container } from './lib'
 export function Facts({ rows }: { rows: Record<string, string | number | undefined> }) {
   return (
     <dl className="facts">
@@ -49,106 +31,6 @@ export function Facts({ rows }: { rows: Record<string, string | number | undefin
         </div>
       ))}
     </dl>
-  )
-}
-function Docker({ list }: { list: Container[] }) {
-  const { state, open, refresh, notify } = useApp()
-  const [q, setQ] = useState('')
-  const matches = list.filter((c) => (c.name + ' ' + c.image).toLowerCase().includes(q.toLowerCase()))
-  function act(c: Container, action: string, title: string) {
-    open({
-      kind: 'confirm',
-      title: title + '容器',
-      description:
-        '确定要' +
-        title +
-        '容器「' +
-        c.name +
-        '」吗？' +
-        (action === 'start' ? '容器会按原有配置运行。' : '可能会中断正在使用的服务。'),
-      danger: action !== 'start',
-      action: async () => {
-        await request('docker', 'POST', { id: c.id, action })
-        await refresh()
-        notify('容器操作已完成')
-      },
-    })
-  }
-  return (
-    <section className="panel">
-      <Header title={'容器列表 · ' + list.length}>
-        <input
-          className="search"
-          placeholder="搜索容器或镜像"
-          aria-label="搜索容器或镜像"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </Header>
-      {!state.config.allowControl && (
-        <div className="notice">
-          <LockKeyhole size={16} />
-          当前为只读模式，启用 HANAMI_DOCKER_CONTROL=1 后可管理容器。
-        </div>
-      )}
-      {!matches.length ? (
-        <Empty>{list.length ? '未找到匹配容器' : '当前没有容器'}</Empty>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>名称 / ID</th>
-                <th>镜像</th>
-                <th>端口</th>
-                <th>运行情况</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {matches.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    {c.name}
-                    <small>{c.id.slice(0, 12)}</small>
-                  </td>
-                  <td>{c.image}</td>
-                  <td>{c.ports.join(', ') || '—'}</td>
-                  <td>{c.status}</td>
-                  <td>
-                    {state.config.allowControl ? (
-                      <div className="row">
-                        {c.state === 'running' ? (
-                          <>
-                            <button className="link" onClick={() => act(c, 'restart', '重启')}>
-                              <RefreshCw size={14} />
-                              重启
-                            </button>
-                            <button className="link danger" onClick={() => act(c, 'stop', '停止')}>
-                              <Square size={13} />
-                              停止
-                            </button>
-                          </>
-                        ) : ['exited', 'created'].includes(c.state) ? (
-                          <button className="link" onClick={() => act(c, 'start', '启动')}>
-                            <Play size={14} />
-                            启动
-                          </button>
-                        ) : (
-                          c.state
-                        )}
-                      </div>
-                    ) : (
-                      '只读'
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
   )
 }
 function Processes({ list, pid }: { list: { pid: number; rss: number; threads: number }[]; pid: number }) {
@@ -188,7 +70,7 @@ function Processes({ list, pid }: { list: { pid: number; rss: number; threads: n
 }
 function Runtime({ source: s }: { source: Source }) {
   const { state, open } = useApp()
-  const { value, error } = useData<Detail>('records/' + s.last)
+  const { value, error } = useData<Detail>('records/' + s.last, undefined, true)
   const p = value?.payload,
     data = p?.data || {},
     m = p?.metrics || {}
@@ -269,6 +151,16 @@ function Runtime({ source: s }: { source: Source }) {
                     '系统负载 (1 / 5 / 15 分钟)': (data.load as number[]).join(' / '),
                     内存口径: r.memory.limited ? 'cgroup 工作集' : '系统已用内存',
                     磁盘口径: '项目所在文件系统',
+                    'Swap 使用量': r.swap
+                      ? bytes(r.swap.used) +
+                        ' / ' +
+                        bytes(r.swap.total) +
+                        ' · ' +
+                        format(r.swap.percent) +
+                        '%'
+                      : '未启用或不可用',
+                    磁盘读取: r.diskIO.read == null ? '—' : bytes(r.diskIO.read) + '/s',
+                    磁盘写入: r.diskIO.write == null ? '—' : bytes(r.diskIO.write) + '/s',
                   }
                 : docker
                   ? {
@@ -313,7 +205,7 @@ function Runtime({ source: s }: { source: Source }) {
 }
 export function Host() {
   const { state, filter } = useApp()
-  const list = state.sources.filter((s) => s.kind !== 'remote')
+  const list = state.sources.filter((s) => builtIn(s.kind))
   const [tab, setTab] = useState(filter || 'host')
   const source = list.find((s) => s.id === tab) || list[0]
   return (
@@ -325,7 +217,7 @@ export function Host() {
         {list.map((s) => (
           <button className={s.id === source.id ? 'selected' : ''} key={s.id} onClick={() => setTab(s.id)}>
             <SourceIcon kind={s.kind} />
-            {{ host: '服务器', docker: 'Docker', node: 'Node.js', remote: '' }[s.kind]}
+            {s.kind === 'host' ? '服务器' : s.kind === 'docker' ? 'Docker' : 'Node.js'}
           </button>
         ))}
       </div>

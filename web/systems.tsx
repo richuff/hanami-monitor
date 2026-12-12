@@ -34,8 +34,14 @@ import {
   type Source,
   type Status,
   type Detail,
+  type Kind,
+  EntryLink,
+  builtIn,
+  useContainers,
 } from './lib'
 import { Facts } from './host'
+import { ContainerDrawer } from './docker'
+import { CommandMenu } from './search'
 
 function Manage({ s }: { s: Source }) {
   const { open, refresh, notify } = useApp()
@@ -50,7 +56,13 @@ function Manage({ s }: { s: Source }) {
         '「' +
         s.name +
         '」的定时采集吗？' +
-        (s.enabled ? '现有记录将保留，仍可手动采集。' : '将立即获取一次快照。'),
+        (s.kind === 'push'
+          ? s.enabled
+            ? '暂停期间忽略上报。'
+            : '等待下一次上报。'
+          : s.enabled
+            ? '现有记录将保留，仍可手动采集。'
+            : '将立即获取一次快照。'),
       action: async () => {
         await request('systems/' + s.id + '/enable', 'POST', { enabled: !s.enabled })
         await refresh()
@@ -76,19 +88,57 @@ function Manage({ s }: { s: Source }) {
       >
         <Settings2 />
       </button>
-      <CollectButton small id={s.id} />
+      {s.kind !== 'push' ? <CollectButton small id={s.id} /> : null}
     </div>
   )
 }
 export function Systems() {
-  const { state, open } = useApp()
+  const { state, open, refresh, notify } = useApp()
   const [q, setQ] = useState(''),
-    [filter, setFilter] = useState('')
+    [filter, setFilter] = useState(''),
+    [group, setGroup] = useState(''),
+    [checked, select] = useState<string[]>([])
+  const groups = [...new Set(state.sources.map((s) => s.group).filter(Boolean))]
   const list = state.sources.filter(
     (s) =>
-      (s.name + ' ' + s.url + ' ' + s.kind).toLowerCase().includes(q.toLowerCase()) &&
+      [s.name, s.url, s.entryUrl, s.kind, s.group, ...s.tags]
+        .join(' ')
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()) &&
+      (!group || s.group === group) &&
       (!filter || statusOf(s, state.now) === filter),
   )
+  const selected = list.filter((s) => checked.includes(s.id))
+  function batch(action: 'pause' | 'resume' | 'collect') {
+    const title = { pause: '批量暂停', resume: '批量恢复', collect: '立即采集' }[action]
+    const targets = selected.filter((s) =>
+      action === 'collect' ? s.kind !== 'push' : s.enabled === (action === 'pause'),
+    )
+    open({
+      kind: 'confirm',
+      title,
+      description:
+        '对 ' +
+        targets.length +
+        ' 个系统执行「' +
+        title +
+        '」？' +
+        targets.map((s) => s.name).join('、') +
+        (targets.length < selected.length ? '。其余已符合目标状态或无需拉取，已跳过。' : ''),
+      action: async () => {
+        const result = await request<{ count: number; failed: number }>('systems/batch', 'POST', {
+          ids: targets.map((s) => s.id),
+          action,
+        })
+        select([])
+        await refresh()
+        notify(
+          '已处理 ' + result.count + ' 个系统' + (result.failed ? '，' + result.failed + ' 个采集失败' : ''),
+          !!result.failed,
+        )
+      },
+    })
+  }
   return (
     <>
       <div className="page-title">
@@ -111,10 +161,33 @@ export function Systems() {
             placeholder="搜索系统或地址"
             aria-label="搜索系统或地址"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              select([])
+            }}
           />
         </div>
-        <select aria-label="按状态筛选" value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <select
+          aria-label="按分组筛选"
+          value={group}
+          onChange={(e) => {
+            setGroup(e.target.value)
+            select([])
+          }}
+        >
+          <option value="">全部分组</option>
+          {groups.map((g) => (
+            <option key={g}>{g}</option>
+          ))}
+        </select>
+        <select
+          aria-label="按状态筛选"
+          value={filter}
+          onChange={(e) => {
+            setFilter(e.target.value)
+            select([])
+          }}
+        >
           <option value="">全部状态</option>
           {Object.entries(statuses).map(([k, label]) => (
             <option key={k} value={k}>
@@ -122,18 +195,68 @@ export function Systems() {
             </option>
           ))}
         </select>
-        <span>共 {list.length} 个系统</span>
+        <label className="row check">
+          <input
+            type="checkbox"
+            disabled={!list.length}
+            checked={!!list.length && selected.length === list.length}
+            onChange={(e) => select(e.target.checked ? list.map((s) => s.id) : [])}
+          />
+          全选当前 {list.length} 项
+        </label>
+        {selected.length > 0 && (
+          <div className="row wrap batch">
+            <strong>已选 {selected.length}</strong>
+            <button
+              className="btn compact"
+              disabled={!selected.some((s) => s.enabled)}
+              onClick={() => batch('pause')}
+            >
+              批量暂停
+            </button>
+            <button
+              className="btn compact"
+              disabled={!selected.some((s) => !s.enabled)}
+              onClick={() => batch('resume')}
+            >
+              批量恢复
+            </button>
+            <button
+              className="btn compact"
+              disabled={!selected.some((s) => s.kind !== 'push')}
+              onClick={() => batch('collect')}
+            >
+              批量采集
+            </button>
+          </div>
+        )}
       </div>
       {list.length ? (
         <div className="system-grid">
           {list.map((s) => (
             <article className="panel system" key={s.id}>
-              <button className="sys-title" onClick={() => open({ kind: 'source', id: s.id })}>
-                <SourceIcon kind={s.kind} />
-                <strong>{s.name}</strong>
-                <Badge status={statusOf(s, state.now)} />
-                <ChevronRight size={16} />
-              </button>
+              <div className="row check">
+                <input
+                  type="checkbox"
+                  aria-label={'选择 ' + s.name}
+                  checked={checked.includes(s.id)}
+                  onChange={(e) =>
+                    select(e.target.checked ? [...checked, s.id] : checked.filter((id) => id !== s.id))
+                  }
+                />
+                <button className="sys-title" onClick={() => open({ kind: 'source', id: s.id })}>
+                  <SourceIcon kind={s.kind} icon={s.icon} />
+                  <strong>{s.name}</strong>
+                  <Badge status={statusOf(s, state.now)} />
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+              <div className="system-meta">
+                <small title={[s.group, ...s.tags].join(' · ')}>
+                  {[s.group, kinds[s.kind], ...s.tags.map((t) => '#' + t)].filter(Boolean).join(' · ')}
+                </small>
+                <EntryLink s={s} />
+              </div>
               <p title={s.url || s.message}>{s.url || s.message || kinds[s.kind]}</p>
               <dl>
                 <div>
@@ -188,7 +311,15 @@ export function Systems() {
 }
 
 function Edit({ s }: { s?: Source }) {
-  const { open, refresh, notify } = useApp()
+  const { open, refresh, notify, state } = useApp()
+  const containers = useContainers()
+  const [kind, setKind] = useState<Kind>(s?.kind || 'remote')
+  const [entryUrl, setEntry] = useState(s?.entryUrl || ''),
+    [pinned, setPinned] = useState(s?.pinned || false),
+    [group, setGroup] = useState(s?.group || ''),
+    [tags, setTags] = useState(s?.tags.join(', ') || ''),
+    [container, setContainer] = useState(s?.container || ''),
+    [icon, setIcon] = useState(s?.icon || '')
   const [name, setName] = useState(s?.name || ''),
     [url, setUrl] = useState(s?.url || ''),
     [interval, setInterval] = useState(s?.interval || 60),
@@ -196,7 +327,8 @@ function Edit({ s }: { s?: Source }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [clear, setClear] = useState(false)
-  const remote = !s || s.kind === 'remote'
+  const remote = kind === 'remote'
+  const pull = remote || kind === 'http' || kind === 'tcp'
   async function save(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
@@ -205,7 +337,22 @@ function Edit({ s }: { s?: Source }) {
       const result = await request<{ result: { status: Status; message: string } | null }>(
         s ? 'systems/' + s.id : 'systems',
         s ? 'PUT' : 'POST',
-        { name, url, interval, token: clear ? '' : token || undefined },
+        {
+          name,
+          kind,
+          url,
+          interval,
+          token: remote ? (clear ? '' : token || undefined) : undefined,
+          entryUrl,
+          pinned,
+          group,
+          container,
+          icon,
+          tags: tags
+            .split(/[,，]/)
+            .map((t) => t.trim())
+            .filter(Boolean),
+        },
       )
       await refresh()
       open(null)
@@ -232,33 +379,67 @@ function Edit({ s }: { s?: Source }) {
     })
   }
   return (
-    <Dialog title={s ? '编辑系统' : '接入系统'}>
+    <Dialog title={s ? '编辑系统' : '接入系统'} className="source-editor">
       <form className="stack" onSubmit={save}>
-        <label>
-          系统名称
-          <input
-            required
-            autoFocus
-            maxLength={40}
-            value={name}
-            placeholder="例如：订单服务"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
+        <div className="form-pair">
+          <label>
+            系统名称
+            <input
+              required
+              data-focus
+              maxLength={40}
+              value={name}
+              placeholder="例如：订单服务"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label>
+            采集类型
+            <select
+              disabled={!!s}
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as Kind)
+                setToken('')
+              }}
+            >
+              {(s ? [s.kind] : (['remote', 'http', 'tcp'] as const)).map((k) => (
+                <option key={k} value={k}>
+                  {kinds[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {pull && (
+          <label>
+            采集接口地址
+            <input
+              required
+              type="url"
+              maxLength={512}
+              value={url}
+              placeholder={
+                remote
+                  ? 'https://api.example.com/api/hanami/v1/snapshot'
+                  : kind === 'http'
+                    ? 'http://127.0.0.1:6099'
+                    : 'tcp://127.0.0.1:5432'
+              }
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <small>
+              {remote
+                ? 'GET 请求，返回 Hanami v1 JSON。'
+                : kind === 'http'
+                  ? '检查状态码，不跟随跳转。'
+                  : '仅建立 TCP 连接，不发送数据。'}
+              内网、HTTP 和 TCP 需在服务端放行。
+            </small>
+          </label>
+        )}
         {remote && (
           <>
-            <label>
-              采集接口地址
-              <input
-                required
-                type="url"
-                maxLength={512}
-                value={url}
-                placeholder="https://api.example.com/api/hanami/v1/snapshot"
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <small>GET 请求，返回 Hanami v1 JSON。内网和 HTTP 地址需在服务端配置允许来源。</small>
-            </label>
             <label>
               Bearer 令牌（可选）
               <input
@@ -279,19 +460,90 @@ function Edit({ s }: { s?: Source }) {
             )}
           </>
         )}
+        <div className="form-pair">
+          <label>
+            定时采集周期
+            <select value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
+              {Object.entries(intervals).map(([k, v]) => (
+                <option value={k} key={k}>
+                  每 {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            系统分组
+            <input
+              list="system-groups"
+              value={group}
+              maxLength={32}
+              onChange={(e) => setGroup(e.target.value)}
+              placeholder="例如 AI Bot"
+            />
+            <datalist id="system-groups">
+              {[...new Set(state.sources.map((v) => v.group).filter(Boolean))].map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </datalist>
+          </label>
+        </div>
         <label>
-          定时采集周期
-          <select value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
-            {Object.entries(intervals).map(([k, v]) => (
-              <option value={k} key={k}>
-                每 {v}
-              </option>
-            ))}
-          </select>
+          系统入口
+          <input
+            value={entryUrl}
+            maxLength={1024}
+            placeholder="http://{host}:8000"
+            onChange={(e) => {
+              setEntry(e.target.value)
+              if (!e.target.value.trim()) setPinned(false)
+            }}
+          />
+          <small>{'{host}'} 会替换为当前浏览器的主机名。请勿在地址中填写密钥。</small>
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={!entryUrl.trim()}
+            checked={pinned}
+            onChange={(e) => setPinned(e.target.checked)}
+          />
+          置顶到概览快捷栏
+        </label>
+        <div className="form-pair">
+          <label>
+            关联容器
+            <input
+              list="container-names"
+              maxLength={128}
+              value={container}
+              placeholder="容器名或项目/服务"
+              onChange={(e) => setContainer(e.target.value)}
+            />
+            <datalist id="container-names">
+              {containers.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.project && c.project + '/' + c.service}
+                </option>
+              ))}
+            </datalist>
+          </label>
+          <label>
+            标签
+            <input value={tags} placeholder="逗号分隔" onChange={(e) => setTags(e.target.value)} />
+          </label>
+          <label>
+            图标
+            <input
+              value={icon}
+              maxLength={12}
+              placeholder="表情或简称"
+              onChange={(e) => setIcon(e.target.value)}
+            />
+          </label>
+        </div>
         <SaveError msg={error} />
         <div className="actions">
-          {remote && s && (
+          {(pull || s?.kind === 'push') && s && (
             <button disabled={busy} className="link danger" type="button" onClick={remove}>
               <Trash2 size={16} />
               删除系统
@@ -437,17 +689,22 @@ function SourceDetail({ s }: { s: Source }) {
     <Dialog title="系统详情">
       <div className="stack">
         <div className="sys-title">
-          <SourceIcon kind={s.kind} />
+          <SourceIcon kind={s.kind} icon={s.icon} />
           <strong>{s.name}</strong>
           <Badge status={statusOf(s, state.now)} />
+          <EntryLink s={s} />
         </div>
         <Facts
           rows={{
             类型: kinds[s.kind],
+            ...(s.group && { 分组: s.group }),
+            ...(s.tags.length ? { 标签: s.tags.join(' · ') } : {}),
+            ...(s.container && { 关联容器: s.container }),
+            ...(s.url && { 采集接口: s.url }),
             定时采集: s.enabled ? '每 ' + intervals[s.interval] : '已暂停',
             最近采集: time(s.time),
             耗时: s.time ? ms(s.elapsed) : '—',
-            ...(s.kind === 'remote' ? { 采集接口: s.url, 令牌: s.secured ? '已配置' : '未配置' } : {}),
+            ...(s.kind === 'remote' ? { 令牌: s.secured ? '已配置' : '未配置' } : {}),
           }}
         />
         {s.last && (
@@ -460,7 +717,7 @@ function SourceDetail({ s }: { s: Source }) {
           <button className="link" onClick={() => go('records', s.id)}>
             采集历史
           </button>
-          {s.kind !== 'remote' && (
+          {builtIn(s.kind) && (
             <button className="link" onClick={() => go('host', s.id)}>
               本机监控
             </button>
@@ -555,6 +812,8 @@ function Confirm({
 export function Modals() {
   const { modal: m, state, go } = useApp()
   if (!m) return null
+  if (m.kind === 'search') return <CommandMenu />
+  if (m.kind === 'container') return <ContainerDrawer c={m.container} />
   if (m.kind === 'alerts') {
     const alerts = state.sources.filter((s) => !['ok', 'paused'].includes(statusOf(s, state.now)))
     return (

@@ -1,0 +1,335 @@
+.global-search {
+  width: auto;
+  padding: 0 9px;
+  margin-right: 12px;
+}
+.global-search kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: 12px;
+}
+.shortcuts {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 5px 4px;
+  margin: -6px -4px;
+}
+.shortcuts a {
+  flex: none;
+  gap: 8px;
+  padding: 7px 13px 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.shortcuts .badge {
+  padding: 4px;
+}
+.shortcuts strong,
+.custom-icon,
+.system-meta small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shortcuts strong {
+  max-width: 16em;
+  font-weight: 550;
+}
+.shortcuts a svg {
+  color: var(--dim);
+}
+.shortcuts a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.custom-icon {
+  max-width: 36px;
+  font-size: 16px;
+}
+.system .sys-title,
+.form-pair label,
+.source-editor input,
+.system,
+.system-meta small {
+  min-width: 0;
+}
+.system .sys-title {
+  gap: 8px;
+}
+.system-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  gap: 10px;
+  min-height: 22px;
+}
+.system .system-meta + p {
+  margin-top: 3px;
+  margin-bottom: 16px;
+}
+.check {
+  font-size: 13px;
+  color: var(--text);
+}
+.check input[type='checkbox'] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+.check input:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.system:has(input:checked) {
+  border-color: var(--accent);
+}
+.batch {
+  gap: 7px;
+  font-size: 13px;
+}
+.source-editor {
+  width: min(640px, 94vw);
+}
+.source-editor .stack {
+  gap: 14px;
+}
+.form-pair {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.form-pair:has(label:nth-child(3)) {
+  grid-template-columns: 1.25fr 1fr 0.75fr;
+}
+.source-editor .actions {
+  position: sticky;
+  bottom: -1px;
+  background: var(--panel);
+  padding-block: 14px;
+}
+.source-editor section {
+  padding-bottom: 0;
+}
+.command-menu input {
+  width: 100%;
+}
+.command-menu .status-list {
+  max-height: 50dvh;
+  overflow: auto;
+  margin-top: 14px;
+}
+.command-menu .status-list button[aria-selected='true'] {
+  background: var(--rose);
+  color: var(--accent);
+}
+.command-menu .status-list button:focus-visible {
+  outline-offset: -2px;
+}
+.compose {
+  margin-top: 16px;
+}
+.compose + .compose {
+  border-top: 1px solid var(--line);
+}
+.compose .project-title {
+  text-align: left;
+  min-width: 0;
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.project-title strong,
+.container-drawer :is(h2, small, p),
+dialog .stack p {
+  overflow-wrap: anywhere;
+}
+.project-title[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.compose tbody tr {
+  cursor: pointer;
+}
+.compose tbody tr:hover {
+  background: var(--surface);
+}
+.container-name {
+  font-weight: 600;
+}
+.ports {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.ports a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--subtle);
+}
+.ports a:hover,
+.container-name:hover {
+  color: var(--accent);
+}
+.protected {
+  color: var(--amber);
+}
+.compose td .row .link {
+  margin-left: 0;
+}
+.compose .table-wrap {
+  margin-top: 5px;
+}
+.container-drawer {
+  width: min(680px, 100vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+  height: 100dvh;
+  margin: 0 0 0 auto;
+  border-radius: 14px 0 0 14px;
+  background: var(--panel);
+}
+.container-drawer .dialog-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.container-drawer > section {
+  padding-top: 0;
+}
+.container-drawer pre {
+  padding: 14px;
+  background: var(--surface);
+  border-radius: 9px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 150px;
+  overflow: auto;
+  font:
+    12.5px/1.7 Consolas,
+    monospace;
+}
+.log-tail {
+  gap: 9px;
+}
+.log-tail pre {
+  height: 46dvh;
+  max-height: none;
+  background: #171c2a;
+  color: #e6eaf8;
+  overscroll-behavior: contain;
+}
+.log-tail input {
+  flex: 1;
+}
+@media (max-width: 780px) {
+  .global-search kbd {
+    display: none;
+  }
+  .global-search {
+    margin-right: 6px;
+    padding: 0;
+    width: 34px;
+  }
+  .compose :is(table, tbody) {
+    display: block;
+    white-space: normal;
+  }
+  .compose thead {
+    display: none;
+  }
+  .compose tbody tr {
+    display: grid;
+    padding: 13px 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 12px;
+    align-items: center;
+  }
+  .compose td {
+    overflow-wrap: anywhere;
+    max-width: none;
+    padding: 0;
+  }
+  .compose td:nth-child(2) {
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .compose td:nth-child(4) {
+    grid-area: 1 / 2 / 3 / 3;
+    max-width: 130px;
+    text-align: right;
+  }
+  .compose td:nth-child(3),
+  .compose td:last-child {
+    grid-column: 1 / -1;
+  }
+  .compose .ports,
+  .compose td .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .compose td .row {
+    gap: 16px;
+  }
+}
+@media (max-width: 580px) {
+  .form-pair:has(label:nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .form-pair label:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .docker-panel .section-title {
+    flex-wrap: wrap;
+  }
+  .docker-panel .search {
+    max-width: 100%;
+    width: 100%;
+    margin-top: 6px;
+  }
+  .source-editor .actions {
+    gap: 8px;
+  }
+  .source-editor .actions .btn {
+    padding: 0 7px;
+  }
+  .source-editor .actions .link {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .system footer {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  dialog .sys-title {
+    flex-wrap: wrap;
+  }
+  dialog .sys-title strong {
+    max-width: 50%;
+  }
+}
+@media (max-width: 390px) {
+  header .live {
+    font-size: 0;
+    gap: 0;
+  }
+  .system .sys-title {
+    gap: 6px;
+  }
+  .system .sys-title > svg {
+    display: none;
+  }
+  .sys-title strong {
+    font-size: 14px;
+  }
+}

@@ -765,7 +765,8 @@ main {
   background: var(--mint);
   color: #46ae66;
 }
-.source-icon.remote {
+.source-icon.remote,
+.source-icon.push {
   background: var(--rose);
   color: var(--accent);
 }

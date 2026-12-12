@@ -1,7 +1,7 @@
 import http from 'node:http'
 import https from 'node:https'
 import { lookup } from 'node:dns/promises'
-import { isIPv4 } from 'node:net'
+import { createConnection, isIPv4 } from 'node:net'
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -59,6 +59,59 @@ export function endpoint(raw, allowed) {
   return url
 }
 
+// URL.origin is "null" for non-special schemes. Compare the entire TCP authority instead.
+export function tcpOrigin(raw) {
+  const match = /^tcp:\/\/([a-z0-9._-]{1,253}):(\d{1,5})\/?$/i.exec(raw)
+  if (!match || +match[2] < 1 || +match[2] > 65535) throw new Fault('请输入 tcp://域名或IPv4:端口')
+  return 'tcp://' + match[1].toLowerCase() + ':' + Number(match[2])
+}
+
+export function probeURL(kind, raw, allowed) {
+  if (typeof raw !== 'string') throw new Fault('请填写采集地址')
+  if (kind !== 'tcp') return endpoint(raw, allowed).href
+  const origin = tcpOrigin(raw)
+  if (!allowed.has(origin)) throw new Fault('TCP 地址需要配置 HANAMI_ALLOWED_ORIGINS')
+  return origin
+}
+
+export function metadata(body, previous = {}) {
+  const field = (key, max) => {
+    const value = body[key] === undefined ? (previous[key] ?? '') : body[key]
+    if (typeof value !== 'string' || value.length > max || /[\x00-\x1f]/.test(value))
+      throw new Fault(key + ' 格式或长度无效')
+    return value.trim()
+  }
+  const entryUrl = field('entryUrl', 1024)
+  if (entryUrl) {
+    let url
+    try {
+      if (!/^https?:\/\/(?:\{host\}|[^\s{}\\]+)(?::\d+)?(?:[/?#][^\s{}\\]*)?$/i.test(entryUrl))
+        throw new Error()
+      url = new URL(entryUrl.replace('{host}', 'localhost'))
+    } catch {
+      throw new Fault('入口需为 HTTP(S) 地址，可使用 {host} 作为主机名')
+    }
+    if (url.username || url.password) throw new Fault('系统入口不能包含登录凭据')
+  }
+  const pinned = body.pinned === undefined ? (previous.pinned ?? false) : body.pinned
+  if (typeof pinned !== 'boolean' || (pinned && !entryUrl)) throw new Fault('置顶前请填写系统入口')
+  const tags = body.tags === undefined ? (previous.tags ?? []) : body.tags
+  if (
+    !Array.isArray(tags) ||
+    tags.length > 10 ||
+    tags.some((t) => typeof t !== 'string' || !t.trim() || t.length > 20)
+  )
+    throw new Fault('最多 10 个标签，每个 1–20 字')
+  return {
+    entryUrl,
+    pinned,
+    group: field('group', 32),
+    icon: field('icon', 12),
+    container: field('container', 128),
+    tags: [...new Set(tags.map((t) => t.trim()))],
+  }
+}
+
 export function checkAddress(ip, trusted) {
   if (!isIPv4(ip)) throw new Fault('需要可用的 IPv4 地址')
   const [a, b, c] = ip.split('.').map(Number)
@@ -109,61 +162,106 @@ export function normalize(value) {
   return { version: 1, status: value.status, message, metrics, data }
 }
 
+async function resolveAddress(url, trusted, signal) {
+  const { address } = await Promise.race([
+    lookup(url.hostname, { family: 4 }),
+    new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
+  ])
+  checkAddress(address, trusted)
+  return address
+}
+
+export async function collectLight(kind, raw, allowed, timeout = 8000) {
+  const url = new URL(probeURL(kind, raw, allowed))
+  const signal = AbortSignal.timeout(timeout)
+  const start = performance.now()
+  const report = (status, message, metrics = {}) => ({
+    version: 1,
+    status,
+    message,
+    metrics: { ...metrics, latency_ms: Math.round(performance.now() - start) },
+    data: {},
+  })
+  try {
+    const address = await resolveAddress(url, kind === 'tcp' || allowed.has(url.origin), signal)
+    if (kind === 'tcp') {
+      await new Promise((resolve, reject) => {
+        const socket = createConnection({ host: address, port: Number(url.port), signal }, () => {
+          socket.destroy()
+          resolve()
+        })
+        socket.on('error', reject)
+      })
+      return report('ok', 'TCP 连接成功')
+    }
+    const code = await getHTTP(url, address, signal, {}, (res, resolve) => {
+      resolve(res.statusCode)
+      res.destroy()
+    })
+    return report(code >= 500 ? 'down' : code >= 400 ? 'degraded' : 'ok', 'HTTP ' + code, {
+      status_code: code,
+    })
+  } catch (err) {
+    if (err instanceof Fault) throw err
+    return report('down', signal.aborted ? '连接超时' : '连接失败，请检查地址、DNS 或服务状态')
+  }
+}
+
+function getHTTP(url, address, signal, headers, handle) {
+  // Pin the validated address, preserving Host and TLS SNI. Never follow redirects.
+  return new Promise((resolve, reject) => {
+    const transport = url.protocol === 'https:' ? https : http
+    const req = transport.get(
+      url,
+      {
+        family: 4,
+        agent: false,
+        signal,
+        headers: { 'user-agent': 'Hanami/1', ...headers },
+        lookup: (_host, opts, cb) => (opts.all ? cb(null, [{ address, family: 4 }]) : cb(null, address, 4)),
+      },
+      (res) => {
+        res.on('error', reject)
+        handle(res, resolve, reject)
+      },
+    )
+    req.on('error', reject)
+  })
+}
+
 export async function collectRemote(urlString, token, allowed, timeout = 8000) {
   const url = endpoint(urlString, allowed)
   const signal = AbortSignal.timeout(timeout)
   try {
-    const { address } = await Promise.race([
-      lookup(url.hostname, { family: 4 }),
-      new Promise((_, reject) =>
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
-      ),
-    ])
-    checkAddress(address, allowed.has(url.origin))
-    // Pin the validated address, preserving Host and TLS SNI. Never follow redirects.
-    return await new Promise((resolve, reject) => {
-      const headers = { accept: 'application/json', 'user-agent': 'Hanami/1' }
-      if (token) headers.authorization = 'Bearer ' + token
-      const transport = url.protocol === 'https:' ? https : http
-      const req = transport.get(
-        url,
-        {
-          family: 4,
-          agent: false,
-          headers,
-          signal,
-          lookup: (_host, opts, cb) => (opts.all ? cb(null, [{ address, family: 4 }]) : cb(null, address, 4)),
-        },
-        (res) => {
-          const fail = (message) => {
-            reject(new Fault(message))
-            res.destroy()
-          }
-          if (res.statusCode !== 200) return fail('接口返回 HTTP ' + res.statusCode)
-          if (!/^application\/json\b/i.test(res.headers['content-type'] || ''))
-            return fail('接口需返回 application/json')
-          const chunks = []
-          let size = 0
-          res.on('data', (chunk) => {
-            size += chunk.length
-            if (size > 256 * 1024) return fail('响应超过 256 KiB')
-            chunks.push(chunk)
-          })
-          res.on('error', reject)
-          res.on('end', () => {
-            try {
-              const value = normalize(JSON.parse(Buffer.concat(chunks).toString()))
-              const json = JSON.stringify(value)
-              if (token && json.includes(JSON.stringify(token).slice(1, -1)))
-                return fail('接口回显了凭据，已拒绝存储')
-              resolve(value)
-            } catch (err) {
-              reject(err instanceof Fault ? err : new Fault('JSON 响应无效或嵌套过深'))
-            }
-          })
-        },
-      )
-      req.on('error', reject)
+    const address = await resolveAddress(url, allowed.has(url.origin), signal)
+    const headers = { accept: 'application/json' }
+    if (token) headers.authorization = 'Bearer ' + token
+    return await getHTTP(url, address, signal, headers, (res, resolve, reject) => {
+      const fail = (message) => {
+        reject(new Fault(message))
+        res.destroy()
+      }
+      if (res.statusCode !== 200) return fail('接口返回 HTTP ' + res.statusCode)
+      if (!/^application\/json\b/i.test(res.headers['content-type'] || ''))
+        return fail('接口需返回 application/json')
+      const chunks = []
+      let size = 0
+      res.on('data', (chunk) => {
+        size += chunk.length
+        if (size > 256 * 1024) return fail('响应超过 256 KiB')
+        chunks.push(chunk)
+      })
+      res.on('end', () => {
+        try {
+          const value = normalize(JSON.parse(Buffer.concat(chunks).toString()))
+          const json = JSON.stringify(value)
+          if (token && json.includes(JSON.stringify(token).slice(1, -1)))
+            return fail('接口回显了凭据，已拒绝存储')
+          resolve(value)
+        } catch (err) {
+          reject(err instanceof Fault ? err : new Fault('JSON 响应无效或嵌套过深'))
+        }
+      })
     })
   } catch (err) {
     if (err instanceof Fault) throw err

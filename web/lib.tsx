@@ -9,15 +9,36 @@ import {
   CircleDashed,
   ArrowRight,
   LoaderCircle,
+  ArrowUpRight,
+  Network,
 } from 'lucide-react'
 
 export type Status = 'ok' | 'error' | 'degraded' | 'down'
-type Kind = 'host' | 'docker' | 'node' | 'remote'
+export type Kind = 'host' | 'docker' | 'node' | 'remote' | 'push' | 'http' | 'tcp'
+export const builtIn = (kind: Kind) => ['host', 'node', 'docker'].includes(kind)
+export type Container = {
+  id: string
+  name: string
+  image: string
+  state: string
+  status: string
+  ports: string[]
+  created: number
+  project?: string
+  service?: string
+  protected: boolean
+}
 export type Source = {
   id: string
   name: string
   kind: Kind
   url: string
+  entryUrl: string
+  pinned: boolean
+  group: string
+  icon: string
+  container: string
+  tags: string[]
   enabled: boolean
   interval: number
   secured: boolean
@@ -48,9 +69,15 @@ export type Report = {
   data: Record<string, unknown>
 }
 export type Detail = Entry & { payload: Report | null }
-export type Point = { time: number; cpu: number; mem: number; disk: number }
+export type Point = { time: number; cpu: number; mem: number; disk: number; swap: number | null }
 type Storage = { total: number; used: number; percent: number; limited?: boolean }
-export type Config = { name: string; retention: number; auth: boolean; allowControl: boolean }
+export type Config = {
+  name: string
+  retention: number
+  auth: boolean
+  allowControl: boolean
+  alerts: { webhook: boolean; cooldown: number; memory: number; swap: number }
+}
 export type State = {
   now: number
   config: Config
@@ -59,6 +86,8 @@ export type State = {
   point: {
     cpu: number
     memory: Storage
+    swap: Storage | null
+    diskIO: { read: number | null; write: number | null }
     disk: Storage
     cores: number
     limited: boolean
@@ -70,7 +99,8 @@ export type State = {
   events: { id: number; time: number; level: string; content: string }[]
 }
 export type Modal =
-  | { kind: 'new' | 'alerts' | 'protocol' }
+  | { kind: 'new' | 'alerts' | 'protocol' | 'search' }
+  | { kind: 'container'; container: Container }
   | { kind: 'source' | 'edit'; id: string }
   | { kind: 'record'; id: number }
   | { kind: 'confirm'; title: string; description: string; action: () => Promise<unknown>; danger?: boolean }
@@ -97,8 +127,17 @@ export const triggers: Record<string, string> = {
   auto: '定时采集',
   manual: '手动采集',
   control: '操作检查',
+  push: '主动推送',
 }
-export const kinds = { host: '本机', node: '运行时', docker: '容器', remote: 'HTTP' }
+export const kinds = {
+  host: '本机',
+  node: '运行时',
+  docker: '容器',
+  remote: 'Hanami v1',
+  push: '推送',
+  http: 'HTTP 连通',
+  tcp: 'TCP 端口',
+}
 export const intervals: Record<number, string> = {
   15: '15 秒',
   30: '30 秒',
@@ -151,8 +190,33 @@ export const statusOf = (s: Source, now: number) =>
       : now - (s.time || 0) > s.interval * 1000 + 15000
         ? 'stale'
         : s.status
-export const sourceTitle = (s: Source) =>
-  s.kind === 'remote' ? new URL(s.url).host : s.message || kinds[s.kind]
+export const sourceTitle = (s: Source) => (s.url ? new URL(s.url).host : s.message || kinds[s.kind])
+
+export function entryHref(raw: string) {
+  if (!raw) return ''
+  try {
+    const url = new URL(raw.replace('{host}', window.location.hostname))
+    if (!url.username && !url.password && ['http:', 'https:'].includes(url.protocol)) return url.href
+  } catch {}
+  return ''
+}
+export function EntryLink({ s }: { s: Source }) {
+  const href = entryHref(s.entryUrl)
+  return href ? (
+    <a className="link" href={href} target="_blank" rel="noopener noreferrer">
+      打开系统
+      <ArrowUpRight size={15} />
+    </a>
+  ) : null
+}
+export async function downloadJSON(path: string, name: string) {
+  const payload = await request(path)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }))
+  a.download = 'hanami-' + name + '-' + Date.now() + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
 
 export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch('/api/' + path, {
@@ -168,10 +232,11 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
 }
 export const errorText = (e: unknown) =>
   e instanceof TypeError ? '无法连接采集服务' : e instanceof Error ? e.message : '请求失败'
-export function useData<T>(path: string, refresh?: number) {
+export function useData<T>(path: string, refresh?: number, keepPrevious = false) {
   const [state, setState] = useState<{ path: string; value?: T; error?: string }>({ path })
   useEffect(() => {
     let active = true
+    if (!path) return
     request<T>(path)
       .then((value) => {
         if (active) setState({ path, value })
@@ -183,7 +248,7 @@ export function useData<T>(path: string, refresh?: number) {
       active = false
     }
   }, [path, refresh])
-  return state.path === path ? state : { value: undefined, error: undefined }
+  return state.path === path || keepPrevious ? state : { value: undefined, error: undefined }
 }
 export function usePref(key: string, initial: boolean) {
   const [value, set] = useState(() =>
@@ -218,10 +283,20 @@ export type Context = {
 }
 export const AppContext = createContext<Context>(null!)
 export const useApp = () => useContext(AppContext)
-export function SourceIcon({ kind }: { kind: Kind }) {
+export function useContainers() {
+  const { state } = useApp()
+  const last = state.sources.find((s) => s.kind === 'docker')?.last
+  const { value } = useData<Detail>(last ? 'records/' + last : '')
+  return (value?.payload?.data.containers as Container[] | undefined) || []
+}
+export function SourceIcon({ kind, icon }: { kind: Kind; icon?: string }) {
   return (
     <span className={'source-icon ' + kind}>
-      {kind === 'docker' ? (
+      {icon ? (
+        <span className="custom-icon">{icon}</span>
+      ) : kind === 'tcp' ? (
+        <Network />
+      ) : kind === 'docker' ? (
         <svg viewBox="0 0 32 28" fill="currentColor" width="26" aria-label="Docker">
           <path d="M2 11h4v4H2zm5 0h4v4H7zm5 0h4v4h-4zm5 0h4v4h-4zM7 6h4v4H7zm5 0h4v4h-4zm0-5h4v4h-4zM1 16h19q3 0 5-2-2-2-1-6 4 1 4 5 2-1 4 1-1 3-6 3Q23 27 12 27 1 26 1 16Z" />
         </svg>
@@ -296,7 +371,7 @@ export function StatusList({ sources }: { sources: Source[] }) {
     <div className="status-list">
       {sources.map((s) => (
         <button key={s.id} onClick={() => open({ kind: 'source', id: s.id })}>
-          <SourceIcon kind={s.kind} />
+          <SourceIcon kind={s.kind} icon={s.icon} />
           <span className="name">
             <strong>{s.name}</strong>
             <small>{sourceTitle(s)}</small>
@@ -377,16 +452,26 @@ export function SaveError({ msg }: { msg: string }) {
     </p>
   ) : null
 }
-export function Dialog({ title, children }: { title: string; children: ReactNode }) {
+export function Dialog({
+  title,
+  children,
+  className,
+}: {
+  title: string
+  children: ReactNode
+  className?: string
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const { open } = useApp()
   useEffect(() => {
     const el = ref.current!
     el.showModal()
+    el.querySelector<HTMLInputElement>('input[data-focus]')?.focus()
     return () => el.close()
   }, [])
   return (
     <dialog
+      className={className}
       ref={ref}
       onCancel={() => open(null)}
       aria-label={title}
