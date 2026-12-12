@@ -159,12 +159,18 @@ export function createMonitor({dir,socket='/var/run/docker.sock',allowControl=fa
     if(!row)throw new Fault('该记录已删除或过期',404)
     return {...row,payload:JSON.parse(row.payload)}
   }
+  function history(id){
+    source(id)
+    return all("SELECT time,elapsed,status,json_extract(payload,'$.metrics') AS metrics FROM samples WHERE source=? ORDER BY id DESC LIMIT 60",id)
+      .reverse().map(({metrics,...s})=>({...s,metrics:JSON.parse(metrics)||{}}))
+  }
   function state(minutes=15,day){
     const now=Date.now()
     const span=([15,60,1440].includes(minutes)?minutes:15)*60000
     const bucket=Math.max(5000,Math.floor(span/180))
     const points=all('SELECT max(time) time,round(avg(cpu),2) cpu,round(avg(mem),2) mem,round(avg(disk),2) disk FROM points WHERE time>? GROUP BY CAST(time/? AS integer) ORDER BY time',now-span,bucket)
-    const sources=all(base+' ORDER BY s.rowid').map(({secret,...s})=>({...s,enabled:!!s.enabled,secured:!!secret,busy:busy.has(s.id)}))
+    const checks=db.prepare('SELECT time,status FROM samples WHERE source=? ORDER BY id DESC LIMIT 30')
+    const sources=all(base+' ORDER BY s.rowid').map(({secret,...s})=>({...s,enabled:!!s.enabled,secured:!!secret,busy:busy.has(s.id),checks:checks.all(s.id).reverse()}))
     const since=day>now-90000000 && day<=now?day:new Date(now).setHours(0,0,0,0)
     const today=one('SELECT count(*) n,count(CASE WHEN status=\'error\' THEN 1 END) failed FROM samples WHERE time>=?',since)
     const activity=all('SELECT CAST((?-time)/60000 AS int) AS ago,count(*) n FROM samples WHERE time>? GROUP BY ago',now,now-900000)
@@ -184,5 +190,5 @@ export function createMonitor({dir,socket='/var/run/docker.sock',allowControl=fa
     await Promise.allSettled(busy.values())
     db.close()
   }
-  return {start,close,collect,collectAll,save,source,enable,remove,records,detail,state,configure,control,sample}
+  return {start,close,collect,collectAll,save,source,enable,remove,records,detail,history,state,configure,control,sample}
 }

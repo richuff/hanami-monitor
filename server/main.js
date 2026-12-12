@@ -84,7 +84,7 @@ async function api(req,res,url){
     await monitor.control(body.id,body.action)
     return send(res,{ok:true})
   }
-  const match=route.match(/^\/api\/systems(?:\/([a-z0-9-]+)(?:\/(enable|collect))?)?$/)
+  const match=route.match(/^\/api\/systems(?:\/([a-z0-9-]+)(?:\/(enable|collect|history))?)?$/)
   if(match){
     const [,id,operation]=match
     if(!operation && ((!id && method==='POST')||(id && method==='PUT'))){
@@ -98,6 +98,7 @@ async function api(req,res,url){
       if(body.enabled)await monitor.collect(id,'setup')
       return send(res,{ok:true})
     }
+    if(operation==='history'&&method==='GET')return send(res,monitor.history(id))
     if(operation==='collect'&&method==='POST')return send(res,await monitor.collect(id))
   }
   throw new Fault('接口不存在',404)
@@ -128,4 +129,3 @@ const server=http.createServer(async(req,res)=>{
 server.requestTimeout=20000
 server.listen(port,host,()=>{monitor.start();console.log('Hanami listening on '+host+':'+port)})
 for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await monitor.close();process.exit(0)}))
-

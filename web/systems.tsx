@@ -27,6 +27,11 @@ export function Systems(){
  <button className="sys-title" onClick={()=>open({kind:'source',id:s.id})}><SourceIcon kind={s.kind}/><strong>{s.name}</strong><Badge status={statusOf(s,state.now)}/><ChevronRight size={16}/></button>
  <p title={s.url||s.message}>{s.url||s.message||kinds[s.kind]}</p>
  <dl><div><dt>采集周期</dt><dd>{intervals[s.interval]}</dd></div><div><dt>最近采集</dt><dd>{time(s.time,'clock')}</dd></div><div><dt>耗时</dt><dd>{s.time?ms(s.elapsed):'—'}</dd></div></dl>
+ <div className="checks" aria-label="最近状态，右侧最新">{Array.from({length:30},(_,i)=>{
+ const item=s.checks[i-30+s.checks.length]
+ return <i key={i} className={item?.status} title={item?time(item.time)+' · '+statuses[item.status]:'暂无记录'}/>
+ })}</div>
+ <div className="check-note"><small>最近 {s.checks.length} 次</small><small>{s.checks.length?'正常率 '+Math.round(100*s.checks.filter(c=>c.status==='ok').length/s.checks.length)+'%':'暂无数据'}</small></div>
  <footer><button className="link muted" onClick={()=>open({kind:'source',id:s.id})}>系统详情</button><Manage s={s}/></footer>
  </article>)}</div>:<Empty>未找到匹配的系统</Empty>}
  </>
@@ -68,11 +73,12 @@ function Edit({s}:{s?:Source}){
 const sample={version:1,status:'ok',message:'服务正常',metrics:{requests:128,latency_ms:16},data:{region:'shanghai'}}
 function Json({value}:{value:unknown}){
  const {notify}=useApp()
+ const [copied,setCopied]=useState(false)
  const text=JSON.stringify(value,null,2)
  async function copy(){
-  try{await navigator.clipboard.writeText(text);notify('已复制 JSON')}catch{notify('复制失败，请手动选择文本',true)}
+  try{await navigator.clipboard.writeText(text);setCopied(true);setTimeout(()=>setCopied(false),1800)}catch{notify('复制失败，请手动选择文本',true)}
  }
- return <div className="json"><div>JSON<button className="link muted" onClick={copy}><Clipboard size={14}/>复制</button></div><pre>{text}</pre></div>
+ return <div className="json"><div>JSON<button className="link muted" onClick={copy}><Clipboard size={14}/>{copied?"已复制":"复制"}</button></div><pre>{text}</pre></div>
 }
 function Protocol(){
  const {open}=useApp()
@@ -84,12 +90,33 @@ function Protocol(){
  <div className="actions"><button className="btn primary push" onClick={()=>open({kind:'new'})}>接入系统</button></div>
  </div></Dialog>
 }
+type Reading={time:number,elapsed:number,status:Status,metrics:Record<string,number>}
+function MetricChart({s}:{s:Source}){
+ const {value:history}=useData<Reading[]>('systems/'+s.id+'/history',s.last||0)
+ const [key,select]=useState('')
+ const [hover,setHover]=useState<number|null>(null)
+ if(!history?.length)return null
+ const fields=[...new Set(history.flatMap(h=>Object.keys(h.metrics)))]
+ const vals=history.map(h=>key?h.metrics[key]:h.elapsed)
+ const low=Math.min(0,...vals.filter(Number.isFinite)), high=Math.max(0,...vals.filter(Number.isFinite))
+ const span=high-low||1
+ const shown=Math.min(hover??history.length-1,history.length-1)
+ return <div className="metric-chart"><div className="row">
+ <select aria-label="监控指标" value={key} onChange={e=>select(e.target.value)}><option value="">采集耗时 (ms)</option>{fields.map(f=><option key={f}>{f}</option>)}</select>
+ <small className="push">{time(history[shown].time,'clock')}</small><strong>{vals[shown]??'—'}</strong>
+ </div>
+ <div className="columns" onPointerLeave={()=>setHover(null)}>{history.map((h,i)=>{
+   const v=vals[i],valid=Number.isFinite(v)
+   return <span key={i} className={h.status} onPointerEnter={()=>setHover(i)} title={time(h.time)+' · '+statuses[h.status]+' · '+(v??'—')}><i style={{bottom:valid?(Math.min(0,v)-low)*94/span+'%':'0%',height:valid?Math.max(3,Math.abs(v)*94/span)+'%':'2px'}}/></span>
+ })}</div>
+ <div className="check-note"><small>最近 {history.length} 次采集</small><small>右侧最新</small></div></div>
+}
 function SourceDetail({s}:{s:Source}){
  const {state,go}=useApp()
  return <Dialog title="系统详情"><div className="stack">
  <div className="sys-title"><SourceIcon kind={s.kind}/><strong>{s.name}</strong><Badge status={statusOf(s,state.now)}/></div>
  <Facts rows={{'类型':kinds[s.kind],'定时采集':s.enabled?'每 '+intervals[s.interval]:'已暂停','最近采集':time(s.time),'耗时':s.time?ms(s.elapsed):'—',...(s.kind==='remote'?{'采集接口':s.url,'令牌':s.secured?'已配置':'未配置'}:{})}}/>
- {s.last&&<Snapshot id={s.last}/>}
+ {s.last&&<><MetricChart s={s}/><Snapshot id={s.last}/></>}
  <div className="row wrap"><button className="link" onClick={()=>go('records',s.id)}>采集历史</button>{s.kind!=='remote'&&<button className="link" onClick={()=>go('host',s.id)}>本机监控</button>}<div className="push"><Manage s={s}/></div></div>
  </div></Dialog>
 }
@@ -100,7 +127,7 @@ function Snapshot({id,full=false}:{id:number,full?:boolean}){
  {full&&<><div className="sys-title"><SourceIcon kind={r.kind}/><strong>{r.name}</strong><Badge status={r.status}/></div>
  <Facts rows={{'时间':new Date(r.time).toLocaleString(),'采集方式':triggers[r.trigger],'请求耗时':ms(r.elapsed),'记录编号':'#'+r.id}}/></>}
  {r.message&&<div className={r.status==='ok'?'notice':'notice warn'}>{r.message}</div>}
- {r.payload&&<Json value={r.payload}/>}
+ {r.payload&&(full?<Json value={r.payload}/>:<details><summary>原始快照</summary><Json value={r.payload}/></details>)}
  </>
 }
 function Confirm({action,description,title,danger}:{action:()=>Promise<unknown>,description:string,title:string,danger?:boolean}){

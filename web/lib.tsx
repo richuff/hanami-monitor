@@ -3,7 +3,7 @@ import {Server,Globe2,ChevronRight,X,Check,AlertCircle,CircleDashed,ArrowRight,L
 
 export type Status='ok'|'error'|'degraded'|'down'
 type Kind='host'|'docker'|'node'|'remote'
-export type Source={id:string,name:string,kind:Kind,url:string,enabled:boolean,interval:number,secured:boolean,last:number|null,time:number|null,status:Status|null,elapsed:number,message:string,busy:boolean}
+export type Source={id:string,name:string,kind:Kind,url:string,enabled:boolean,interval:number,secured:boolean,last:number|null,time:number|null,status:Status|null,elapsed:number,message:string,busy:boolean,checks:{status:Status,time:number}[]}
 export type Entry={source:string,name:string,id:number,time:number,elapsed:number,status:Status,message:string,trigger:string,kind:Kind}
 export type Report={version:1,status:Status,message:string,metrics:Record<string,number>,data:Record<string,unknown>}
 export type Detail=Entry & {payload:Report|null}
@@ -102,7 +102,7 @@ export function CollectButton({id,small=false}:{id?:string,small?:boolean}){
 export function Table({rows}:{rows:Entry[]}){
  const {open}=useApp()
  if(!rows.length)return <Empty>暂无匹配的采集记录</Empty>
- return <div className="table-wrap"><table><thead><tr>{['系统名称','采集方式','状态','耗时','采集时间','操作'].map(label=><th key={label}>{label}</th>)}</tr></thead>
+ return <div className="table-wrap"><table className="records"><thead><tr>{['系统名称','采集方式','状态','耗时','采集时间','操作'].map(label=><th key={label}>{label}</th>)}</tr></thead>
  <tbody>{rows.map(r=><tr key={r.id} onClick={()=>open({kind:'record',id:r.id})}>
  <td><span className="with-icon"><SourceIcon kind={r.kind}/>{r.name}</span></td><td>{triggers[r.trigger]}</td><td><Badge status={r.status}/></td><td>{ms(r.elapsed)}</td><td>{time(r.time)}</td><td><button className="link">查看详情</button></td></tr>)}</tbody></table></div>
 }
