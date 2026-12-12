@@ -1,5 +1,5 @@
 import {useState,type FormEvent} from 'react'
-import {Plus,BookOpen,Pause,Play,Settings2,ChevronRight,Trash2,Clipboard,Search} from 'lucide-react'
+import {Plus,BookOpen,Pause,Play,Settings2,ChevronRight,Trash2,Clipboard,Search,Download} from 'lucide-react'
 import {useApp,CollectButton,SourceIcon,Badge,Dialog,SaveError,Empty,Busy,StatusList,request,errorText,intervals,statusOf,statuses,time,ms,kinds,triggers,useData,type Source,type Status,type Detail} from './lib'
 import {Facts} from './host'
 
@@ -78,7 +78,14 @@ function Json({value}:{value:unknown}){
  async function copy(){
   try{await navigator.clipboard.writeText(text);setCopied(true);setTimeout(()=>setCopied(false),1800)}catch{notify('复制失败，请手动选择文本',true)}
  }
- return <div className="json"><div>JSON<button className="link muted" onClick={copy}><Clipboard size={14}/>{copied?"已复制":"复制"}</button></div><pre>{text}</pre></div>
+ function download(){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+  a.download='hanami-snapshot-'+Date.now()+'.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ }
+ return <div className="json"><div>JSON<span className="row"><button className="link muted" onClick={download}><Download size={14}/>下载</button><button className="link muted" onClick={copy}><Clipboard size={14}/>{copied?"已复制":"复制"}</button></span></div><pre>{text}</pre></div>
 }
 function Protocol(){
  const {open}=useApp()
