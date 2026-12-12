@@ -113,7 +113,7 @@ export function dockerRequest(socketPath,path,method='GET'){
 }
 export async function dockerReport(socket){
   const [version,list]=await Promise.all([dockerRequest(socket,'/version'),dockerRequest(socket,'/containers/json?all=1')])
-  const containers=list.map(c=>({id:c.Id,name:c.Names[0]?.replace(/^\//,'')||c.Id.slice(0,12),image:c.Image,state:c.State,status:c.Status,created:c.Created,ports:[...new Set(c.Ports.filter(p=>p.PublicPort).map(p=>p.PublicPort+'→'+p.PrivatePort+'/'+p.Type))]}))
+  const containers=list.map(c=>({id:c.Id,name:c.Names?.[0]?.replace(/^\//,'')||c.Id.slice(0,12),image:c.Image,state:c.State,status:c.Status,created:c.Created,ports:[...new Set((c.Ports||[]).filter(p=>p.PublicPort).map(p=>p.PublicPort+'→'+p.PrivatePort+'/'+p.Type))]}))
   const running=containers.filter(c=>c.state==='running').length
   const unhealthy=containers.filter(c=>c.status.includes('(unhealthy)') || ['restarting','dead'].includes(c.state)).length
   return {version:1,status:unhealthy?'degraded':'ok',message:'Docker '+version.Version,metrics:{total:containers.length,running,unhealthy},
