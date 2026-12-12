@@ -167,8 +167,8 @@ export function createMonitor({dir,socket='/var/run/docker.sock',allowControl=fa
     const sources=all(base+' ORDER BY s.rowid').map(({secret,...s})=>({...s,enabled:!!s.enabled,secured:!!secret,busy:busy.has(s.id)}))
     const since=day>now-90000000 && day<=now?day:new Date(now).setHours(0,0,0,0)
     const today=one('SELECT count(*) n,count(CASE WHEN status=\'error\' THEN 1 END) failed FROM samples WHERE time>=?',since)
-    const hours=all('SELECT CAST((?-time)/3600000 AS int) AS ago,count(*) n FROM samples WHERE time>? GROUP BY ago',now,now-86400000)
-    return {now,sources,points,point,today,hours,config:{...config,allowControl,auth},recent:records({}).rows.slice(0,5),
+    const activity=all('SELECT CAST((?-time)/60000 AS int) AS ago,count(*) n FROM samples WHERE time>? GROUP BY ago',now,now-900000)
+    return {now,sources,points,point,today,activity,config:{...config,allowControl,auth},recent:records({}).rows.slice(0,5),
       events:all('SELECT * FROM events ORDER BY id DESC LIMIT 100')}
   }
   const timers=[]

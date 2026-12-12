@@ -10,7 +10,7 @@ export type Detail=Entry & {payload:Report|null}
 export type Point={time:number,cpu:number,mem:number,disk:number}
 type Storage={total:number,used:number,percent:number,limited?:boolean}
 export type Config={name:string,retention:number,auth:boolean,allowControl:boolean}
-export type State={now:number,config:Config,sources:Source[],points:Point[],point:{cpu:number,memory:Storage,disk:Storage,cores:number,limited:boolean,network:{receive:number|null,send:number|null}},today:{n:number,failed:number},hours:{ago:number,n:number}[],recent:Entry[],events:{id:number,time:number,level:string,content:string}[]}
+export type State={now:number,config:Config,sources:Source[],points:Point[],point:{cpu:number,memory:Storage,disk:Storage,cores:number,limited:boolean,network:{receive:number|null,send:number|null}},today:{n:number,failed:number},activity:{ago:number,n:number}[],recent:Entry[],events:{id:number,time:number,level:string,content:string}[]}
 export type Modal={kind:'new'|'alerts'|'protocol'}|{kind:'source'|'edit',id:string}|{kind:'record',id:number}|{kind:'confirm',title:string,description:string,action:()=>Promise<unknown>,danger?:boolean}
 export type Page='overview'|'host'|'systems'|'records'|'events'|'settings'
 export const pages:Record<Page,string>={overview:'运行概览',host:'本机监控',systems:'系统管理',records:'数据采集',events:'事件日志',settings:'平台设置'}
