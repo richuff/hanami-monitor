@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "start": "node --disable-warning=ExperimentalWarning server/main.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
-    "example": "node examples/service.js"
+    "example": "node examples/service.js",
+    "test:browser": "node --test test/browser.js"
   },
   "dependencies": {
     "lucide-react": "^1.91.0",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.66.0",
     "prettier": "^3.10.2",
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
