@@ -41,6 +41,7 @@ export function createMonitor({dir,socket='/var/run/docker.sock',allowControl=fa
     // Bound retained payloads even when an endpoint always returns its maximum.
     const cutoff=one('SELECT max(id) AS cutoff FROM (SELECT id,sum(length(CAST(payload AS BLOB))) OVER(ORDER BY id DESC) AS bytes FROM samples) WHERE bytes>268435456').cutoff
     if(cutoff)run('DELETE FROM samples WHERE id<=?',cutoff)
+    run('UPDATE sources SET last=NULL WHERE last IS NOT NULL AND NOT EXISTS(SELECT 1 FROM samples WHERE samples.id=sources.last)')
   }
   const busy=new Map()
   const probe=resourceProbe()
@@ -63,7 +64,7 @@ export function createMonitor({dir,socket='/var/run/docker.sock',allowControl=fa
   function save(id,body){
     const prev=id?writable(id):null
     if(!prev && one('SELECT count(*) AS n FROM sources').n>=50)throw new Fault('最多可接入 50 个系统')
-    const name=body.name?.trim?.()
+    const name=typeof body.name==='string'?body.name.trim():''
     if(!name || name.length>40 || !intervals.includes(body.interval))throw new Fault('名称需为 1–40 字，请选择有效周期')
     if(one('SELECT id FROM sources WHERE name=? AND id!=?',name,id||''))throw new Fault('系统名称已存在')
     const kind=prev?.kind||'remote'
@@ -159,6 +160,23 @@ export function createMonitor({dir,socket='/var/run/docker.sock',allowControl=fa
     if(!row)throw new Fault('该记录已删除或过期',404)
     return {...row,payload:JSON.parse(row.payload)}
   }
+  // Only share built-in aggregate metrics. Never relay other connected systems.
+  function publish(){
+    const metrics={cpu:point.cpu,memory:point.memory.percent,disk:point.disk.percent}
+    const data={cores:point.cores}
+    let status='ok'
+    for(const key of ['node','docker']){
+      const s=source(key)
+      if(!s.enabled)continue
+      if(!s.last || Date.now()-s.time>s.interval*1000+15000 || s.status!=='ok')status='degraded'
+      if(!s.last)continue
+      const payload=detail(s.last).payload
+      if(!payload)continue
+      data[key]=payload.data.version
+      for(const [name,n] of Object.entries(payload.metrics))metrics[key+'_'+name]=n
+    }
+    return {version:1,status,message:'Hanami Monitor',metrics,data}
+  }
   function history(id){
     source(id)
     return all("SELECT time,elapsed,status,json_extract(payload,'$.metrics') AS metrics FROM samples WHERE source=? ORDER BY id DESC LIMIT 60",id)
@@ -190,5 +208,5 @@ export function createMonitor({dir,socket='/var/run/docker.sock',allowControl=fa
     await Promise.allSettled(busy.values())
     db.close()
   }
-  return {start,close,collect,collectAll,save,source,enable,remove,records,detail,history,state,configure,control,sample}
+  return {start,close,collect,collectAll,save,source,enable,remove,records,detail,history,publish,state,configure,control,sample}
 }

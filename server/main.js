@@ -9,6 +9,8 @@ import {Fault} from './protocol.js'
 const env=process.env
 const host=env.HOST||'127.0.0.1', port=Number(env.PORT||3000)
 const password=env.HANAMI_PASSWORD||''
+const reportToken=env.HANAMI_REPORT_TOKEN
+if(reportToken && (!/^[\x21-\x7e]{24,256}$/.test(reportToken) || reportToken===password))throw new Error('只读采集令牌须使用独立的 24–256 字符值')
 const origin=env.HANAMI_ORIGIN ? new URL(env.HANAMI_ORIGIN) : null
 const local=['127.0.0.1','localhost','::1'].includes(host)
 if(password && password.length<12)throw new Error('HANAMI_PASSWORD 请使用至少 12 个字符')
@@ -42,6 +44,10 @@ async function parse(req){
 
 async function api(req,res,url){
   const route=url.pathname, method=req.method
+  if(method==='GET' && route==='/api/hanami/v1/snapshot' && reportToken){
+    if(!timingSafeEqual(hash(req.headers.authorization||''),hash('Bearer '+reportToken)))throw new Fault('令牌无效',401)
+    return send(res,monitor.publish())
+  }
   if(req.headers['x-hanami']!=='1'||req.headers['sec-fetch-site']==='cross-site')throw new Fault('请求来源不受信任',403)
   const from=req.headers.origin
   if(from && from!==origin?.origin && from!=='http://'+req.headers.host)throw new Fault('请求来源不匹配，请检查 HANAMI_ORIGIN',403)

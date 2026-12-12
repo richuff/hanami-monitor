@@ -157,3 +157,15 @@ test('session auth checks origin and invalidates a logged out session',async t=>
  assert.equal((await api('logout','POST',null,{cookie})).status,200)
  assert.equal((await api('state','GET',null,{cookie})).status,401)
 })
+test('optional federation token grants only a non-recursive snapshot, never admin access',async t=>{
+ const token='independent-federation-test-token'
+ const url=await app(t,{HANAMI_PASSWORD:'private-admin-password',HANAMI_REPORT_TOKEN:token})
+ const headers={Authorization:'Bearer '+token}
+ const endpoint=url+'/api/hanami/v1/snapshot'
+ assert.equal((await fetch(endpoint)).status,401)
+ const snapshot=normalize(await (await fetch(endpoint,{headers})).json())
+ assert.equal(typeof snapshot.metrics.cpu,'number')
+ assert.equal(snapshot.data.hostname,undefined)
+ assert.equal(snapshot.data.containers,undefined)
+ assert.equal((await fetch(url+'/api/state',{headers:{...headers,'X-Hanami':'1'}})).status,401)
+})
