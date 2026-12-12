@@ -1,0 +1,129 @@
+import {useState,type FormEvent} from 'react'
+import {Plus,BookOpen,Pause,Play,Settings2,ChevronRight,Trash2,Clipboard,Search} from 'lucide-react'
+import {useApp,CollectButton,SourceIcon,Badge,Dialog,SaveError,Empty,Busy,StatusList,request,errorText,intervals,statusOf,statuses,time,ms,kinds,triggers,useData,type Source,type Status,type Detail} from './lib'
+import {Facts} from './host'
+
+function Manage({s}:{s:Source}){
+ const {open,refresh,notify}=useApp()
+ function toggle(){
+  const verb=s.enabled?'暂停':'恢复'
+  open({kind:'confirm',title:verb+'定时采集',description:'确定'+verb+'「'+s.name+'」的定时采集吗？'+(s.enabled?'现有记录将保留，仍可手动采集。':'将立即获取一次快照。'),action:async()=>{
+    await request('systems/'+s.id+'/enable','POST',{enabled:!s.enabled})
+    await refresh();notify('已'+verb+'定时采集')
+  }})
+ }
+ return <div className="row"><button className="icon" title={s.enabled?'暂停定时采集':'恢复定时采集'} aria-label={s.enabled?'暂停定时采集':'恢复定时采集'} onClick={toggle}>{s.enabled?<Pause/>:<Play/>}</button><button className="icon" title="编辑系统" aria-label="编辑系统" onClick={()=>open({kind:'edit',id:s.id})}><Settings2/></button><CollectButton small id={s.id}/></div>
+}
+export function Systems(){
+ const {state,open}=useApp()
+ const [q,setQ]=useState(''),[filter,setFilter]=useState('')
+ const list=state.sources.filter(s=>(s.name+' '+s.url+' '+s.kind).toLowerCase().includes(q.toLowerCase())&&(!filter||statusOf(s,state.now)===filter))
+ return <>
+ <div className="page-title"><h1>系统管理</h1><div className="row"><button className="btn" onClick={()=>open({kind:'protocol'})}><BookOpen size={16}/>接入协议</button><button className="btn primary" onClick={()=>open({kind:'new'})}><Plus size={16}/>接入系统</button></div></div>
+ <div className="toolbar"><div className="input-icon"><Search size={17}/><input placeholder="搜索系统或地址" aria-label="搜索系统或地址" value={q} onChange={e=>setQ(e.target.value)}/></div>
+ <select aria-label="按状态筛选" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">全部状态</option>{Object.entries(statuses).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select>
+ <span>共 {list.length} 个系统</span></div>
+ {list.length?<div className="system-grid">{list.map(s=><article className="panel system" key={s.id}>
+ <button className="sys-title" onClick={()=>open({kind:'source',id:s.id})}><SourceIcon kind={s.kind}/><strong>{s.name}</strong><Badge status={statusOf(s,state.now)}/><ChevronRight size={16}/></button>
+ <p title={s.url||s.message}>{s.url||s.message||kinds[s.kind]}</p>
+ <dl><div><dt>采集周期</dt><dd>{intervals[s.interval]}</dd></div><div><dt>最近采集</dt><dd>{time(s.time,'clock')}</dd></div><div><dt>耗时</dt><dd>{s.time?ms(s.elapsed):'—'}</dd></div></dl>
+ <footer><button className="link muted" onClick={()=>open({kind:'source',id:s.id})}>系统详情</button><Manage s={s}/></footer>
+ </article>)}</div>:<Empty>未找到匹配的系统</Empty>}
+ </>
+}
+
+function Edit({s}:{s?:Source}){
+ const {open,refresh,notify}=useApp()
+ const [name,setName]=useState(s?.name||''),[url,setUrl]=useState(s?.url||''),[interval,setInterval]=useState(s?.interval||60),[token,setToken]=useState('')
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[clear,setClear]=useState(false)
+ const remote=!s||s.kind==='remote'
+ async function save(e:FormEvent){
+  e.preventDefault();setBusy(true);setError('')
+  try{
+    const result=await request<{result:{status:Status,message:string}|null}>(s?'systems/'+s.id:'systems',s?'PUT':'POST',{name,url,interval,token:clear?'':token||undefined})
+    await refresh();open(null)
+    if(result.result?.status==='error')notify('已保存，采集失败：'+result.result.message,true)
+    else notify(s?'配置已更新':'系统已接入')
+  }catch(e){setError(errorText(e))}finally{setBusy(false)}
+ }
+ function remove(){
+  if(!s)return
+  open({kind:'confirm',danger:true,title:'删除系统',description:'将永久删除「'+s.name+'」及其全部采集记录。此操作无法撤销。',action:async()=>{
+    await request('systems/'+s.id,'DELETE');await refresh();notify('系统已删除')
+  }})
+ }
+ return <Dialog title={s?'编辑系统':'接入系统'}><form className="stack" onSubmit={save}>
+ <label>系统名称<input required autoFocus maxLength={40} value={name} placeholder="例如：订单服务" onChange={e=>setName(e.target.value)}/></label>
+ {remote&&<>
+ <label>采集接口地址<input required type="url" maxLength={512} value={url} placeholder="https://api.example.com/api/hanami/v1/snapshot" onChange={e=>setUrl(e.target.value)}/>
+ <small>GET 请求，返回 Hanami v1 JSON。内网和 HTTP 地址需在服务端配置允许来源。</small></label>
+ <label>Bearer 令牌（可选）<input type="password" autoComplete="new-password" disabled={clear} placeholder={s?.secured?'已加密保存，留空不修改':'仅填写令牌值'} value={token} maxLength={1024} onChange={e=>setToken(e.target.value)}/></label>
+ {s?.secured&&<label className="check"><input type="checkbox" checked={clear} onChange={e=>setClear(e.target.checked)}/>清除已保存的令牌</label>}
+ </>}
+ <label>定时采集周期<select value={interval} onChange={e=>setInterval(Number(e.target.value))}>{Object.entries(intervals).map(([k,v])=><option value={k} key={k}>每 {v}</option>)}</select></label>
+ <SaveError msg={error}/>
+ <div className="actions">{remote&&s&&<button disabled={busy} className="link danger" type="button" onClick={remove}><Trash2 size={16}/>删除系统</button>}<button type="button" className="btn push" disabled={busy} onClick={()=>open(null)}>取消</button><button className="btn primary" disabled={busy}>{busy&&<Busy/>}{busy?'正在保存…':s?'保存配置':'保存并采集'}</button></div>
+ </form></Dialog>
+}
+const sample={version:1,status:'ok',message:'服务正常',metrics:{requests:128,latency_ms:16},data:{region:'shanghai'}}
+function Json({value}:{value:unknown}){
+ const {notify}=useApp()
+ const text=JSON.stringify(value,null,2)
+ async function copy(){
+  try{await navigator.clipboard.writeText(text);notify('已复制 JSON')}catch{notify('复制失败，请手动选择文本',true)}
+ }
+ return <div className="json"><div>JSON<button className="link muted" onClick={copy}><Clipboard size={14}/>复制</button></div><pre>{text}</pre></div>
+}
+function Protocol(){
+ const {open}=useApp()
+ return <Dialog title="Hanami v1 接入协议"><div className="stack">
+ <p>提供一个支持 GET 的 HTTPS 地址，返回 HTTP 200 和 application/json。可用 Authorization: Bearer 验证来源。</p>
+ <Json value={sample}/>
+ <p>必填 version 为数字 1。status 可取 ok（正常）、degraded（告警）、down（故障）。可选 metrics 为数值字典，data 为自定义对象，message 最多 240 字。</p>
+ <p>仅支持 IPv4，不跟随跳转。响应限 256 KiB，超时 8 秒。请勿返回密钥或个人隐私。</p>
+ <div className="actions"><button className="btn primary push" onClick={()=>open({kind:'new'})}>接入系统</button></div>
+ </div></Dialog>
+}
+function SourceDetail({s}:{s:Source}){
+ const {state,go}=useApp()
+ return <Dialog title="系统详情"><div className="stack">
+ <div className="sys-title"><SourceIcon kind={s.kind}/><strong>{s.name}</strong><Badge status={statusOf(s,state.now)}/></div>
+ <Facts rows={{'类型':kinds[s.kind],'定时采集':s.enabled?'每 '+intervals[s.interval]:'已暂停','最近采集':time(s.time),'耗时':s.time?ms(s.elapsed):'—',...(s.kind==='remote'?{'采集接口':s.url,'令牌':s.secured?'已配置':'未配置'}:{})}}/>
+ {s.last&&<Snapshot id={s.last}/>}
+ <div className="row wrap"><button className="link" onClick={()=>go('records',s.id)}>采集历史</button>{s.kind!=='remote'&&<button className="link" onClick={()=>go('host',s.id)}>本机监控</button>}<div className="push"><Manage s={s}/></div></div>
+ </div></Dialog>
+}
+function Snapshot({id,full=false}:{id:number,full?:boolean}){
+ const {value:r,error}=useData<Detail>('records/'+id)
+ if(!r)return <Empty>{error||'正在读取…'}</Empty>
+ return <>
+ {full&&<><div className="sys-title"><SourceIcon kind={r.kind}/><strong>{r.name}</strong><Badge status={r.status}/></div>
+ <Facts rows={{'时间':new Date(r.time).toLocaleString(),'采集方式':triggers[r.trigger],'请求耗时':ms(r.elapsed),'记录编号':'#'+r.id}}/></>}
+ {r.message&&<div className={r.status==='ok'?'notice':'notice warn'}>{r.message}</div>}
+ {r.payload&&<Json value={r.payload}/>}
+ </>
+}
+function Confirm({action,description,title,danger}:{action:()=>Promise<unknown>,description:string,title:string,danger?:boolean}){
+ const {open}=useApp()
+ const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ return <Dialog title={title}><div className="stack"><p>{description}</p><SaveError msg={error}/><div className="actions"><button className="btn push" disabled={busy} onClick={()=>open(null)}>取消</button><button className={'btn primary '+(danger?'dangerous':'')} disabled={busy} onClick={async()=>{
+  setBusy(true);try{await action();open(null)}catch(e){setError(errorText(e));setBusy(false)}
+ }}>{busy&&<Busy/>}确认</button></div></div></Dialog>
+}
+export function Modals(){
+ const {modal:m,state,go}=useApp()
+ if(!m)return null
+ if(m.kind==='alerts'){
+  const alerts=state.sources.filter(s=>!['ok','paused'].includes(statusOf(s,state.now)))
+  return <Dialog title="状态提醒">{alerts.length?<StatusList sources={alerts}/>:<Empty>当前没有异常系统</Empty>}<div className="actions"><button className="link push" onClick={()=>go('events')}>查看事件日志<ChevronRight size={14}/></button></div></Dialog>
+ }
+ if(m.kind==='new')return <Edit/>
+ if(m.kind==='protocol')return <Protocol/>
+ if(m.kind==='record')return <Dialog title="采集详情"><div className="stack"><Snapshot id={m.id} full/></div></Dialog>
+ if(m.kind==='confirm')return <Confirm {...m}/>
+ if(m.kind==='source'||m.kind==='edit'){
+  const s=state.sources.find(s=>s.id===m.id)
+  if(s)return m.kind==='source'?<SourceDetail s={s}/>:<Edit s={s}/>
+ }
+ return null
+}
