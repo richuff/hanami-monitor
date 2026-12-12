@@ -12,7 +12,7 @@
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "example": "node examples/service.js",
     "test:browser": "node --test test/browser.js",
-    "format": "prettier --write web server test examples scripts index.html *.json !package-lock.json"
+    "format": "prettier --write web server test examples scripts index.html package.json tsconfig.json"
   },
   "dependencies": {
     "lucide-react": "^1.91.0",
