@@ -29,7 +29,7 @@ if (
   throw new Error('推送接收令牌须使用独立的 24–256 字符值')
 const origin = env.HANAMI_ORIGIN ? new URL(env.HANAMI_ORIGIN) : null
 const local = ['127.0.0.1', 'localhost', '::1'].includes(host)
-if (password && password.length < 12) throw new Error('HANAMI_PASSWORD 请使用至少 12 个字符')
+if (password && password.length < 8) throw new Error('HANAMI_PASSWORD 请使用至少 8 个字符')
 if (!local && !password && !(env.HANAMI_TRUST_PROXY === '1' && origin?.protocol === 'https:'))
   throw new Error('外部监听需要管理密码，或已认证的 HTTPS 反向代理')
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
