@@ -235,6 +235,28 @@ const server = http.createServer(async (req, res) => {
     )
       throw new Fault('请设置正确的 HANAMI_ORIGIN', 403)
     const url = new URL(req.url, 'http://localhost')
+    if (url.pathname === '/traffic') {
+      res.writeHead(302, { Location: '/traffic/' })
+      return res.end()
+    }
+    if (url.pathname.startsWith('/traffic/')) {
+      const targetPath = '/' + url.pathname.slice('/traffic/'.length) + url.search
+      const proxyReq = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: 7900,
+          path: targetPath,
+          method: req.method,
+          headers: { ...req.headers, host: '127.0.0.1:7900' },
+        },
+        (proxyRes) => {
+          res.writeHead(proxyRes.statusCode || 502, proxyRes.headers)
+          proxyRes.pipe(res)
+        },
+      )
+      proxyReq.on('error', () => send(res, { error: 'Traffic Server 未启动' }, 502))
+      return req.pipe(proxyReq)
+    }
     if (url.pathname.startsWith('/api/'))
       return await requester.run(req.socket.remoteAddress, () => api(req, res, url))
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
