@@ -39,7 +39,7 @@ import {
   type StorageSourceRow,
   downloadJSON,
 } from './lib'
-import { RichSortableTable, RuiProgress, type SortableColumn } from './rui'
+import { RichSortableTable, RuiProgress, RuiSelect, type SortableColumn } from './rui'
 
 export function Records() {
   const { state, filter, notify, open } = useApp()
@@ -158,71 +158,67 @@ export function Records() {
               setSelectedIds([])
             }}
           />
-          <select
-            aria-label="采集时间范围"
+          <RuiSelect
+            ariaLabel="采集时间范围"
             value={hours}
-            onChange={(e) => {
-              setHours(e.target.value)
+            searchable={false}
+            options={[
+              { value: '', label: '全部时间' },
+              { value: '1', label: '近 1 小时' },
+              { value: '6', label: '近 6 小时' },
+              { value: '24', label: '近 24 小时' },
+              { value: '168', label: '近 7 天' },
+            ]}
+            onChange={(v) => {
+              setHours(v)
               setPage(1)
               setSelectedIds([])
             }}
-          >
-            <option value="">全部时间</option>
-            <option value="1">近 1 小时</option>
-            <option value="6">近 6 小时</option>
-            <option value="24">近 24 小时</option>
-            <option value="168">近 7 天</option>
-          </select>
-          <select
-            aria-label="系统筛选"
+          />
+          <RuiSelect
+            ariaLabel="系统筛选"
             value={id}
-            onChange={(e) => {
-              setId(e.target.value)
+            searchable={state.sources.length > 6}
+            options={[
+              { value: '', label: '全部系统' },
+              ...state.sources.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+            onChange={(v) => {
+              setId(v)
               setPage(1)
               setSelectedIds([])
             }}
-          >
-            <option value="">全部系统</option>
-            {state.sources.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="采集方式"
+          />
+          <RuiSelect
+            ariaLabel="采集方式"
             value={trigger}
-            onChange={(e) => {
-              setTrigger(e.target.value)
+            searchable={false}
+            options={[
+              { value: '', label: '全部方式' },
+              ...Object.entries(triggers).map(([k, v]) => ({ value: k, label: v })),
+            ]}
+            onChange={(v) => {
+              setTrigger(v)
               setPage(1)
               setSelectedIds([])
             }}
-          >
-            <option value="">全部方式</option>
-            {Object.entries(triggers).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="采集状态"
+          />
+          <RuiSelect
+            ariaLabel="采集状态"
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value)
+            searchable={false}
+            options={[
+              { value: '', label: '全部状态' },
+              ...Object.entries(statuses)
+                .slice(0, 4)
+                .map(([k, v]) => ({ value: k, label: v })),
+            ]}
+            onChange={(v) => {
+              setStatus(v)
               setPage(1)
               setSelectedIds([])
             }}
-          >
-            <option value="">全部状态</option>
-            {Object.entries(statuses)
-              .slice(0, 4)
-              .map(([k, v]) => (
-                <option value={k} key={k}>
-                  {v}
-                </option>
-              ))}
-          </select>
+          />
           <button
             className="link"
             onClick={() => {
@@ -328,14 +324,17 @@ export function Events() {
     <>
       <div className="page-title">
         <h1>事件日志</h1>
-        <select
-          aria-label="事件分类"
+        <RuiSelect
+          ariaLabel="事件分类"
+          className="hanami-select-compact"
+          searchable={false}
           value={warn ? 'warn' : 'all'}
-          onChange={(e) => setWarn(e.target.value === 'warn')}
-        >
-          <option value="all">全部事件</option>
-          <option value="warn">仅提醒</option>
-        </select>
+          options={[
+            { value: 'all', label: '全部事件' },
+            { value: 'warn', label: '仅提醒' },
+          ]}
+          onChange={(v) => setWarn(v === 'warn')}
+        />
       </div>
       <section className="panel">
         <Header title="最近 100 条事件">
@@ -689,13 +688,14 @@ export function Settings() {
             </label>
             <label>
               采集记录保留时间
-              <select value={days} onChange={(e) => setDays(+e.target.value)}>
-                {[1, 3, 7, 14, 30].map((n) => (
-                  <option key={n} value={n}>
-                    {n} 天
-                  </option>
-                ))}
-              </select>
+              <RuiSelect
+                ariaLabel="采集记录保留时间"
+                fullWidth
+                searchable={false}
+                value={String(days)}
+                options={[1, 3, 7, 14, 30].map((n) => ({ value: String(n), label: n + ' 天' }))}
+                onChange={(v) => setDays(Number(v))}
+              />
             </label>
             <div className="notice">
               <Clock3 size={17} />

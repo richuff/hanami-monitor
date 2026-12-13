@@ -4,7 +4,7 @@ import { cn } from '../../core/dom.js';
 import { buildPieGeometry, formatCompactNumber, formatPercent } from '../../core/chart.js';
 import { bindChartInteraction } from '../../core/chartInteraction.js';
 import { ChartEmpty, ChartLegend, PieChartSvg } from './chartKit.js';
-export function RuiPieChart({ data, height = 280, donut = false, innerRadius = 0.62, showLegend = true, showPercent = true, centerLabel = '', centerValue = '', ariaLabel = '饼图', className = '', }) {
+export function RuiPieChart({ data, height = 180, donut = false, innerRadius = 0.62, showLegend = true, showPercent = true, centerLabel = '', centerValue = '', ariaLabel = '饼图', className = '', }) {
     const rootClass = cn('rui-chart', 'rui-chart--pie', className);
     const rootRef = useRef(null);
     useEffect(() => {

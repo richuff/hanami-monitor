@@ -44,6 +44,7 @@ import { Facts } from './host'
 import { ContainerDrawer } from './docker'
 import { CommandMenu } from './search'
 import { CompareRecordsDialog, TelemetryDashboard, type HistoryReading } from './telemetry'
+import { RuiSelect } from './rui'
 
 function Manage({ s }: { s: Source }) {
   const { open, refresh, notify } = useApp()
@@ -178,34 +179,29 @@ export function Systems() {
             }}
           />
         </div>
-        <select
-          aria-label="按分组筛选"
+        <RuiSelect
+          ariaLabel="按分组筛选"
           value={group}
-          onChange={(e) => {
-            setGroup(e.target.value)
+          searchable={false}
+          options={[{ value: '', label: '全部分组' }, ...groups.map((g) => ({ value: g, label: g }))]}
+          onChange={(v) => {
+            setGroup(v)
             select([])
           }}
-        >
-          <option value="">全部分组</option>
-          {groups.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
-        <select
-          aria-label="按状态筛选"
+        />
+        <RuiSelect
+          ariaLabel="按状态筛选"
           value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value)
+          searchable={false}
+          options={[
+            { value: '', label: '全部状态' },
+            ...Object.entries(statuses).map(([k, label]) => ({ value: k, label })),
+          ]}
+          onChange={(v) => {
+            setFilter(v)
             select([])
           }}
-        >
-          <option value="">全部状态</option>
-          {Object.entries(statuses).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
+        />
         <label className="row check">
           <input
             type="checkbox"
@@ -415,20 +411,21 @@ function Edit({ s }: { s?: Source }) {
           </label>
           <label>
             采集类型
-            <select
+            <RuiSelect
+              ariaLabel="采集类型"
+              fullWidth
               disabled={!!s}
+              searchable={false}
               value={kind}
-              onChange={(e) => {
-                setKind(e.target.value as Kind)
+              options={(s ? [s.kind] : (['remote', 'http', 'tcp'] as const)).map((k) => ({
+                value: k,
+                label: kinds[k],
+              }))}
+              onChange={(v) => {
+                setKind(v as Kind)
                 setToken('')
               }}
-            >
-              {(s ? [s.kind] : (['remote', 'http', 'tcp'] as const)).map((k) => (
-                <option key={k} value={k}>
-                  {kinds[k]}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
         {pull && (
@@ -483,13 +480,14 @@ function Edit({ s }: { s?: Source }) {
         <div className="form-pair">
           <label>
             定时采集周期
-            <select value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
-              {Object.entries(intervals).map(([k, v]) => (
-                <option value={k} key={k}>
-                  每 {v}
-                </option>
-              ))}
-            </select>
+            <RuiSelect
+              ariaLabel="定时采集周期"
+              fullWidth
+              searchable={false}
+              value={String(interval)}
+              options={Object.entries(intervals).map(([k, v]) => ({ value: k, label: '每 ' + v }))}
+              onChange={(v) => setInterval(Number(v))}
+            />
           </label>
           <label>
             系统分组
@@ -680,12 +678,14 @@ function MetricChart({ s }: { s: Source }) {
   return (
     <div className="metric-chart">
       <div className="row">
-        <select aria-label="监控指标" value={key} onChange={(e) => select(e.target.value)}>
-          <option value="">采集耗时 (ms)</option>
-          {fields.map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
+        <RuiSelect
+          ariaLabel="监控指标"
+          className="hanami-select-compact"
+          value={key}
+          searchable={fields.length > 6}
+          options={[{ value: '', label: '采集耗时 (ms)' }, ...fields.map((f) => ({ value: f, label: f }))]}
+          onChange={(v) => select(v)}
+        />
         <small className="push">{time(history[shown].time, 'clock')}</small>
         <strong>{vals[shown] ?? '—'}</strong>
       </div>

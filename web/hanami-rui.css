@@ -111,6 +111,42 @@
   border-color: var(--primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
 }
+.rui-select {
+  min-width: 132px;
+}
+.rui-select__trigger {
+  height: 36px;
+  border-radius: 10px;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+}
+.rui-select__trigger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--line));
+}
+.hanami-select-compact {
+  min-width: 118px;
+}
+.hanami-select-compact .rui-select__trigger {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+label .rui-select {
+  margin-top: 6px;
+  width: 100%;
+}
+.rui-select-popper {
+  z-index: 9999;
+  border-radius: 12px;
+  border-color: var(--line);
+  background: var(--panel);
+}
+.rui-select-popper__item {
+  border-radius: 8px;
+  font-size: 13px;
+}
 .rui-select-popper__item.is-selected {
   background: var(--rose);
   color: var(--accent);
@@ -267,16 +303,17 @@
   font-size: 13px;
 }
 .rui-chart--pie {
-  gap: 12px 20px;
+  gap: 12px 18px;
 }
 .rui-chart--pie .rui-chart__canvas {
-  flex: 0 0 164px;
-  max-width: 176px;
-  min-width: 136px;
+  flex: 0 0 152px;
+  width: 152px;
+  max-width: 158px;
+  min-width: 132px;
 }
 .rui-chart__legend--pie {
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  flex: 1 1 180px;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  flex: 1 1 200px;
   min-width: 0;
 }
 .rui-empty {
@@ -433,7 +470,7 @@ dialog.dialog-compare {
 }
 .telemetry-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  grid-template-columns: 1fr;
   gap: 12px;
   align-items: start;
 }

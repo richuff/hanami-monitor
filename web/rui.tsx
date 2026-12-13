@@ -129,7 +129,7 @@ export function SakuraBarChart({
 
 export function SakuraPieChart({
   data,
-  height = 168,
+  height = 152,
   donut = true,
   innerRadius = 0.64,
   showLegend = true,

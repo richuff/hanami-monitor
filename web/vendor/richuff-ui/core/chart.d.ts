@@ -39,8 +39,10 @@ export interface CartesianTick {
     label: string;
 }
 export interface CartesianXLabel {
+    index: number;
     x: number;
     label: string;
+    anchor?: 'start' | 'middle' | 'end';
 }
 export interface CartesianPlotBox {
     left: number;

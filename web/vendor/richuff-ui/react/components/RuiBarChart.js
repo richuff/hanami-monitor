@@ -4,7 +4,7 @@ import { cn } from '../../core/dom.js';
 import { buildCartesianGeometry, resolveChartColor } from '../../core/chart.js';
 import { bindChartInteraction } from '../../core/chartInteraction.js';
 import { CartesianChartSvg, ChartEmpty, ChartLegend } from './chartKit.js';
-export function RuiBarChart({ labels, series, height = 280, showLegend = true, showGrid = true, yTicks = 4, ariaLabel = '柱状图', className = '', }) {
+export function RuiBarChart({ labels, series, height = 210, showLegend = true, showGrid = true, yTicks = 4, ariaLabel = '柱状图', className = '', }) {
     const gradientId = `rui-bar-${useId().replace(/:/g, '')}`;
     const rootRef = useRef(null);
     const rootClass = cn('rui-chart', 'rui-chart--bar', className);

@@ -2,7 +2,6 @@ import { useId, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
   Cpu,
   Database,
   Layers,
@@ -10,6 +9,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { PushOverviewStrip } from './telemetry'
+import { RuiSelect } from './rui'
 import {
   useApp,
   Header,
@@ -293,14 +293,18 @@ function Trend() {
   return (
     <section className="panel trend">
       <Header title="资源趋势">
-        <div className="select-mini">
-          <select aria-label="趋势范围" value={minutes} onChange={(e) => setMinutes(+e.target.value)}>
-            <option value={15}>近 15 分钟</option>
-            <option value={60}>近 1 小时</option>
-            <option value={1440}>近 24 小时</option>
-          </select>
-          <ChevronDown size={14} />
-        </div>
+        <RuiSelect
+          ariaLabel="趋势范围"
+          className="hanami-select-compact"
+          value={String(minutes)}
+          searchable={false}
+          options={[
+            { value: '15', label: '近 15 分钟' },
+            { value: '60', label: '近 1 小时' },
+            { value: '1440', label: '近 24 小时' },
+          ]}
+          onChange={(v) => setMinutes(Number(v))}
+        />
       </Header>
       <div className="legend">
         {keys.map((k) => (

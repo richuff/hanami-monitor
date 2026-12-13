@@ -12,6 +12,7 @@ import {
   useData,
   type Container,
 } from './lib'
+import { RuiSelect } from './rui'
 
 type Stats = {
   cpuPercent: number | null
@@ -47,13 +48,14 @@ function LogTail({ base, refresh }: { base: string; refresh: number }) {
           placeholder="过滤日志关键字"
           onChange={(e) => search(e.target.value)}
         />
-        <select aria-label="日志行数" value={tail} onChange={(e) => setTail(+e.target.value)}>
-          {[50, 200, 500, 1000].map((n) => (
-            <option key={n} value={n}>
-              最近 {n} 行
-            </option>
-          ))}
-        </select>
+        <RuiSelect
+          ariaLabel="日志行数"
+          className="hanami-select-compact"
+          value={String(tail)}
+          searchable={false}
+          options={[50, 200, 500, 1000].map((n) => ({ value: String(n), label: '最近 ' + n + ' 行' }))}
+          onChange={(v) => setTail(Number(v))}
+        />
       </div>
       {error ? (
         <SaveError msg={error} />

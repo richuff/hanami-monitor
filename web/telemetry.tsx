@@ -538,7 +538,7 @@ function ClashTelemetryView({
           <div className="telemetry-split">
             <SakuraPieChart
               data={proxyPie}
-              height={164}
+              height={148}
               centerLabel="节点合计"
               centerValue={bytes(proxySum)}
               ariaLabel="出口节点流量占比"
@@ -1037,7 +1037,7 @@ function AiBotTelemetryView({
           <div className="telemetry-split">
             <SakuraPieChart
               data={modelPie}
-              height={164}
+              height={148}
               centerLabel="累计 Token"
               centerValue={fmtCompact(asNum(m.bot_total_tokens))}
               ariaLabel="模型 Token 占比"
