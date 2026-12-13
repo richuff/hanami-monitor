@@ -4,10 +4,13 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
+  Bot,
   Calendar,
+  Cpu,
   Gauge,
   Globe2,
   HardDrive,
+  MessageSquare,
   Network,
   Radio,
   Server,
@@ -76,6 +79,20 @@ export function isClashPayload(payload: Report | null | undefined): boolean {
     Array.isArray(d.topHosts) ||
     Array.isArray(d.proxies)
   )
+}
+
+export function isAiBotPayload(payload: Report | null | undefined): boolean {
+  if (!payload) return false
+  const m = payload.metrics || {}
+  const d = payload.data || {}
+  return 'bot_today_tokens' in m || 'bot_today_requests' in m || isRecord(d.bot) || Array.isArray(d.models)
+}
+
+function fmtCompact(n: number): string {
+  if (!Number.isFinite(n)) return '—'
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + 'M'
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K'
+  return String(Math.round(n))
 }
 
 function parseHosts(raw: unknown): HostRow[] {
@@ -761,6 +778,284 @@ function GenericTelemetryView({
   )
 }
 
+type AiModelRow = {
+  model: string
+  requests: number
+  totalTokens: number
+  cachedTokens: number
+  cacheHitPct: number
+  avgLatencyMs: number
+  cost: number
+}
+
+function parseAiModels(raw: unknown): AiModelRow[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter(isRecord).map((r) => ({
+    model: asStr(r.model, '未知模型'),
+    requests: Math.round(asNum(r.requests)),
+    totalTokens: Math.round(asNum(r.totalTokens)),
+    cachedTokens: Math.round(asNum(r.cachedTokens)),
+    cacheHitPct: asNum(r.cacheHitPct),
+    avgLatencyMs: Math.round(asNum(r.avgLatencyMs)),
+    cost: asNum(r.cost),
+  }))
+}
+
+function AiBotTelemetryView({
+  payload,
+  history,
+  sampleLimit,
+  onSampleLimitChange,
+}: {
+  payload: Report
+  history?: HistoryReading[]
+  sampleLimit?: number
+  onSampleLimitChange?: (n: number) => void
+}) {
+  const [chartTab, setChartTab] = useState<'tokens' | 'reqs' | 'msgs'>('tokens')
+  const m = payload.metrics || {}
+  const d = payload.data || {}
+  const botInfo = isRecord(d.bot) ? d.bot : {}
+  const nickname = asStr(botInfo.nickname, 'AI Bot')
+  const uin = botInfo.uin != null ? String(botInfo.uin) : ''
+  const connected = botInfo.connected !== false
+  const bridge = asStr(d.bridge, 'onebot')
+  const pgStatus = asStr(d.postgres, 'unknown')
+  const platform = asStr(d.platform, '')
+  const todayLabel = asStr(d.today, '')
+
+  const models = useMemo(() => parseAiModels(d.models), [d.models])
+  const modelPie = useMemo(
+    () =>
+      models
+        .filter((r) => r.totalTokens > 0)
+        .slice(0, 6)
+        .map((r) => ({ name: r.model, value: r.totalTokens })),
+    [models],
+  )
+
+  const chartData = useMemo(() => {
+    const list = history || []
+    if (list.length < 2) return null
+    const labels = list.map((h) => time(h.time, 'short'))
+    if (chartTab === 'tokens') {
+      return {
+        kind: 'line' as const,
+        labels,
+        series: [
+          { name: '今日累计 Token (K)', values: list.map((h) => Number((asNum(h.metrics.bot_today_tokens) / 1000).toFixed(1))) },
+        ],
+      }
+    }
+    if (chartTab === 'reqs') {
+      return {
+        kind: 'line' as const,
+        labels,
+        series: [
+          { name: '今日 LLM 请求数', values: list.map((h) => Math.round(asNum(h.metrics.bot_today_requests))) },
+          { name: '平均延迟 (ms)', values: list.map((h) => Math.round(asNum(h.metrics.bot_avg_latency_ms))) },
+        ],
+      }
+    }
+    return {
+      kind: 'bar' as const,
+      labels,
+      series: [
+        { name: '今日消息量', values: list.map((h) => Math.round(asNum(h.metrics.bot_today_messages))) },
+        { name: 'AI 回复数', values: list.map((h) => Math.round(asNum(h.metrics.bot_today_replies))) },
+      ],
+    }
+  }, [history, chartTab])
+
+  const modelCols: SortableColumn<AiModelRow>[] = [
+    {
+      key: 'model',
+      title: '模型名称',
+      sortable: true,
+      sortValue: (r) => r.model,
+      render: (r) => <span className="truncate-cell" title={r.model}>{r.model}</span>,
+    },
+    {
+      key: 'requests',
+      title: '请求数',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.requests,
+      render: (r) => <span className="mono-cell">{r.requests.toLocaleString()}</span>,
+    },
+    {
+      key: 'totalTokens',
+      title: '总 Token',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.totalTokens,
+      render: (r) => <strong className="mono-cell">{fmtCompact(r.totalTokens)}</strong>,
+    },
+    {
+      key: 'cacheHitPct',
+      title: '缓存命中',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.cacheHitPct,
+      render: (r) => <span className="mono-cell">{r.cacheHitPct.toFixed(1)}%</span>,
+    },
+    {
+      key: 'avgLatencyMs',
+      title: '平均延迟',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.avgLatencyMs,
+      render: (r) => <span className="mono-cell">{ms(r.avgLatencyMs)}</span>,
+    },
+    {
+      key: 'cost',
+      title: '估算成本',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.cost,
+      render: (r) => <span className="mono-cell">${r.cost.toFixed(4)}</span>,
+    },
+  ]
+
+  return (
+    <div className="telemetry">
+      <div className="telemetry-banner">
+        <div className="telemetry-banner__meta">
+          <RuiBadge variant={connected ? 'success' : 'warning'}>{connected ? 'QQ 机器人在线' : '机器人离线'}</RuiBadge>
+          <RuiBadge variant="brand">{nickname}{uin ? ` (${uin})` : ''}</RuiBadge>
+          <span>桥接 · {bridge}</span>
+          <span>PostgreSQL · {pgStatus}</span>
+          {todayLabel && <span>统计日 {todayLabel}</span>}
+        </div>
+        {platform && <small>{platform}</small>}
+      </div>
+
+      <div className="telemetry-kpis">
+        <div className="telemetry-kpi">
+          <span className="telemetry-kpi__label">
+            <Sparkles size={14} />
+            今日 LLM 请求
+          </span>
+          <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_today_requests)).toLocaleString()}</strong>
+          <span className="telemetry-kpi__sub">平均延迟 {ms(Math.round(asNum(m.bot_avg_latency_ms)))}</span>
+        </div>
+        <div className="telemetry-kpi">
+          <span className="telemetry-kpi__label">
+            <Cpu size={14} />
+            今日 Token 消耗
+          </span>
+          <strong className="telemetry-kpi__value">{fmtCompact(asNum(m.bot_today_tokens))}</strong>
+          <span className="telemetry-kpi__sub">累计全量 {fmtCompact(asNum(m.bot_total_tokens))}</span>
+        </div>
+        <div className="telemetry-kpi">
+          <span className="telemetry-kpi__label">
+            <Gauge size={14} />
+            缓存命中率
+          </span>
+          <strong className="telemetry-kpi__value">{asNum(m.bot_cache_hit_pct).toFixed(1)}%</strong>
+          <span className="telemetry-kpi__sub">有效降低推理成本与耗时</span>
+        </div>
+        <div className="telemetry-kpi">
+          <span className="telemetry-kpi__label">
+            <Activity size={14} />
+            今日估算成本
+          </span>
+          <strong className="telemetry-kpi__value">${asNum(m.bot_today_cost).toFixed(4)}</strong>
+          <span className="telemetry-kpi__sub">错误数 {Math.round(asNum(m.bot_today_errors))}</span>
+        </div>
+        <div className="telemetry-kpi">
+          <span className="telemetry-kpi__label">
+            <MessageSquare size={14} />
+            今日群聊 / 回复
+          </span>
+          <strong className="telemetry-kpi__value">
+            {Math.round(asNum(m.bot_today_messages))} / {Math.round(asNum(m.bot_today_replies))}
+          </strong>
+          <span className="telemetry-kpi__sub">活跃群 {Math.round(asNum(m.bot_groups_enabled))} 个</span>
+        </div>
+        <div className="telemetry-kpi">
+          <span className="telemetry-kpi__label">
+            <Bot size={14} />
+            长期记忆库
+          </span>
+          <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_memories)).toLocaleString()}</strong>
+          <span className="telemetry-kpi__sub">已加载插件 {Math.round(asNum(m.bot_plugins))} 个</span>
+        </div>
+      </div>
+
+      {chartData && (
+        <div className="telemetry-card">
+          <div className="telemetry-card__head">
+            <h3>
+              <Gauge size={15} />
+              AI Bot 运行趋势
+            </h3>
+            <div className="telemetry-tabs">
+              {([['tokens', 'Token 消耗'], ['reqs', '请求与延迟'], ['msgs', '消息与回复']] as const).map(([k, label]) => (
+                <button
+                  type="button"
+                  key={k}
+                  className={'telemetry-tab' + (chartTab === k ? ' is-active' : '')}
+                  onClick={() => setChartTab(k)}
+                >
+                  {label}
+                </button>
+              ))}
+              {onSampleLimitChange && sampleLimit && (
+                <>
+                  {[60, 120, 240].map((n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      className={'telemetry-tab' + (sampleLimit === n ? ' is-active' : '')}
+                      onClick={() => onSampleLimitChange(n)}
+                    >
+                      近 {n} 点
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+          {chartData.kind === 'line' ? (
+            <SakuraLineChart labels={chartData.labels} series={chartData.series} height={175} />
+          ) : (
+            <SakuraBarChart labels={chartData.labels} series={chartData.series} height={165} />
+          )}
+        </div>
+      )}
+
+      {models.length > 0 && (
+        <div className="telemetry-card">
+          <div className="telemetry-card__head">
+            <h3>
+              <Sparkles size={15} />
+              模型调用分布与明细
+            </h3>
+            <small>共 {models.length} 个模型 · 点击表头排序</small>
+          </div>
+          <div className="telemetry-split">
+            <SakuraPieChart
+              data={modelPie}
+              height={164}
+              centerLabel="累计 Token"
+              centerValue={fmtCompact(asNum(m.bot_total_tokens))}
+              ariaLabel="模型 Token 占比"
+            />
+            <RichSortableTable
+              columns={modelCols}
+              rows={models}
+              rowKey={(r) => r.model}
+              defaultSort={{ key: 'totalTokens', dir: 'desc' }}
+              striped
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function TelemetryDashboard({
   payload,
   history,
@@ -783,6 +1078,16 @@ export function TelemetryDashboard({
       />
     )
   }
+  if (isAiBotPayload(payload)) {
+    return (
+      <AiBotTelemetryView
+        payload={payload}
+        history={history}
+        sampleLimit={sampleLimit}
+        onSampleLimitChange={onSampleLimitChange}
+      />
+    )
+  }
   return (
     <GenericTelemetryView
       payload={payload}
@@ -798,10 +1103,12 @@ function PushOverviewCard({ s }: { s: Source }) {
   const { value } = useData<Detail>(s.last ? 'records/' + s.last : '', s.last || 0, true)
   const payload = value?.payload
   const clash = isClashPayload(payload)
+  const aiBot = isAiBotPayload(payload)
   const m = payload?.metrics || {}
   const d = payload?.data || {}
   const budget = parseBudget(d.budget)
   const status = statusOf(s, state.now)
+  const botInfo = isRecord(d.bot) ? d.bot : {}
 
   return (
     <section className="panel push-highlight">
@@ -812,6 +1119,7 @@ function PushOverviewCard({ s }: { s: Source }) {
         </h2>
         <Badge status={status} />
         {clash && d.node ? <RuiBadge variant="brand">节点 · {asStr(d.node)}</RuiBadge> : null}
+        {aiBot && botInfo.nickname ? <RuiBadge variant="brand">{asStr(botInfo.nickname)}</RuiBadge> : null}
         <button className="link push" onClick={() => open({ kind: 'source', id: s.id })}>
           完整可视化看板
           <ArrowUpRight size={15} />
@@ -878,6 +1186,43 @@ function PushOverviewCard({ s }: { s: Source }) {
             </div>
           </div>
         </>
+      ) : aiBot && payload ? (
+        <div className="push-highlight__grid">
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Sparkles size={14} />
+              今日 LLM 请求
+            </span>
+            <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_today_requests)).toLocaleString()}</strong>
+            <span className="telemetry-kpi__sub">平均延迟 {ms(Math.round(asNum(m.bot_avg_latency_ms)))}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Cpu size={14} />
+              今日 Token 消耗
+            </span>
+            <strong className="telemetry-kpi__value">{fmtCompact(asNum(m.bot_today_tokens))}</strong>
+            <span className="telemetry-kpi__sub">缓存命中 {asNum(m.bot_cache_hit_pct).toFixed(1)}%</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <MessageSquare size={14} />
+              今日群聊 / 回复
+            </span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_today_messages))} / {Math.round(asNum(m.bot_today_replies))}
+            </strong>
+            <span className="telemetry-kpi__sub">最近上报 {time(s.time, 'clock')}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Bot size={14} />
+              长期记忆 / 成本
+            </span>
+            <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_memories)).toLocaleString()}</strong>
+            <span className="telemetry-kpi__sub">今日估算 ${asNum(m.bot_today_cost).toFixed(4)}</span>
+          </div>
+        </div>
       ) : (
         <div className="telemetry-banner__meta">
           <span>{s.message || '等待下一次客户端上报'}</span>

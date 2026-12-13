@@ -133,9 +133,10 @@ export type Modal =
   | { kind: 'record'; id: number }
   | { kind: 'compare'; ids: [number, number] }
   | { kind: 'confirm'; title: string; description: string; action: () => Promise<unknown>; danger?: boolean }
-export type Page = 'overview' | 'host' | 'systems' | 'records' | 'events' | 'settings'
+export type Page = 'overview' | 'apps' | 'host' | 'systems' | 'records' | 'events' | 'settings'
 export const pages: Record<Page, string> = {
   overview: '运行概览',
+  apps: '服务导航',
   host: '本机监控',
   systems: '系统管理',
   records: '数据采集',

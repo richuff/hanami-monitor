@@ -4,6 +4,7 @@ import {
   PanelLeft,
   ChevronRight,
   LayoutDashboard,
+  LayoutGrid,
   Server,
   Layers,
   Database,
@@ -37,6 +38,7 @@ import {
   type Modal,
 } from './lib'
 import { Overview } from './overview'
+import { Apps } from './apps'
 import { Host } from './host'
 import { Modals, Systems } from './systems'
 import { Records, Events, Settings as Preferences } from './history'
@@ -67,6 +69,7 @@ function GlobalPetals() {
 
 const views = {
   overview: Overview,
+  apps: Apps,
   host: Host,
   systems: Systems,
   records: Records,
@@ -75,6 +78,7 @@ const views = {
 }
 const icons = {
   overview: LayoutDashboard,
+  apps: LayoutGrid,
   host: Server,
   systems: Layers,
   records: Database,
@@ -309,7 +313,7 @@ function App() {
           <nav>
             {(
               [
-                ['工作空间', ['overview', 'host', 'systems', 'records']],
+                ['工作空间', ['overview', 'apps', 'host', 'systems', 'records']],
                 ['管理', ['events', 'settings']],
               ] as [string, Page[]][]
             ).map(([section, items]) => (
