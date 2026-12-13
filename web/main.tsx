@@ -85,6 +85,13 @@ const icons = {
   events: ScrollText,
   settings: Settings,
 }
+const mobileTabs: [Page, string][] = [
+  ['overview', '概览'],
+  ['apps', '服务'],
+  ['host', '本机'],
+  ['systems', '系统'],
+  ['records', '采集'],
+]
 function route() {
   const [page, filter = ''] = location.hash.slice(1).split('/')
   return { page: (Object.hasOwn(pages, page) ? page : 'overview') as Page, filter }
@@ -204,13 +211,18 @@ function App() {
         if (document.querySelector('main')) open({ kind: 'search' })
       }
     }
+    const resize = () => {
+      if (window.innerWidth > 960) toggleMenu(false)
+    }
     window.addEventListener('hashchange', change)
     window.addEventListener('unauthorized', login)
     window.addEventListener('keydown', key)
+    window.addEventListener('resize', resize)
     return () => {
       window.removeEventListener('hashchange', change)
       window.removeEventListener('unauthorized', login)
       window.removeEventListener('keydown', key)
+      window.removeEventListener('resize', resize)
     }
   }, [])
   useEffect(() => {
@@ -412,6 +424,22 @@ function App() {
           <main key={page + filter}>
             <View />
           </main>
+        </div>
+        <div className="mobile-tabbar" role="navigation" aria-label="移动端快捷导航">
+          {mobileTabs.map(([key, shortLabel]) => {
+            const Icon = icons[key]
+            return (
+              <a
+                key={key}
+                href={'#' + key}
+                aria-current={page === key ? 'page' : undefined}
+                onClick={() => toggleMenu(false)}
+              >
+                <Icon size={19} />
+                <span>{shortLabel}</span>
+              </a>
+            )
+          })}
         </div>
       </div>
       {petals && <GlobalPetals />}
