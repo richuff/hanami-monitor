@@ -362,3 +362,17 @@ test('storage stats, prune, vacuum, single-system clear, secret-free backup, CSV
   assert.deepEqual(delRes, { count: 1, skipped: 1, failed: 0 })
   assert.throws(() => m.source('traffic-ledger'))
 })
+
+test('persistent browser sessions survive monitor restart and invalidate on password change', async (t) => {
+  const dir = temp(t)
+  const m1 = createMonitor({ dir })
+  m1.createSession('tok-hash-1', 30 * 86400000, 'pw-a')
+  assert.equal(m1.checkSession('tok-hash-1', 'pw-a'), true)
+  await m1.close()
+
+  const m2 = createMonitor({ dir })
+  t.after(() => m2.close())
+  assert.equal(m2.checkSession('tok-hash-1', 'pw-a'), true)
+  assert.equal(m2.checkSession('tok-hash-1', 'pw-b'), false)
+  assert.equal(m2.checkSession('tok-hash-1', 'pw-a'), false)
+})

@@ -42,7 +42,8 @@ export function createMonitor({
       'CREATE INDEX IF NOT EXISTS by_source ON samples(source,id DESC);CREATE INDEX IF NOT EXISTS by_time ON samples(time);' +
       'CREATE TABLE IF NOT EXISTS points (time INTEGER PRIMARY KEY,cpu REAL,mem REAL,disk REAL);' +
       'CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY,time INTEGER,level TEXT,content TEXT);' +
-      'CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY,value TEXT);',
+      'CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY,value TEXT);' +
+      'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY,expires INTEGER,pw TEXT);',
   )
   const one = (sql, ...p) => db.prepare(sql).get(...p)
   const all = (sql, ...p) => db.prepare(sql).all(...p)
@@ -90,6 +91,7 @@ export function createMonitor({
   }
   function prune() {
     notifier.prune()
+    run('DELETE FROM sessions WHERE expires<=?', Date.now())
     run('DELETE FROM points WHERE time<?', Date.now() - pointLimit)
     run('DELETE FROM events WHERE id<=(SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET 1000)')
     run(
@@ -698,9 +700,34 @@ export function createMonitor({
     await notifier.close()
     db.close()
   }
+  function createSession(tokenHash, ttlMs, pwDigest) {
+    const now = Date.now()
+    run('DELETE FROM sessions WHERE expires<=?', now)
+    run(
+      'DELETE FROM sessions WHERE token IN (SELECT token FROM sessions ORDER BY expires DESC LIMIT -1 OFFSET 31)',
+    )
+    run('INSERT OR REPLACE INTO sessions(token,expires,pw) VALUES(?,?,?)', tokenHash, now + ttlMs, pwDigest)
+  }
+  function checkSession(tokenHash, pwDigest) {
+    if (!tokenHash) return false
+    const row = one('SELECT expires,pw FROM sessions WHERE token=?', tokenHash)
+    if (!row) return false
+    const now = Date.now()
+    if (row.expires <= now || row.pw !== pwDigest) {
+      run('DELETE FROM sessions WHERE token=?', tokenHash)
+      return false
+    }
+    return true
+  }
+  function deleteSession(tokenHash) {
+    if (tokenHash) run('DELETE FROM sessions WHERE token=?', tokenHash)
+  }
   return {
     start,
     close,
+    createSession,
+    checkSession,
+    deleteSession,
     collect,
     collectAll,
     save,

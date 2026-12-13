@@ -96,6 +96,7 @@ function Brand() {
 }
 function SignIn({ done }: { done: () => void }) {
   const [password, setPassword] = useState(''),
+    [remember, setRemember] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   return (
@@ -106,7 +107,7 @@ function SignIn({ done }: { done: () => void }) {
           e.preventDefault()
           setBusy(true)
           try {
-            await request('login', 'POST', { password })
+            await request('login', 'POST', { password, remember })
             done()
           } catch (e) {
             setError(errorText(e))
@@ -127,6 +128,10 @@ function SignIn({ done }: { done: () => void }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          记住此浏览器（30 天免输密码）
         </label>
         <SaveError msg={error} />
         <button className="btn primary" disabled={busy}>
