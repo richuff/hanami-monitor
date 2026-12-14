@@ -389,7 +389,18 @@ nav a[aria-current] svg {
 }
 .right {
   margin-left: var(--rail);
+  min-width: 0;
   transition: margin-left 0.26s;
+}
+.layout.is-mobile {
+  --rail: 0px !important;
+}
+.layout.is-mobile aside {
+  display: none !important;
+}
+.layout.is-mobile .right {
+  margin-left: 0 !important;
+  transition: none !important;
 }
 header {
   height: 68px;
@@ -476,7 +487,7 @@ main {
   flex-direction: column;
   gap: var(--gap);
   padding: 24px var(--pad) 40px;
-  animation: enter 0.35s ease both;
+  animation: enter 0.35s ease;
 }
 .panel,
 .panorama {
@@ -1452,7 +1463,7 @@ pre {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 @keyframes spin {
@@ -1515,9 +1526,20 @@ pre {
   }
 }
 @media (max-width: 960px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
   .layout {
     --rail: 0px;
     --pad: 20px;
+  }
+  aside {
+    display: none;
+  }
+  .right {
+    margin-left: 0;
+    transition: none;
   }
   .collapse {
     display: none;

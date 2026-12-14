@@ -22,6 +22,8 @@ const traffic = {
   '/api/db/restore': ['POST'],
   '/api/clash/status': ['GET'],
   '/api/clash/proxies': ['GET'],
+  '/api/clash/rules': ['GET'],
+  '/api/clash/files': ['GET'],
   '/api/clash/quota': ['GET'],
   '/api/clash/subscription': ['POST'],
   '/api/checkin': ['GET', 'POST'],

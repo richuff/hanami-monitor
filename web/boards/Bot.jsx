@@ -1,7 +1,8 @@
 import { uiText } from '../i18n'
 import { LayoutGrid, Cpu, RefreshCw, ScrollText, ArchiveRestore } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RuiButton, RuiSelect } from '../vendor/richuff-ui/react/index.js'
+import FloatingNav from './FloatingNav'
 import { DashboardContext, useDashboardScope } from './bot/context/DashboardContext'
 import { createStore } from './bot/store'
 import { setRefTarget } from './bot/bridge/reactHelpers'
@@ -21,12 +22,14 @@ const pages = {
 }
 function BotContent() {
   const s = useDashboardScope()
+  const toolbarRef = useRef(null)
   const Page = pages[s.currentTab]
   setRefTarget(s)
   const models = s.activeProvider?.models || []
+  const tabOptions = s.tabs.map((t) => ({ label: t.name, value: t.id }))
   return (
     <>
-      <div className="bot-toolbar" role="group" aria-label={uiText('AI Bot 工具栏')}>
+      <div className="bot-toolbar" ref={toolbarRef} role="group" aria-label={uiText('AI Bot 工具栏')}>
         <div className="bot-tools">
           <div className="bot-section">
             <LayoutGrid size={17} aria-hidden />
@@ -34,7 +37,7 @@ function BotContent() {
               ariaLabel={uiText('AI Bot 功能')}
               searchable
               value={s.currentTab}
-              options={s.tabs.map((t) => ({ label: t.name, value: t.id }))}
+              options={tabOptions}
               onChange={(v) => {
                 s.currentTab = v
               }}
@@ -74,6 +77,16 @@ function BotContent() {
         {Page ? <Page /> : renderBotViews(s, {})}
         {renderBotDialogs(s, {})}
       </div>
+      <FloatingNav
+        anchorRef={toolbarRef}
+        ariaLabel={uiText('AI Bot 功能')}
+        value={s.currentTab}
+        options={tabOptions}
+        onChange={(v) => {
+          s.currentTab = v
+        }}
+        onRefresh={() => s.refreshTab()}
+      />
     </>
   )
 }

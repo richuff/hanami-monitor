@@ -348,7 +348,7 @@ function App() {
           mobile,
         }}
       >
-        <div className={'layout' + (mini ? ' mini' : '')}>
+        <div className={'layout' + (mini ? ' mini' : '') + (mobile ? ' is-mobile' : '')}>
           {!mobile && (
             <aside>
               <button aria-label={uiText('花见首页')} className="home" onClick={() => go('overview')}>
