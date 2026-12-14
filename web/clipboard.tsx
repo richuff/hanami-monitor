@@ -37,6 +37,7 @@ declare global {
     HanamiAndroid?: {
       copyText?: (text: string) => boolean | void
       readText?: () => string
+      readAllItems?: () => string
     }
   }
 }
@@ -239,12 +240,36 @@ export function ClipboardPage() {
 
   const readSystemClipboard = useCallback(async () => {
     const bridge = typeof window !== 'undefined' ? window.HanamiAndroid : undefined
-    if (bridge?.readText) {
+    if (bridge?.readAllItems || bridge?.readText) {
       try {
-        const nativeText = String(bridge.readText() || '')
-        if (nativeText.trim()) {
-          await saveClip(nativeText)
-          return
+        let nativeTexts: string[] = []
+        if (bridge.readAllItems) {
+          const raw = String(bridge.readAllItems() || '[]')
+          const parsed = JSON.parse(raw)
+          if (Array.isArray(parsed)) {
+            nativeTexts = parsed.map((v) => String(v ?? '').trim()).filter(Boolean)
+          }
+        } else if (bridge.readText) {
+          const single = String(bridge.readText() || '').trim()
+          if (single) nativeTexts = [single]
+        }
+
+        if (nativeTexts.length) {
+          setBusy(true)
+          try {
+            for (const t of nativeTexts) {
+              await request('clipboard', 'POST', { content: t, device: detectDeviceLabel() })
+            }
+            triggerRefresh(true)
+            notify(
+              nativeTexts.length === 1
+                ? uiText('已保存到服务器剪贴板')
+                : uiText(`已批量保存 ${nativeTexts.length} 条剪贴板内容`),
+            )
+            return
+          } finally {
+            setBusy(false)
+          }
         }
         notify(uiText('本机剪贴板为空，可直接在下方输入框粘贴'), true)
         return
@@ -258,25 +283,52 @@ export function ClipboardPage() {
       try {
         const items = await navigator.clipboard.read()
         const files: File[] = []
-        let text = ''
+        const texts: string[] = []
+        const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+        let imgSeq = 0
+
         for (const item of items) {
-          const imgType = item.types.find((t) => t.startsWith('image/'))
-          if (imgType) {
-            const blob = await item.getType(imgType)
-            const ext = imgType.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png'
-            const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-            files.push(new File([blob], `clipboard-${ts}.${ext}`, { type: imgType }))
-          } else if (!text && item.types.includes('text/plain')) {
+          for (const type of item.types) {
+            if (type.startsWith('image/')) {
+              const blob = await item.getType(type)
+              const ext = type.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png'
+              imgSeq += 1
+              files.push(new File([blob], `clipboard-${ts}-${imgSeq}.${ext}`, { type }))
+            }
+          }
+          if (item.types.includes('text/plain')) {
             const blob = await item.getType('text/plain')
-            text = await blob.text()
+            const text = (await blob.text()).trim()
+            if (text && !texts.includes(text)) {
+              texts.push(text)
+            }
           }
         }
-        if (files.length) {
-          await uploadFiles(files)
-          return
-        }
-        if (text.trim()) {
-          await saveClip(text)
+
+        if (files.length || texts.length) {
+          if (files.length) {
+            await uploadFiles(files)
+          }
+          if (texts.length) {
+            setBusy(true)
+            try {
+              for (const t of texts) {
+                await request('clipboard', 'POST', { content: t, device: detectDeviceLabel() })
+              }
+              triggerRefresh(true)
+              if (!files.length) {
+                notify(
+                  texts.length === 1
+                    ? uiText('已保存到服务器剪贴板')
+                    : uiText(`已批量保存 ${texts.length} 条剪贴板内容`),
+                )
+              } else {
+                notify(uiText(`已同步保存 ${files.length} 个文件与 ${texts.length} 条文本`))
+              }
+            } finally {
+              setBusy(false)
+            }
+          }
           return
         }
       } catch {
@@ -303,7 +355,7 @@ export function ClipboardPage() {
         : uiText('剪贴板为空，请直接在下方输入框粘贴'),
       true,
     )
-  }, [uploadFiles, saveClip, notify])
+  }, [uploadFiles, saveClip, notify, triggerRefresh])
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
