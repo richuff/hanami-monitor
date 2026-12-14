@@ -32,6 +32,11 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes huiPanelEnterUp {
+  from { opacity: 0; transform: translateY(calc(-100% + 6px)); }
+  to { opacity: 1; transform: translateY(-100%); }
+}
+
 @keyframes huiContentEnter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -491,6 +496,11 @@
   flex-direction: column;
   font-family: var(--rui-font-sans);
   animation: huiPanelEnter var(--rui-dur-panel) var(--rui-ease);
+}
+.rui-select-popper.is-drop-up,
+.rui-dropdown-menu.is-drop-up,
+.rui-popconfirm-panel.is-drop-up {
+  animation-name: huiPanelEnterUp;
 }
 
 .rui-select-popper__search {

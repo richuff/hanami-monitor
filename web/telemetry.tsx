@@ -214,7 +214,10 @@ function ClashTelemetryView({
   const curNode = asStr(d.node, '—')
   const online = d.online !== false
   const todayLabel = asStr(d.today, '')
-  const reportedAt = typeof d.reportedAt === 'string' ? new Date(d.reportedAt).toLocaleString() : ''
+  const reportedMs = typeof d.reportedAt === 'string' ? Date.parse(d.reportedAt) : NaN
+  const reportedAt = Number.isFinite(reportedMs) ? new Date(reportedMs).toLocaleString() : ''
+  const reportedMins = Number.isFinite(reportedMs) ? Math.max(0, Math.floor((Date.now() - reportedMs) / 60000)) : null
+  const reportedAgo = reportedMins === null ? '' : reportedMins < 1 ? uiText('刚刚') : `${reportedMins}${uiText('分钟前')}`
 
   const hosts = useMemo(() => parseHosts(d.topHosts), [d.topHosts])
   const procs = useMemo(() => parseProcs(d.topProcs), [d.topProcs])
@@ -433,6 +436,7 @@ function ClashTelemetryView({
         {reportedAt && (
           <small>
             {uiText('上报时间')} {reportedAt}
+            {reportedAgo ? ` (${reportedAgo})` : ''}
           </small>
         )}
       </div>
@@ -861,7 +865,6 @@ function AiBotTelemetryView({
   const connected = botInfo.connected !== false
   const bridge = asStr(d.bridge, 'onebot')
   const pgStatus = asStr(d.postgres, 'unknown')
-  const platform = asStr(d.platform, '')
   const todayLabel = asStr(d.today, '')
 
   const models = useMemo(() => parseAiModels(d.models), [d.models])
@@ -996,7 +999,6 @@ function AiBotTelemetryView({
             </span>
           )}
         </div>
-        {platform && <small>{platform}</small>}
       </div>
 
       <div className="telemetry-kpis">

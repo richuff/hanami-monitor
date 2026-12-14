@@ -30,7 +30,7 @@ export function RuiPopconfirm({ title, confirmText = '确定', cancelText = '取
                     e.stopPropagation();
                     setOpen((v) => !v);
                 }, children: children }), open && typeof document !== 'undefined'
-                ? createPortal(_jsxs("div", { ref: panelRef, className: "rui-popconfirm-panel", style: {
+                ? createPortal(_jsxs("div", { ref: panelRef, className: cn('rui-popconfirm-panel', pos.dropUp ? 'is-drop-up' : ''), style: {
                         left: `${pos.left}px`,
                         top: `${pos.top}px`,
                         transform: pos.dropUp ? 'translateY(-100%)' : 'none',

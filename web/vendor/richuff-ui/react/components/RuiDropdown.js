@@ -49,7 +49,7 @@ export function RuiDropdown({ items, children, className = '', onSelect, }) {
                     e.stopPropagation();
                     setOpen((v) => !v);
                 }, children: children }), open && typeof document !== 'undefined'
-                ? createPortal(_jsx("div", { ref: menuRef, role: "menu", className: "rui-dropdown-menu", style: {
+                ? createPortal(_jsx("div", { ref: menuRef, role: "menu", className: cn('rui-dropdown-menu', pos.dropUp ? 'is-drop-up' : ''), style: {
                         left: `${pos.left}px`,
                         top: `${pos.top}px`,
                         transform: pos.dropUp ? 'translateY(-100%)' : 'none',

@@ -35,7 +35,7 @@ function extractOptionsFromChildren(children, group = null) {
     });
     return list;
 }
-export function RuiSelect({ options, value, defaultValue, onChange, placeholder = globalThis.document?.documentElement.lang === 'en' ? 'Select…' : '请选择...', searchPlaceholder = globalThis.document?.documentElement.lang === 'en' ? 'Filter…' : '快速过滤...', searchable = 'auto', fullWidth = false, disabled = false, className = '', style, tooltip, ariaLabel, children, }) {
+export function RuiSelect({ options, value, defaultValue, onChange, placeholder = '请选择...', searchPlaceholder = '快速过滤...', searchable = 'auto', fullWidth = false, disabled = false, className = '', style, tooltip, ariaLabel, children, }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [coords, setCoords] = useState({
@@ -117,7 +117,7 @@ export function RuiSelect({ options, value, defaultValue, onChange, placeholder 
         ? (rootRef.current?.closest('dialog[open]') ?? document.body)
         : null;
     const popper = open && portalHost
-        ? createPortal(_jsxs("div", { ref: popperRef, role: "listbox", className: "rui-select-popper", style: {
+        ? createPortal(_jsxs("div", { ref: popperRef, role: "listbox", className: cn('rui-select-popper', coords.dropUp ? 'is-drop-up' : ''), style: {
                 left: `${coords.left}px`,
                 top: `${coords.top}px`,
                 width: `${coords.width}px`,
@@ -142,7 +142,7 @@ export function RuiSelect({ options, value, defaultValue, onChange, placeholder 
                                             textOverflow: 'ellipsis',
                                             whiteSpace: 'nowrap',
                                         }, children: item.label }), isSelected ? (_jsx(RuiIcon, { name: "check", size: 13, style: { color: 'var(--rui-brand-primary)' } })) : null] }, entry.key));
-                        }), filtered.length === 0 ? (_jsx("div", { className: "rui-select-popper__empty", children: document.documentElement.lang === "en" ? "No matches" : "\u672A\u627E\u5230\u5339\u914D\u9879" })) : null] })] }), portalHost)
+                        }), filtered.length === 0 ? (_jsx("div", { className: "rui-select-popper__empty", children: "\u672A\u627E\u5230\u5339\u914D\u9879" })) : null] })] }), portalHost)
         : null;
     return (_jsxs("div", { ref: rootRef, className: cn('rui-select', fullWidth ? 'rui-select--full' : '', className), style: style, children: [_jsxs("button", { type: "button", disabled: disabled, "aria-label": ariaLabel, "data-tooltip": tooltip || selected?.label || undefined, "aria-haspopup": "listbox", "aria-expanded": open, className: cn('rui-select__trigger', open ? 'is-open' : ''), onClick: (e) => {
                     e.stopPropagation();
