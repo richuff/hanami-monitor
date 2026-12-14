@@ -126,6 +126,28 @@ export type StorageInfo = {
   newest: number | null
   sources: StorageSourceRow[]
 }
+export type FileItem = {
+  id: string
+  name: string
+  size: number
+  type: string
+  time: number
+}
+export type FilesInfo = {
+  files: FileItem[]
+  used: number
+  limit: number
+  fileLimit: number
+}
+export type ClipboardItem = {
+  id: string
+  content: string
+  device: string
+  time: number
+}
+export type ClipboardInfo = {
+  items: ClipboardItem[]
+}
 export type Modal =
   | { kind: 'alerts' | 'search' }
   | { kind: 'container'; container: Container }
@@ -133,13 +155,14 @@ export type Modal =
   | { kind: 'record'; id: number }
   | { kind: 'compare'; ids: [number, number] }
   | { kind: 'confirm'; title: string; description: string; action: () => Promise<unknown>; danger?: boolean }
-export type Page = 'overview' | 'apps' | 'host' | 'systems' | 'records' | 'collection' | 'events' | 'settings'
+export type Page = 'overview' | 'apps' | 'host' | 'systems' | 'records' | 'files' | 'collection' | 'events' | 'settings'
 export const pages: Record<Page, string> = {
   overview: uiText('运行概览'),
   apps: uiText('综合看板'),
   host: uiText('本机监控'),
   systems: uiText('系统管理'),
   records: uiText('历史记录'),
+  files: uiText('文件中转'),
   collection: uiText('采集管理'),
   events: uiText('事件日志'),
   settings: uiText('平台设置'),

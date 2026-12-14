@@ -1,4 +1,5 @@
 import { pipeline } from 'node:stream/promises'
+import { Transform } from 'node:stream'
 import http from 'node:http'
 import { forwardBoard } from './boards.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -35,6 +36,12 @@ if (password && password.length < 8) throw new Error('HANAMI_PASSWORD 请使用�
 if (!local && !password && !(env.HANAMI_TRUST_PROXY === '1' && origin?.protocol === 'https:'))
   throw new Error('外部监听需要管理密码，或已认证的 HTTPS 反向代理')
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const envNumber = (raw, fallback) => {
+  const value = Number(raw)
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback
+}
+const fileLimit = envNumber(env.HANAMI_FILE_LIMIT, 1024 * 1024 * 1024)
+const filesLimit = envNumber(env.HANAMI_FILES_LIMIT, 10 * 1024 * 1024 * 1024)
 const allowed = new Set(
   (env.HANAMI_ALLOWED_ORIGINS || '')
     .split(',')
@@ -83,6 +90,72 @@ async function parse(req, maxBytes = 16384) {
   throw new Fault('请发送 JSON 对象')
 }
 
+function safeFilename(raw) {
+  const base = path
+    .basename(String(raw || '').replace(/\\/g, '/'))
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/^\.+$/, '')
+    .trim()
+  return (base || '未命名文件').slice(0, 180)
+}
+function fileDisposition(name) {
+  const ascii =
+    name
+      .replace(/[^\x20-\x7e]/g, '_')
+      .replace(/["\\]/g, '_')
+      .slice(0, 120) || 'download'
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase(),
+  )
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`
+}
+async function uploadFile(req, res, url) {
+  const name = safeFilename(url.searchParams.get('name'))
+  const declared = Number(req.headers['content-length'])
+  const known = Number.isFinite(declared) && declared >= 0
+  if (known && !declared) throw new Fault('请选择要上传的文件', 400)
+  if (known && declared > fileLimit)
+    throw new Fault('文件超过单文件上限 ' + fileLimit + ' 字节', 413)
+  if (known && monitor.filesUsed() + declared > filesLimit)
+    throw new Fault('中转存储空间不足，请先删除旧文件', 507)
+  const id = randomBytes(16).toString('hex')
+  const temp = path.join(monitor.filesDir, id + '.part')
+  const target = path.join(monitor.filesDir, id)
+  const type =
+    String(req.headers['content-type'] || 'application/octet-stream')
+      .split(';')[0]
+      .trim()
+      .slice(0, 120) || 'application/octet-stream'
+  let received = 0
+  try {
+    const counter = new Transform({
+      transform(chunk, _encoding, callback) {
+        received += chunk.length
+        if (received > fileLimit)
+          return callback(new Fault('文件超过单文件上限 ' + fileLimit + ' 字节', 413))
+        callback(null, chunk)
+      },
+    })
+    await pipeline(req, counter, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }))
+    if (known && received !== declared) throw new Fault('上传中断，请重试', 400)
+    if (monitor.filesUsed() + received > filesLimit)
+      throw new Fault('中转存储空间不足，请先删除旧文件', 507)
+    fs.renameSync(temp, target)
+  } catch (error) {
+    fs.rmSync(temp, { force: true })
+    throw error
+  }
+  const item = { id, name, size: received, type, time: Date.now() }
+  try {
+    monitor.addFile(item)
+  } catch (error) {
+    fs.rmSync(target, { force: true })
+    throw error
+  }
+  return send(res, { file: item }, 201)
+}
+
 async function api(req, res, url) {
   const route = url.pathname,
     method = req.method
@@ -97,14 +170,18 @@ async function api(req, res, url) {
     const payload = await parse(req, 262144)
     return send(res, monitor.ingest(payload))
   }
-  if (req.headers['x-hanami'] !== '1' || req.headers['sec-fetch-site'] === 'cross-site')
+  const downloadFile = method === 'GET' && /^\/api\/files\/[0-9a-f]{32}\/download$/.test(route)
+  if (
+    (req.headers['x-hanami'] !== '1' && !downloadFile) ||
+    req.headers['sec-fetch-site'] === 'cross-site'
+  )
     throw new Fault('请求来源不受信任', 403)
   const from = req.headers.origin
   if (from && from !== origin?.origin && from !== 'http://' + req.headers.host)
     throw new Fault('请求来源不匹配，请检查 HANAMI_ORIGIN', 403)
   const token = req.headers.cookie?.match(/(?:^|;\s*)hanami_sid=([0-9a-f]+)/)?.[1]
-  const body = method === 'GET' || route.startsWith('/api/boards/') ? {} : await parse(req)
   if (method === 'POST' && route === '/api/login' && password) {
+    const body = await parse(req)
     const now = Date.now()
     attempts = attempts.filter((t) => now - t < 60000)
     if (attempts.length >= 10) throw new Fault('尝试过于频繁，请稍后再试', 429)
@@ -134,6 +211,8 @@ async function api(req, res, url) {
   } else if (password && !monitor.checkSession(token ? hexHash(token) : '', pwDigest)) {
     throw new Fault('请先登录', 401)
   }
+  if (method === 'POST' && route === '/api/files') return uploadFile(req, res, url)
+  const body = method === 'GET' || route.startsWith('/api/boards/') ? {} : await parse(req)
   if (method === 'POST' && route === '/api/logout') {
     if (token) monitor.deleteSession(hexHash(token))
     res.setHeader('Set-Cookie', 'hanami_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' + secure)
@@ -145,6 +224,31 @@ async function api(req, res, url) {
   }
   const params = Object.fromEntries(url.searchParams)
   if (method === 'GET') {
+    const relay = route.match(/^\/api\/files\/([0-9a-f]{32})\/download$/)
+    if (relay) {
+      const item = monitor.file(relay[1])
+      if (!item) throw new Fault('文件不存在或已被删除', 404)
+      let size
+      try {
+        size = fs.statSync(path.join(monitor.filesDir, item.id)).size
+      } catch {
+        throw new Fault('文件已从磁盘丢失', 404)
+      }
+      res.writeHead(200, {
+        'Content-Type': item.type || 'application/octet-stream',
+        'Content-Disposition': fileDisposition(item.name),
+        'Content-Length': size,
+      })
+      return pipeline(fs.createReadStream(path.join(monitor.filesDir, item.id)), res)
+    }
+    if (route === '/api/files')
+      return send(res, {
+        files: monitor.files(),
+        used: monitor.filesUsed(),
+        limit: filesLimit,
+        fileLimit,
+      })
+    if (route === '/api/clipboard') return send(res, { items: monitor.clips() })
     const docker = route.match(/^\/api\/docker\/([0-9a-f]{64})\/(stats|inspect|logs)$/)
     if (docker) return send(res, await monitor.inspect(docker[1], docker[2], params.tail))
     if (route === '/api/settings/security')
@@ -180,6 +284,28 @@ async function api(req, res, url) {
       return send(res, monitor.records(params, true).rows)
     }
     if (/^\/api\/records\/\d+$/.test(route)) return send(res, monitor.detail(Number(route.split('/').pop())))
+  }
+  const relay = route.match(/^\/api\/files\/([0-9a-f]{32})$/)
+  if (method === 'DELETE' && relay) {
+    const item = monitor.removeFile(relay[1])
+    if (!item) throw new Fault('文件不存在或已被删除', 404)
+    fs.rmSync(path.join(monitor.filesDir, item.id), { force: true })
+    return send(res, { ok: true })
+  }
+  if (method === 'POST' && route === '/api/clipboard') {
+    const content = typeof body.content === 'string' ? body.content.trim() : ''
+    if (!content) throw new Fault('剪贴板内容不能为空', 400)
+    if (Buffer.byteLength(content, 'utf8') > 512 * 1024) throw new Fault('剪贴板文本过大（上限 512 KB）', 413)
+    const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 32) : 'Web'
+    const item = { id: randomBytes(16).toString('hex'), content, device, time: Date.now() }
+    monitor.addClip(item)
+    return send(res, { item })
+  }
+  const clipDel = route.match(/^\/api\/clipboard\/([0-9a-f]{32})$/)
+  if (method === 'DELETE' && clipDel) {
+    const item = monitor.removeClip(clipDel[1])
+    if (!item) throw new Fault('剪贴板记录不存在', 404)
+    return send(res, { ok: true })
   }
   if (method === 'PUT' && route === '/api/settings') {
     monitor.configure(body)
@@ -284,7 +410,8 @@ const server = http.createServer(async (req, res) => {
     send(res, { error: '服务异常，请查看服务器日志' }, 500)
   }
 })
-server.requestTimeout = 20000
+// Long enough for relay uploads over slow mobile links; headers keep the default guard.
+server.requestTimeout = envNumber(env.HANAMI_REQUEST_TIMEOUT, 300000)
 server.listen(port, host, () => {
   monitor.start()
   console.log('Hanami listening on ' + host + ':' + port)

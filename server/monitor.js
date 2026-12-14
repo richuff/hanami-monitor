@@ -34,6 +34,8 @@ export function createMonitor({
   alerts,
 }) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const filesDir = path.join(dir, 'files')
+  fs.mkdirSync(filesDir, { recursive: true, mode: 0o700 })
   const secrets = vault(dir)
   const db = new DatabaseSync(path.join(dir, 'hanami.sqlite'))
   db.exec(
@@ -44,7 +46,9 @@ export function createMonitor({
       'CREATE TABLE IF NOT EXISTS points (time INTEGER PRIMARY KEY,cpu REAL,mem REAL,disk REAL);' +
       'CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY,time INTEGER,level TEXT,content TEXT);' +
       'CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY,value TEXT);' +
-      'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY,expires INTEGER,pw TEXT);',
+      'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY,expires INTEGER,pw TEXT);' +
+      'CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY,name TEXT,size INTEGER,type TEXT,time INTEGER);' +
+      'CREATE TABLE IF NOT EXISTS clipboard (id TEXT PRIMARY KEY,content TEXT NOT NULL,device TEXT NOT NULL,time INTEGER NOT NULL);',
   )
   const one = (sql, ...p) => db.prepare(sql).get(...p)
   const all = (sql, ...p) => db.prepare(sql).all(...p)
@@ -468,6 +472,53 @@ export function createMonitor({
       sources: perSource,
     }
   }
+  function files() {
+    return all('SELECT id,name,size,type,time FROM files ORDER BY time DESC, id DESC')
+  }
+  function filesUsed() {
+    return Number(one('SELECT COALESCE(sum(size),0) AS n FROM files').n || 0)
+  }
+  function file(id) {
+    return one('SELECT id,name,size,type,time FROM files WHERE id=?', id)
+  }
+  function addFile(item) {
+    run(
+      'INSERT INTO files(id,name,size,type,time) VALUES(?,?,?,?,?)',
+      item.id,
+      item.name,
+      item.size,
+      item.type,
+      item.time,
+    )
+    event('已上传中转文件 · ' + item.name + ' · ' + item.size + ' 字节')
+  }
+  function removeFile(id) {
+    const row = file(id)
+    if (!row) return null
+    run('DELETE FROM files WHERE id=?', id)
+    event('已删除中转文件 · ' + row.name + ' · ' + row.size + ' 字节')
+    return row
+  }
+  function clips() {
+    return all('SELECT id,content,device,time FROM clipboard ORDER BY time DESC, id DESC LIMIT 200')
+  }
+  function addClip(item) {
+    run(
+      'INSERT INTO clipboard(id,content,device,time) VALUES(?,?,?,?)',
+      item.id,
+      item.content,
+      item.device,
+      item.time,
+    )
+    event('已保存剪贴板内容 · ' + item.device + ' · ' + item.content.length + ' 字')
+  }
+  function removeClip(id) {
+    const row = one('SELECT id,content,device,time FROM clipboard WHERE id=?', id)
+    if (!row) return null
+    run('DELETE FROM clipboard WHERE id=?', id)
+    event('已删除剪贴板内容 · ' + row.id)
+    return row
+  }
   function pruneNow() {
     // Older clients may still request a cleanup. Samples are never expired.
     prune()
@@ -835,6 +886,15 @@ export function createMonitor({
   return {
     start,
     close,
+    filesDir,
+    files,
+    filesUsed,
+    file,
+    addFile,
+    removeFile,
+    clips,
+    addClip,
+    removeClip,
     createSession,
     checkSession,
     deleteSession,
