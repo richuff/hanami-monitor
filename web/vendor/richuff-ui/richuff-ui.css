@@ -1140,6 +1140,9 @@
 
 /* Table */
 .rui-table-wrap {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   width: 100%;
   overflow-x: auto;
   border-radius: 14px;
@@ -1594,6 +1597,9 @@
 
 /* Charts */
 .rui-chart {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   --rui-chart-grid: rgba(15, 23, 42, 0.06);
   --rui-chart-axis: rgba(15, 23, 42, 0.14);
   width: 100%;
@@ -1682,6 +1688,8 @@
   text-overflow: ellipsis;
 }
 .rui-chart__canvas {
+  box-sizing: border-box;
+  max-width: 100%;
   width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -1699,10 +1707,13 @@
   flex-wrap: wrap;
 }
 .rui-chart--pie .rui-chart__canvas {
-  flex: 0 0 168px;
-  width: 168px;
-  max-width: 184px;
-  min-width: 132px;
+  flex: 0 1 var(--rui-pie-size, 144px);
+  width: var(--rui-pie-size, 144px);
+  max-width: min(100%, var(--rui-pie-size, 144px));
+  min-width: 0;
+}
+@media (max-width: 580px) {
+  .rui-chart--pie { --rui-pie-size: 128px; justify-content: center; }
 }
 .rui-chart__grid-line {
   stroke: var(--rui-chart-grid);

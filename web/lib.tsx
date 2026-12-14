@@ -1,3 +1,4 @@
+import { uiText, fieldLabel, displayName } from './i18n'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Server,
@@ -53,6 +54,7 @@ export type Source = {
   checks: { status: Status; time: number }[]
 }
 export type Entry = {
+  metrics?: Record<string, number>
   source: string
   name: string
   id: number
@@ -75,7 +77,7 @@ export type Point = { time: number; cpu: number; mem: number; disk: number; swap
 type Storage = { total: number; used: number; percent: number; limited?: boolean }
 export type Config = {
   name: string
-  retention: number
+  retention: 'forever'
   auth: boolean
   allowControl: boolean
   alerts: { webhook: boolean; cooldown: number; memory: number; swap: number }
@@ -98,7 +100,7 @@ export type State = {
   today: { n: number; failed: number }
   activity: { ago: number; n: number }[]
   recent: Entry[]
-  events: { id: number; time: number; level: string; content: string }[]
+  events: { id: number; time: number; level: string; content: string; sampleId?: number | null }[]
 }
 export type StorageSourceRow = {
   id: string
@@ -116,65 +118,64 @@ export type StorageInfo = {
   walBytes: number
   totalBytes: number
   payloadBytes: number
-  payloadLimit: number
   samples: number
-  sampleLimit: number
   points: number
   events: number
-  retention: number
+  retention: 'forever'
   oldest: number | null
   newest: number | null
   sources: StorageSourceRow[]
 }
 export type Modal =
-  | { kind: 'new' | 'alerts' | 'protocol' | 'search' }
+  | { kind: 'alerts' | 'search' }
   | { kind: 'container'; container: Container }
   | { kind: 'source' | 'edit'; id: string }
   | { kind: 'record'; id: number }
   | { kind: 'compare'; ids: [number, number] }
   | { kind: 'confirm'; title: string; description: string; action: () => Promise<unknown>; danger?: boolean }
-export type Page = 'overview' | 'apps' | 'host' | 'systems' | 'records' | 'events' | 'settings'
+export type Page = 'overview' | 'apps' | 'host' | 'systems' | 'records' | 'collection' | 'events' | 'settings'
 export const pages: Record<Page, string> = {
-  overview: '运行概览',
-  apps: '服务导航',
-  host: '本机监控',
-  systems: '系统管理',
-  records: '数据采集',
-  events: '事件日志',
-  settings: '平台设置',
+  overview: uiText('运行概览'),
+  apps: uiText('综合看板'),
+  host: uiText('本机监控'),
+  systems: uiText('系统管理'),
+  records: uiText('历史记录'),
+  collection: uiText('采集管理'),
+  events: uiText('事件日志'),
+  settings: uiText('平台设置'),
 }
 export const statuses = {
-  ok: '正常',
-  degraded: '告警',
-  down: '故障',
-  error: '采集失败',
-  pending: '待采集',
-  paused: '已暂停',
-  stale: '已过期',
+  ok: uiText('正常'),
+  degraded: uiText('告警'),
+  down: uiText('故障'),
+  error: uiText('采集失败'),
+  pending: uiText('待采集'),
+  paused: uiText('已暂停'),
+  stale: uiText('已过期'),
 }
 export const triggers: Record<string, string> = {
-  setup: '接入检查',
-  auto: '定时采集',
-  manual: '手动采集',
-  control: '操作检查',
-  push: '主动推送',
+  setup: uiText('接入检查'),
+  auto: uiText('定时采集'),
+  manual: uiText('手动采集'),
+  control: uiText('操作检查'),
+  push: uiText('主动推送'),
 }
 export const kinds = {
-  host: '本机',
-  node: '运行时',
-  docker: '容器',
+  host: uiText('本机'),
+  node: uiText('运行时'),
+  docker: uiText('容器'),
   remote: 'Hanami v1',
-  push: '推送',
-  http: 'HTTP 连通',
-  tcp: 'TCP 端口',
+  push: uiText('推送'),
+  http: uiText('HTTP 连通'),
+  tcp: uiText('TCP 端口'),
 }
 export const intervals: Record<number, string> = {
-  15: '15 秒',
-  30: '30 秒',
-  60: '1 分钟',
-  300: '5 分钟',
-  900: '15 分钟',
-  3600: '1 小时',
+  15: uiText('15 秒'),
+  30: uiText('30 秒'),
+  60: uiText('1 分钟'),
+  300: uiText('5 分钟'),
+  900: uiText('15 分钟'),
+  3600: uiText('1 小时'),
 }
 export const format = (n: number) => (Number.isFinite(n) ? Number(n.toFixed(n < 10 ? 2 : 1)).toString() : '—')
 export const bytes = (n: number | null | undefined) => {
@@ -195,12 +196,12 @@ export function duration(n: number | null | undefined) {
     hrs = Math.floor(n / 3600) % 24,
     mins = Math.floor(n / 60) % 60
   return days
-    ? days + ' 天 ' + hrs + ' 小时'
+    ? days + uiText(' 天 ') + hrs + uiText(' 小时')
     : hrs
-      ? hrs + ' 小时 ' + mins + ' 分钟'
+      ? hrs + uiText(' 小时 ') + mins + uiText(' 分钟')
       : mins
-        ? mins + ' 分钟'
-        : Math.floor(n) + ' 秒'
+        ? mins + uiText(' 分钟')
+        : Math.floor(n) + uiText(' 秒')
 }
 const z = (n: number) => String(n).padStart(2, '0')
 export function time(t: number | null, mode: 'full' | 'short' | 'clock' = 'full') {
@@ -235,15 +236,18 @@ export function EntryLink({ s }: { s: Source }) {
   const href = entryHref(s.entryUrl)
   return href ? (
     <a className="link" href={href} target="_blank" rel="noopener noreferrer">
-      打开系统
+      {uiText('打开系统')}
       <ArrowUpRight size={15} />
     </a>
   ) : null
 }
 export async function downloadJSON(path: string, name: string) {
-  const payload = await request(path)
+  // Keep large archives out of the JS heap and allow slow downloads to finish.
+  const response = await fetch('/api/' + path, { headers: { 'X-Hanami': '1' } })
+  if (response.status === 401) window.dispatchEvent(new Event('unauthorized'))
+  if (!response.ok) throw new Error((await response.json()).error || uiText('请求失败'))
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }))
+  a.href = URL.createObjectURL(await response.blob())
   a.download = 'hanami-' + name + '-' + Date.now() + '.json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
@@ -258,11 +262,11 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
   })
   if (res.status === 401) window.dispatchEvent(new Event('unauthorized'))
   const result = await res.json()
-  if (!res.ok) throw new Error(result.error || '请求失败')
+  if (!res.ok) throw new Error(result.error || uiText('请求失败'))
   return result
 }
 export const errorText = (e: unknown) =>
-  e instanceof TypeError ? '无法连接采集服务' : e instanceof Error ? e.message : '请求失败'
+  e instanceof TypeError ? uiText('无法连接采集服务') : e instanceof Error ? e.message : uiText('请求失败')
 export function useData<T>(path: string, refresh?: number, keepPrevious = false) {
   const [state, setState] = useState<{ path: string; value?: T; error?: string }>({ path })
   useEffect(() => {
@@ -310,7 +314,8 @@ export type Context = {
   setDark: (v: boolean) => void
   filter: string
   offline: boolean
-  login: () => void
+  logout: () => Promise<void>
+  mobile: boolean
 }
 export const AppContext = createContext<Context>(null!)
 export const useApp = () => useContext(AppContext)
@@ -320,29 +325,41 @@ export function useContainers() {
   const { value } = useData<Detail>(last ? 'records/' + last : '')
   return (value?.payload?.data.containers as Container[] | undefined) || []
 }
-export function SourceIcon({ kind, icon }: { kind: Kind; icon?: string }) {
+const siteIcons = new Map([
+  ['ai-bot', 'ai-bot.png'],
+  ['traffic-ledger', 'traffic.svg'],
+  ['napcat-webui', 'napcat.ico'],
+  ['napcat', 'napcat.ico'],
+  ['napcat webui', 'napcat.ico'],
+  ['postgresql', 'postgres.ico'],
+  ['qq bot', 'qq.ico'],
+])
+export function SourceIcon({
+  kind,
+  icon,
+  name = '',
+  id = '',
+}: {
+  kind: Kind
+  icon?: string
+  name?: string
+  id?: string
+}) {
+  const file =
+    kind === 'node'
+      ? 'node.png'
+      : kind === 'docker'
+        ? 'docker.ico'
+        : siteIcons.get(id) || siteIcons.get(name.trim().toLowerCase())
+  const [failed, setFailed] = useState('')
   return (
-    <span className={'source-icon ' + kind}>
-      {icon ? (
+    <span className={'source-icon ' + kind} aria-hidden="true">
+      {file && failed !== file ? (
+        <img src={'/icons/' + file} alt="" onError={() => setFailed(file)} />
+      ) : icon ? (
         <span className="custom-icon">{icon}</span>
       ) : kind === 'tcp' ? (
         <Network />
-      ) : kind === 'docker' ? (
-        <svg viewBox="0 0 32 28" fill="currentColor" width="26" aria-label="Docker">
-          <path d="M2 11h4v4H2zm5 0h4v4H7zm5 0h4v4h-4zm5 0h4v4h-4zM7 6h4v4H7zm5 0h4v4h-4zm0-5h4v4h-4zM1 16h19q3 0 5-2-2-2-1-6 4 1 4 5 2-1 4 1-1 3-6 3Q23 27 12 27 1 26 1 16Z" />
-        </svg>
-      ) : kind === 'node' ? (
-        <svg viewBox="0 0 32 34" width="24" fill="currentColor" aria-label="Node.js">
-          <path d="M16 0 31 8.5V25L16 34 1 25V8.5Z" />
-          <path fill="#fff" opacity=".23" d="M16 0 31 8.5V25L16 34 1 8.5Z" />
-          <path
-            d="M12 11v10q0 5-5 1M25 14c0-4-9-4-9 0s9 1 9 6-10 4-10-1"
-            stroke="white"
-            fill="none"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
       ) : kind === 'host' ? (
         <Server />
       ) : (
@@ -387,7 +404,7 @@ export function Header({
       <h2>{title}</h2>
       {page ? (
         <button className="link muted" onClick={() => go(page)}>
-          {link || '查看全部'}
+          {link || uiText('查看全部')}
           <ArrowRight size={15} />
         </button>
       ) : (
@@ -396,20 +413,25 @@ export function Header({
     </div>
   )
 }
-export function StatusList({ sources }: { sources: Source[] }) {
+export function StatusList({ sources, readOnly = false }: { sources: Source[]; readOnly?: boolean }) {
+  const Row = readOnly ? 'div' : 'button'
   const { open, state } = useApp()
   return (
     <div className="status-list">
       {sources.map((s) => (
-        <button key={s.id} onClick={() => open({ kind: 'source', id: s.id })}>
-          <SourceIcon kind={s.kind} icon={s.icon} />
+        <Row
+          className="status-row"
+          key={s.id}
+          onClick={readOnly ? undefined : () => open({ kind: 'source', id: s.id })}
+        >
+          <SourceIcon name={s.name} id={s.id} kind={s.kind} icon={s.icon} />
           <span className="name">
-            <strong>{s.name}</strong>
+            <strong>{displayName(s)}</strong>
             <small>{sourceTitle(s)}</small>
           </span>
           <Badge status={statusOf(s, state.now)} />
-          <ChevronRight size={16} className="subtle" />
-        </button>
+          {!readOnly && <ChevronRight size={16} className="subtle" />}
+        </Row>
       ))}
     </div>
   )
@@ -433,8 +455,56 @@ export function CollectButton({ id, small = false }: { id?: string; small?: bool
           <path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" />
         </svg>
       )}
-      {collecting === (id || '*') ? '采集中…' : '立即采集'}
+      {collecting === (id || '*') ? uiText('采集中…') : id ? uiText('立即采集') : uiText('采集全部')}
     </button>
+  )
+}
+function reading(r: Entry) {
+  const m = r.metrics || {}
+  if (r.status !== 'ok' && r.message) return r.message
+  if (r.source === 'traffic-ledger' && m.proxy_today_mb != null)
+    return (
+      uiText('今日 ') +
+      bytes(m.proxy_today_mb * 1048576) +
+      ' · ↓ ' +
+      bytes(m.proxy_down_rate_bps) +
+      '/s · ↑ ' +
+      bytes(m.proxy_up_rate_bps) +
+      '/s'
+    )
+  if (r.source === 'ai-bot' && m.bot_today_requests != null)
+    return (
+      uiText('今日 ') +
+      m.bot_today_requests +
+      uiText(' 请求 · ') +
+      (m.bot_today_tokens ?? 0).toLocaleString() +
+      ' Token · ' +
+      (m.bot_today_errors ?? 0) +
+      uiText(' 错误')
+    )
+  if (r.kind === 'host' && m.cpu != null)
+    return (
+      fieldLabel('CPU') +
+      ' ' +
+      format(m.cpu) +
+      uiText('% · 内存 ') +
+      format(m.memory) +
+      uiText('% · 磁盘 ') +
+      format(m.disk) +
+      '%'
+    )
+  if (r.kind === 'docker' && m.total != null)
+    return uiText('运行 ') + m.running + '/' + m.total + uiText(' · 异常 ') + m.unhealthy
+  if (r.kind === 'node' && m.rss != null)
+    return uiText('常驻 ') + bytes(m.rss) + uiText(' · 堆 ') + bytes(m.heapUsed)
+  if (m.status_code != null) return 'HTTP ' + m.status_code
+  return (
+    r.message ||
+    Object.entries(m)
+      .slice(0, 3)
+      .map(([k, v]) => fieldLabel(k) + ' ' + format(v))
+      .join(' · ') ||
+    '—'
   )
 }
 export function Table({
@@ -449,52 +519,55 @@ export function Table({
   onToggleAll?: (checked: boolean) => void
 }) {
   const { open } = useApp()
-  if (!rows.length) return <Empty>暂无匹配的采集记录</Empty>
+  if (!rows.length) return <Empty>{uiText('暂无匹配的采集记录')}</Empty>
   const columns: SortableColumn<Entry>[] = [
     {
       key: 'name',
-      title: '系统名称',
+      title: uiText('系统名称'),
       sortable: true,
       sortValue: (r) => r.name,
       render: (r) => (
         <span className="with-icon">
-          <SourceIcon kind={r.kind} />
-          {r.name}
+          <SourceIcon name={r.name} id={r.source} kind={r.kind} />
+          <span>
+            {displayName(r)}
+            {selectedIds && <small className="record-reading">{reading(r)}</small>}
+          </span>
         </span>
       ),
     },
     {
       key: 'trigger',
-      title: '采集方式',
+      title: uiText('采集方式'),
       sortable: true,
       sortValue: (r) => triggers[r.trigger] || r.trigger,
       render: (r) => triggers[r.trigger] || r.trigger,
     },
     {
       key: 'status',
-      title: '状态',
+      title: uiText('状态'),
       sortable: true,
       sortValue: (r) => r.status,
       render: (r) => <Badge status={r.status} />,
     },
     {
       key: 'elapsed',
-      title: '耗时',
+      title: uiText('耗时'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.elapsed,
-      render: (r) => <span className="mono-cell">{ms(r.elapsed)}</span>,
+      render: (r) => <span className="mono-cell">{r.trigger === 'push' ? '—' : ms(r.elapsed)}</span>,
     },
     {
       key: 'time',
-      title: '采集时间',
+      title: uiText('采集时间'),
       sortable: true,
       sortValue: (r) => r.time,
       render: (r) => <span className="mono-cell">{time(r.time)}</span>,
     },
     {
       key: 'action',
-      title: '操作',
+      title: uiText('操作'),
       align: 'right',
       render: (r) => (
         <button
@@ -505,7 +578,7 @@ export function Table({
             open({ kind: 'record', id: r.id })
           }}
         >
-          查看详情
+          {uiText('查看详情')}
         </button>
       ),
     },
@@ -515,12 +588,12 @@ export function Table({
       columns={columns}
       rows={rows}
       rowKey={(r) => r.id}
-      tableClassName="records"
+      tableClassName={selectedIds ? 'records history-rows' : 'records'}
       onRowClick={(r) => open({ kind: 'record', id: r.id })}
       selectedKeys={selectedIds}
       onToggleRow={onToggleId ? (k) => onToggleId(Number(k)) : undefined}
       onToggleAll={onToggleAll}
-      checkLabel={(r) => '选择记录 #' + r.id}
+      checkLabel={(r) => uiText('选择记录 #') + r.id}
     />
   )
 }
@@ -562,7 +635,7 @@ export function Dialog({
       <section>
         <div className="dialog-title">
           <h2>{title}</h2>
-          <button className="icon" aria-label="关闭" onClick={() => open(null)}>
+          <button className="icon" aria-label={uiText('关闭')} onClick={() => open(null)}>
             <X />
           </button>
         </div>

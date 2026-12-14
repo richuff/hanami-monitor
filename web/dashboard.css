@@ -1,0 +1,219 @@
+.board-nav,
+.board-heading,
+.board-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.board-nav {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.board-nav .telemetry-tab {
+  min-height: 36px;
+  padding-inline: 16px;
+  font-size: 13px;
+}
+.board-switch {
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 3px;
+  gap: 3px;
+}
+.board-switch button {
+  min-height: 30px;
+  min-width: 68px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.board-switch [aria-pressed='true'] {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #2222;
+  font-weight: 600;
+}
+.board-note {
+  color: var(--dim);
+}
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.board-grid.single-board {
+  grid-template-columns: minmax(0, 1fr);
+}
+.service-board {
+  min-width: 0;
+  container-type: inline-size;
+}
+.board-heading {
+  margin-bottom: 16px;
+}
+.board-name {
+  min-width: 0;
+  flex: 1;
+}
+.board-name h2 {
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.board-name small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.board-actions.row {
+  gap: 2px;
+  flex: none;
+}
+.service-board .telemetry-banner__meta {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.service-board .telemetry-card .rui-table-wrap {
+  max-width: 100%;
+}
+.service-board .telemetry-card .rui-table {
+  width: max-content;
+  min-width: 100%;
+}
+.service-board .notice {
+  margin-bottom: 12px;
+}
+@container (min-width: 820px) {
+  .service-board .telemetry-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .service-board .telemetry-tables {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 510px) {
+  .service-board .telemetry-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .service-board .telemetry-budgets {
+    grid-template-columns: 1fr;
+  }
+  .service-board .telemetry-kpi {
+    padding: 10px;
+  }
+  .service-board .telemetry-kpi__label {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .service-board .telemetry-kpi__value {
+    font-size: 16px;
+  }
+  .service-board .telemetry-kpi__sub {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .service-board .telemetry-card {
+    padding: 10px;
+  }
+  .service-board .telemetry-card__head .telemetry-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .service-board .telemetry-tab {
+    padding-inline: 2px;
+    min-height: 36px;
+  }
+}
+@container (max-width: 360px) {
+  .board-heading {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .board-name h2 {
+    font-size: 14px;
+  }
+  .board-name small {
+    font-size: 11px;
+  }
+  .board-heading .source-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .board-heading .icon {
+    width: 28px;
+  }
+  .board-heading .badge {
+    font-size: 11px;
+    padding: 4px;
+  }
+}
+@media (max-width: 1140px) {
+  .board-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 960px) {
+  .board-nav .telemetry-tab {
+    padding-inline: 3px;
+  }
+  .board-switch {
+    width: 100%;
+  }
+  .board-switch button {
+    flex: 1;
+    min-height: 34px;
+  }
+  .board-frame {
+    height: 72dvh;
+  }
+}
+
+.service-board[hidden] {
+  display: none;
+}
+.service-board .telemetry-budgets {
+  order: 1;
+}
+.service-board .telemetry-card:has(.telemetry-split),
+.service-board .telemetry-tables {
+  order: 2;
+}
+.service-board .telemetry-banner__meta .rui-badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.console-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.console-nav .rui-select {
+  min-width: 180px;
+  max-width: 100%;
+}
+.board-title .link {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .console-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .console-nav .rui-select,
+  .console-nav .rui-badge {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .console-nav .rui-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+}

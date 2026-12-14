@@ -1,0 +1,88 @@
+import { uiText } from '../i18n'
+import { LayoutGrid, Cpu, RefreshCw, ScrollText, ArchiveRestore } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { RuiButton, RuiSelect } from '../vendor/richuff-ui/react/index.js'
+import { DashboardContext, useDashboardScope } from './bot/context/DashboardContext'
+import { createStore } from './bot/store'
+import { setRefTarget } from './bot/bridge/reactHelpers'
+import { renderBotViews, renderBotDialogs } from './bot/generated/DashboardRender'
+import { ProvidersPage } from './bot/pages/ProvidersPage'
+import { DailyStatsPage } from './bot/pages/DailyStatsPage'
+import { PromptsPage } from './bot/pages/PromptsPage'
+import { CircuitBreakerPage } from './bot/pages/CircuitBreakerPage'
+import './bot/utilities.css'
+import './bot/console.css'
+
+const pages = {
+  providers: ProvidersPage,
+  daily_stats: DailyStatsPage,
+  prompts: PromptsPage,
+  circuit_breaker: CircuitBreakerPage,
+}
+function BotContent() {
+  const s = useDashboardScope()
+  const Page = pages[s.currentTab]
+  setRefTarget(s)
+  const models = s.activeProvider?.models || []
+  return (
+    <>
+      <div className="bot-toolbar" role="group" aria-label={uiText('AI Bot 工具栏')}>
+        <div className="bot-tools">
+          <div className="bot-section">
+            <LayoutGrid size={17} aria-hidden />
+            <RuiSelect
+              ariaLabel={uiText('AI Bot 功能')}
+              searchable
+              value={s.currentTab}
+              options={s.tabs.map((t) => ({ label: t.name, value: t.id }))}
+              onChange={(v) => {
+                s.currentTab = v
+              }}
+            />
+          </div>
+          {!!models.length && (
+            <div className="bot-model">
+              <Cpu size={16} aria-hidden />
+              <RuiSelect
+                ariaLabel={uiText('切换主模型')}
+                value={s.activeProvider.primary_model}
+                options={models.map((m) => ({ label: m, value: m }))}
+                onChange={(m) => {
+                  if (confirm(uiText('切换主模型为 {model}？').replace('{model}', () => m)))
+                    s.quickSwitchActivePrimaryModel(m)
+                }}
+              />
+            </div>
+          )}
+          <div className="bot-actions">
+            <RuiButton variant="ghost" onClick={() => s.refreshTab()}>
+              <RefreshCw size={15} aria-hidden />
+              {uiText('刷新')}
+            </RuiButton>
+            <RuiButton variant="ghost" onClick={s.openLogsModal}>
+              <ScrollText size={15} aria-hidden />
+              {uiText('实时日志')}
+            </RuiButton>
+            <RuiButton variant="ghost" onClick={s.openBackupModal}>
+              <ArchiveRestore size={15} aria-hidden />
+              {uiText('备份与恢复')}
+            </RuiButton>
+          </div>
+        </div>
+      </div>
+      <div className="bot-body">
+        {Page ? <Page /> : renderBotViews(s, {})}
+        {renderBotDialogs(s, {})}
+      </div>
+    </>
+  )
+}
+export default function Bot() {
+  const [store] = useState(createStore)
+  useEffect(() => store.mount(), [store])
+  return (
+    <DashboardContext.Provider value={store}>
+      <BotContent />
+    </DashboardContext.Provider>
+  )
+}

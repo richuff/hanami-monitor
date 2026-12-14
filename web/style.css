@@ -448,9 +448,6 @@ header {
   background: var(--primary);
   border: 2px solid var(--panel);
 }
-.mobile {
-  display: none;
-}
 @media (min-width: 961px) {
   .layout.mini {
     --rail: 78px;
@@ -775,7 +772,7 @@ main {
   display: flex;
   flex-direction: column;
 }
-.status-list button {
+.status-list :is(button,.status-row) {
   display: flex;
   gap: 13px;
   align-items: center;
@@ -787,7 +784,7 @@ main {
   padding: 9px 8px;
   position: relative;
 }
-.status-list button + button:before {
+.status-list :is(button,.status-row) + :is(button,.status-row):before {
   content: '';
   position: absolute;
   top: 0;
@@ -1290,10 +1287,6 @@ dd {
 .setting + .setting {
   border-top: 1px solid var(--line);
 }
-.settings {
-  align-items: start;
-  grid-template-columns: 1.3fr 1fr;
-}
 .stack,
 .stack label {
   display: flex;
@@ -1380,8 +1373,7 @@ dialog {
   box-shadow: 0 20px 100px #17122626;
   animation: enter 0.2s ease;
 }
-dialog::backdrop,
-.shade {
+dialog::backdrop {
   background: #1f1d324a;
   backdrop-filter: blur(4px);
 }
@@ -1518,7 +1510,7 @@ pre {
   .greeting p {
     font-size: 13px;
   }
-  .status-list button {
+  .status-list :is(button,.status-row) {
     gap: 8px;
   }
 }
@@ -1526,21 +1518,6 @@ pre {
   .layout {
     --rail: 0px;
     --pad: 20px;
-  }
-  aside {
-    width: 225px;
-    transform: translateX(-100%);
-  }
-  .menu aside {
-    transform: translateX(0);
-  }
-  .shade {
-    position: fixed;
-    inset: 0;
-    z-index: 9;
-  }
-  .mobile {
-    display: flex;
   }
   .collapse {
     display: none;
@@ -1599,7 +1576,7 @@ pre {
   .greeting .btn {
     padding-inline: 12px;
   }
-  .status-list button {
+  .status-list :is(button,.status-row) {
     gap: 12px;
     padding-block: 14px;
   }

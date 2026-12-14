@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CartesianChartGeometry, PieChartGeometry } from '../../core/chart.js';
+export declare function useChartWidth(ref: React.RefObject<HTMLDivElement | null>): number;
 export interface ChartLegendEntry {
     label: string;
     color: string;

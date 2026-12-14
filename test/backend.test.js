@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -176,7 +177,7 @@ test('collector deduplicates simultaneous calls and preserves state across resta
   assert.equal(fs.readFileSync(path.join(dir, 'hanami.sqlite')).includes('super-secret-token'), false)
   const next = createMonitor(settings)
   t.after(() => next.close())
-  assert.equal(next.state().config.retention, 3)
+  assert.equal(next.state().config.retention, 'forever')
   assert.equal(next.source(id).enabled, 0)
   assert.equal(next.records({ id, trigger: 'manual' }).total, 1)
   next.remove(id)
@@ -245,4 +246,29 @@ test('restoring the database without its original key fails closed', (t) => {
   const dir = temp(t)
   fs.writeFileSync(path.join(dir, 'hanami.sqlite'), '')
   assert.throws(() => vault(dir), /credentials.key/)
+})
+
+test('legacy retention, scheduled maintenance and restart preserve old records beyond page and archive limits', async (t) => {
+  const dir = temp(t)
+  await createMonitor({ dir }).close()
+  const db = new DatabaseSync(path.join(dir, 'hanami.sqlite'))
+  db.prepare('UPDATE config SET value=? WHERE key=?').run(
+    JSON.stringify({ name: 'Archive', retention: 1 }),
+    'settings',
+  )
+  db.exec(`WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<60001)
+ INSERT INTO samples(source,time,trigger,elapsed,status,message,payload)
+ SELECT 'host',n,'auto',1,'ok','original','{"metrics":{"cpu":1}}' FROM ids`)
+  db.close()
+  const m = createMonitor({ dir })
+  t.after(() => m.close())
+  assert.equal(m.state().config.name, 'Archive')
+  assert.equal(m.state().config.retention, 'forever')
+  m.configure({ name: 'Archive', retention: 3 })
+  assert.equal(m.pruneNow().remaining, 60001)
+  assert.equal(m.records({ page: 5001 }).rows[0].id, 1)
+  let count = 0
+  for (const chunk of m.exportBackup()) if (chunk.includes('"source":"host"')) count++
+  assert.equal(count, 60001)
+  assert.equal(m.detail(1).payload.metrics.cpu, 1)
 })

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { createAlerts } from './alerts.js'
 import {
   resourceProbe,
+  containerProblem,
   hostReport,
   dockerReport,
   nodeReport,
@@ -49,10 +50,23 @@ export function createMonitor({
   const all = (sql, ...p) => db.prepare(sql).all(...p)
   const run = (sql, ...p) => db.prepare(sql).run(...p)
   const addColumn = (table, name, spec) => {
-    if (!all('PRAGMA table_info(' + table + ')').some((c) => c.name === name))
-      db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + spec)
+    if (all('PRAGMA table_info(' + table + ')').some((c) => c.name === name)) return false
+    db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + spec)
+    return true
   }
   addColumn('sources', 'meta', "TEXT NOT NULL DEFAULT '{}'")
+  if (addColumn('events', 'sampleId', 'INTEGER')) {
+    // Match the previous log format only when the source and the stored snapshot agree.
+    const link = db.prepare(
+      'UPDATE events SET sampleId=? WHERE id=? AND EXISTS (SELECT 1 FROM samples WHERE id=? AND source=?)',
+    )
+    for (const row of all('SELECT id,content FROM events ORDER BY id DESC LIMIT 1000')) {
+      const match = row.content?.match(
+        / · (?:手动采集|状态更新) · [^·]+ · \w+ · ([a-z0-9-]+) · #(\d+)(?: · 来源 .+)?$/,
+      )
+      if (match) link.run(match[2], row.id, match[2], match[1])
+    }
+  }
   addColumn('points', 'swap', 'REAL')
   for (const [id, name] of Object.entries(builtins))
     run(
@@ -65,44 +79,36 @@ export function createMonitor({
       60,
       1,
     )
-  const config = {
-    name: displayName,
-    retention: 7,
-    ...JSON.parse(one('SELECT value FROM config WHERE key=?', 'settings')?.value || '{}'),
-  }
-  function event(content, level = 'info') {
+  const saved = JSON.parse(one('SELECT value FROM config WHERE key=?', 'settings')?.value || '{}')
+  // Retention is a platform invariant. Never reinstate a saved numeric TTL.
+  const config = { name: saved.name ?? displayName, retention: 'forever' }
+  if (saved.retention !== config.retention)
+    run('INSERT OR REPLACE INTO config VALUES(?,?)', 'settings', json(config))
+  function event(content, level = 'info', sampleId = null) {
     const address = requester()
     if (address) content += ' · 来源 ' + address
-    run('INSERT INTO events(time,level,content) VALUES(?,?,?)', Date.now(), level, content)
+    run(
+      'INSERT INTO events(time,level,content,sampleId) VALUES(?,?,?,?)',
+      Date.now(),
+      level,
+      content,
+      sampleId,
+    )
   }
   const notifier = createAlerts(db, event, alerts)
   function configure(body) {
-    if (
-      typeof body.name !== 'string' ||
-      !body.name.trim() ||
-      body.name.length > 24 ||
-      ![1, 3, 7, 14, 30].includes(body.retention)
-    )
-      throw new Fault('请检查显示名称和保留天数')
-    Object.assign(config, { name: body.name.trim(), retention: body.retention })
-    run('INSERT OR REPLACE INTO config VALUES(?,?)', 'settings', json(config))
-    event('已更新平台设置')
-    prune()
+    if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 24)
+      throw new Fault('请检查显示名称')
+    const name = body.name.trim()
+    run('INSERT OR REPLACE INTO config VALUES(?,?)', 'settings', json({ ...config, name }))
+    event(name === config.name ? '已更新平台设置' : '已更新平台设置 · 修改显示名称')
+    config.name = name
   }
   function prune() {
     notifier.prune()
     run('DELETE FROM sessions WHERE expires<=?', Date.now())
     run('DELETE FROM points WHERE time<?', Date.now() - pointLimit)
     run('DELETE FROM events WHERE id<=(SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET 1000)')
-    run(
-      'DELETE FROM samples WHERE time<? OR id<=(SELECT id FROM samples ORDER BY id DESC LIMIT 1 OFFSET 50000)',
-      Date.now() - config.retention * 86400000,
-    )
-    // Bound retained payloads even when an endpoint always returns its maximum.
-    const cutoff = one(
-      'SELECT max(id) AS cutoff FROM (SELECT id,sum(length(CAST(payload AS BLOB))) OVER(ORDER BY id DESC) AS bytes FROM samples) WHERE bytes>268435456',
-    ).cutoff
-    if (cutoff) run('DELETE FROM samples WHERE id<=?', cutoff)
     run(
       'UPDATE sources SET last=NULL WHERE last IS NOT NULL AND NOT EXISTS(SELECT 1 FROM samples WHERE samples.id=sources.last)',
     )
@@ -190,7 +196,11 @@ export function createMonitor({
         name,
         kind,
         key,
-        body.interval + ' 秒',
+        prev && prev.name !== name && '原名称 ' + prev.name,
+        '周期 ' +
+          (prev && prev.interval !== body.interval ? prev.interval + ' → ' : '') +
+          body.interval +
+          ' 秒',
         moved && '变更采集地址',
         body.token != null && (secret ? '更新令牌' : '移除令牌'),
       ]
@@ -309,13 +319,49 @@ export function createMonitor({
         json(report),
       ).lastInsertRowid
       run('UPDATE sources SET last=?,interval=? WHERE id=?', sampleId, interval, s.id)
-      if (s.status !== status || trigger === 'manual') {
-        const label = { ok: '正常', degraded: '告警', down: '故障', error: '采集失败' }[status]
+      // Keep routine successes in history. Include changed failures without flooding the audit log.
+      if (
+        s.status !== status ||
+        !['auto', 'push'].includes(trigger) ||
+        (status !== 'ok' && ['http', 'tcp'].includes(s.kind) && message !== s.message)
+      ) {
+        const labels = { ok: '正常', degraded: '告警', down: '故障', error: '采集失败' }
+        const action = {
+          manual: '手动采集',
+          auto: '定时采集',
+          control: '操作检查',
+          setup: '配置检查',
+          push: '主动推送',
+        }[trigger]
+        const transition =
+          s.status === status ? labels[status] : (labels[s.status] || '首次') + ' → ' + labels[status]
+        // Remote and push messages may contain private data. Leave their payload in the snapshot.
+        const reason =
+          s.kind === 'docker' && report?.metrics.unhealthy
+            ? report.data.containers
+                .filter(containerProblem)
+                .slice(0, 8)
+                .map((c) => c.name + ' ' + containerProblem(c))
+                .join(', ')
+            : ['http', 'tcp', 'host', 'node', 'docker'].includes(s.kind) || status === 'error'
+              ? message
+              : ''
         event(
-          [s.name, trigger === 'manual' ? '手动采集' : '状态更新', label, s.kind, s.id, '#' + sampleId].join(
-            ' · ',
-          ),
+          [
+            s.name,
+            action,
+            transition,
+            reason,
+            trigger !== 'push' && elapsed + ' ms',
+            '周期 ' + interval + ' 秒',
+            s.kind,
+            s.id,
+            '#' + sampleId,
+          ]
+            .filter(Boolean)
+            .join(' · '),
           status === 'ok' ? 'info' : 'warn',
+          sampleId,
         )
       }
       db.exec('COMMIT')
@@ -413,9 +459,7 @@ export function createMonitor({
       walBytes,
       totalBytes: dbBytes + walBytes + shmBytes,
       payloadBytes: Number(sampleStat.bytes || 0),
-      payloadLimit: 268435456,
       samples: Number(sampleStat.n || 0),
-      sampleLimit: 50000,
       points: Number(points || 0),
       events: Number(events || 0),
       retention: config.retention,
@@ -425,12 +469,10 @@ export function createMonitor({
     }
   }
   function pruneNow() {
-    const before = one('SELECT count(*) AS n FROM samples').n
+    // Older clients may still request a cleanup. Samples are never expired.
     prune()
-    const remaining = one('SELECT count(*) AS n FROM samples').n
-    const removed = Math.max(0, before - remaining)
-    event('已执行过期数据清理 · 清理 ' + removed + ' 条样本')
-    return { ok: true, removed, remaining, storage: storage() }
+    const info = storage()
+    return { ok: true, removed: 0, remaining: info.samples, storage: info }
   }
   function vacuum() {
     const before = storage().totalBytes
@@ -439,14 +481,33 @@ export function createMonitor({
     event('已执行数据库 VACUUM 压缩')
     return { ok: true, before, after, storage: storage() }
   }
-  function exportBackup() {
-    const cfg = exportConfig()
-    const samples = all(
-      'SELECT id,source,time,trigger,elapsed,status,message,payload FROM samples ORDER BY id DESC LIMIT 10000',
-    ).map((r) => ({ ...r, payload: JSON.parse(r.payload) }))
-    const events = all('SELECT * FROM events ORDER BY id DESC LIMIT 1000')
-    event('已导出全量归档包 · ' + samples.length + ' 条样本')
-    return { version: 1, exportedAt: new Date().toISOString(), config: cfg, samples, events }
+  function* exportBackup() {
+    // Keep a consistent snapshot without holding a cursor on the writer connection.
+    const reader = new DatabaseSync(path.join(dir, 'hanami.sqlite'), { readOnly: true })
+    let count = 0
+    try {
+      const header = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        config: exportConfig(),
+        events: events(),
+      }
+      const rows = reader.prepare(
+        'SELECT id,source,time,trigger,elapsed,status,message,payload FROM samples ORDER BY id DESC',
+      )
+      const cursor = rows.iterate()
+      let next = cursor.next()
+      yield json(header).slice(0, -1) + ',"samples":['
+      while (!next.done) {
+        const row = next.value
+        yield (count++ ? ',' : '') + json({ ...row, payload: JSON.parse(row.payload) })
+        next = cursor.next()
+      }
+      yield ']}'
+    } finally {
+      reader.close()
+    }
+    event('已导出全量归档包 · ' + count + ' 条样本')
   }
   function recordsCsv(params) {
     const { rows } = records(params, true)
@@ -459,7 +520,17 @@ export function createMonitor({
     const lines = [
       header.map(esc).join(','),
       ...rows.map((r) =>
-        [r.id, r.name, r.source, r.kind, r.trigger, r.status, r.elapsed, new Date(r.time).toISOString(), r.message]
+        [
+          r.id,
+          r.name,
+          r.source,
+          r.kind,
+          r.trigger,
+          r.status,
+          r.elapsed,
+          new Date(r.time).toISOString(),
+          r.message,
+        ]
           .map(esc)
           .join(','),
       ),
@@ -475,6 +546,12 @@ export function createMonitor({
     )
     event('已导出配置 · ' + systems.length + ' 个系统')
     return { version: 1, settings: { name: config.name, retention: config.retention }, systems }
+  }
+  function events(limit = 1000) {
+    return all(
+      'SELECT e.id,e.time,e.level,e.content,s.id AS sampleId FROM events e LEFT JOIN samples s ON e.sampleId=s.id ORDER BY e.id DESC LIMIT ?',
+      limit,
+    )
   }
   function exportEvents() {
     event('已导出事件日志')
@@ -554,9 +631,19 @@ export function createMonitor({
     }
   }
 
-  function records({ id, status, page = 1, trigger, hours, q }, exporting = false) {
+  function records(
+    { id, status, page = 1, trigger, hours, q },
+    exporting = false,
+    insights = false,
+    recentOnly = false,
+  ) {
     const args = [],
       filters = []
+    const abnormalOnly = status === 'abnormal'
+    if (abnormalOnly) {
+      filters.push("h.status!='ok'")
+      status = ''
+    }
     for (const [key, value] of Object.entries({ source: id, status, trigger }))
       if (value) {
         filters.push('h.' + key + '=?')
@@ -575,17 +662,40 @@ export function createMonitor({
     const from =
       ' FROM samples h JOIN sources s ON s.id=h.source' +
       (filters.length ? ' WHERE ' + filters.join(' AND ') : '')
-    const total = one('SELECT count(*) AS n' + from, ...args).n
-    const offset = (Math.max(1, Math.min(5000, Math.floor(Number(page) || 1))) - 1) * 12
+    const summary = insights
+      ? one(
+          `SELECT count(*) AS n,count(distinct h.source) systems,
+      count(*) filter(where h.status!='ok') abnormal,
+      round(avg(h.elapsed) filter(where h.trigger!='push')) avgMs,
+      max(h.elapsed) filter(where h.trigger!='push') peakMs,
+      max(h.id) filter(where h.status!='ok') lastProblem` + from,
+          ...args,
+        )
+      : undefined
+    const total = recentOnly ? undefined : (summary?.n ?? one('SELECT count(*) AS n' + from, ...args).n)
+    // A missed push has no failed snapshot. Compare consecutive reports before applying status/search filters.
+    if (summary && (!trigger || trigger === 'push') && !q?.trim() && !status && !abnormalOnly) {
+      summary.gap = one(
+        `SELECT name, time, id, gap FROM (
+        SELECT s.name,h.time,h.id,h.time-lag(h.time) OVER (PARTITION BY h.source ORDER BY h.id) gap` +
+          from +
+          (filters.length ? ' AND ' : ' WHERE ') +
+          "h.trigger='push') WHERE gap IS NOT NULL ORDER BY gap DESC LIMIT 1",
+        ...args,
+      )
+    }
+    const offset = (Math.max(1, Math.min((total ?? 0) + 1, Math.floor(Number(page) || 1))) - 1) * 12
     const rows = all(
       'SELECT h.id,h.source,h.time,h.elapsed,h.trigger,h.status,h.message,s.name,s.kind' +
+        (insights ? ",json_extract(h.payload,'$.metrics') metrics" : '') +
         from +
         ' ORDER BY h.id DESC LIMIT ? OFFSET ?',
       ...args,
       exporting ? 50000 : 12,
       exporting ? 0 : offset,
     )
-    return { rows, total }
+    if (insights) for (const row of rows) row.metrics = JSON.parse(row.metrics || '{}')
+    return { rows, total, summary }
   }
   function detail(id) {
     const row = one(
@@ -664,8 +774,8 @@ export function createMonitor({
       today,
       activity,
       config: { ...config, allowControl, auth, alerts: notifier.summary },
-      recent: records({}).rows.slice(0, 5),
-      events: all('SELECT * FROM events ORDER BY id DESC LIMIT 100'),
+      recent: records({}, false, false, true).rows.slice(0, 5),
+      events: events(100),
     }
   }
   const timers = []
@@ -749,7 +859,9 @@ export function createMonitor({
     configure,
     batch,
     exportConfig,
+    events,
     exportEvents,
+    boardEvent: event,
     control,
     inspect,
     sample,

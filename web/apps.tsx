@@ -1,5 +1,6 @@
+import { uiText } from './i18n'
 import { useMemo, useState } from 'react'
-import { Activity, ArrowUpRight, Bot, ExternalLink, Globe2, LayoutGrid, Plus, Server, Settings2 } from 'lucide-react'
+import { Activity, ArrowUpRight, ExternalLink } from 'lucide-react'
 import {
   Badge,
   Empty,
@@ -27,39 +28,27 @@ export function Apps() {
   const { state, open } = useApp()
   const [group, setGroup] = useState('')
   const groups = useMemo(
-    () => [...new Set(state.sources.map((s) => s.group || '未分组'))],
+    () => [...new Set(state.sources.map((s) => s.group || uiText('未分组')))],
     [state.sources],
   )
   const list = useMemo(
     () =>
       state.sources
-        .filter((s) => !group || (s.group || '未分组') === group)
+        .filter((s) => !group || (s.group || uiText('未分组')) === group)
         .sort((a, b) => Number(Boolean(entryHref(b.entryUrl))) - Number(Boolean(entryHref(a.entryUrl)))),
     [state.sources, group],
   )
 
   return (
     <>
-      <div className="page-title">
-        <h1>
-          <LayoutGrid size={22} style={{ verticalAlign: 'text-bottom', marginRight: 8, color: 'var(--accent)' }} />
-          服务导航
-        </h1>
-        <div className="row">
-          <button className="btn primary" onClick={() => open({ kind: 'new' })}>
-            <Plus size={16} />
-            接入新项目
-          </button>
-        </div>
-      </div>
-
       <div className="telemetry-tabs" style={{ marginBottom: 14 }}>
         <button
           type="button"
           className={'telemetry-tab' + (!group ? ' is-active' : '')}
           onClick={() => setGroup('')}
         >
-          全部项目 ({state.sources.length})
+          {uiText('全部项目 (')}
+          {state.sources.length})
         </button>
         {groups.map((g) => (
           <button
@@ -88,19 +77,9 @@ export function Apps() {
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={`打开 ${s.name} (${href})`}
+                      title={`${uiText('打开')} ${s.name} (${href})`}
                     >
-                      {s.icon ? (
-                        <span className="app-icon__emoji">{s.icon}</span>
-                      ) : theme === 'is-bot' ? (
-                        <Bot size={28} />
-                      ) : theme === 'is-traffic' ? (
-                        <Globe2 size={28} />
-                      ) : theme === 'is-host' ? (
-                        <Server size={28} />
-                      ) : (
-                        <SourceIcon kind={s.kind} />
-                      )}
+                      <SourceIcon name={s.name} id={s.id} kind={s.kind} icon={s.icon} />
                       <i className={'app-dot ' + st} title={statuses[st]} />
                     </a>
                   ) : (
@@ -108,17 +87,9 @@ export function Apps() {
                       type="button"
                       className={'app-icon ' + theme}
                       onClick={() => open({ kind: 'source', id: s.id })}
-                      title={`查看 ${s.name} 数据看板`}
+                      title={`${uiText('查看')} ${s.name} ${uiText('数据看板')}`}
                     >
-                      {s.icon ? (
-                        <span className="app-icon__emoji">{s.icon}</span>
-                      ) : theme === 'is-bot' ? (
-                        <Bot size={28} />
-                      ) : theme === 'is-traffic' ? (
-                        <Globe2 size={28} />
-                      ) : (
-                        <SourceIcon kind={s.kind} />
-                      )}
+                      <SourceIcon name={s.name} id={s.id} kind={s.kind} icon={s.icon} />
                       <i className={'app-dot ' + st} title={statuses[st]} />
                     </button>
                   )}
@@ -126,12 +97,7 @@ export function Apps() {
                   <div className="app-tile__info">
                     <div className="app-tile__title-row">
                       {href ? (
-                        <a
-                          className="app-tile__name"
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
+                        <a className="app-tile__name" href={href} target="_blank" rel="noopener noreferrer">
                           {s.name}
                           <ArrowUpRight size={15} />
                         </a>
@@ -149,7 +115,9 @@ export function Apps() {
                     <div className="app-tile__sub">
                       <span>{s.group || kinds[s.kind]}</span>
                       <span>·</span>
-                      <span>最近 {time(s.time, 'clock')}</span>
+                      <span>
+                        {uiText('最近')} {time(s.time, 'clock')}
+                      </span>
                     </div>
                     <p className="app-tile__msg" title={s.message || s.url || kinds[s.kind]}>
                       {s.message || s.url || kinds[s.kind]}
@@ -159,14 +127,9 @@ export function Apps() {
 
                 <div className="app-tile__actions">
                   {href && (
-                    <a
-                      className="btn compact primary"
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                    <a className="btn compact primary" href={href} target="_blank" rel="noopener noreferrer">
                       <ExternalLink size={14} />
-                      打开应用
+                      {uiText('打开应用')}
                     </a>
                   )}
                   <button
@@ -175,16 +138,7 @@ export function Apps() {
                     onClick={() => open({ kind: 'source', id: s.id })}
                   >
                     <Activity size={14} />
-                    数据看板
-                  </button>
-                  <button
-                    type="button"
-                    className="icon push"
-                    title="配置入口与图标"
-                    aria-label={'编辑 ' + s.name}
-                    onClick={() => open({ kind: 'edit', id: s.id })}
-                  >
-                    <Settings2 size={15} />
+                    {uiText('数据看板')}
                   </button>
                 </div>
               </article>
@@ -192,7 +146,7 @@ export function Apps() {
           })}
         </div>
       ) : (
-        <Empty>暂无匹配的服务项目</Empty>
+        <Empty>{uiText('暂无匹配的服务项目')}</Empty>
       )}
     </>
   )

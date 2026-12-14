@@ -1,0 +1,541 @@
+.bot-body {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.55;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.bot-body :where(.flex, .grid) > * {
+  min-width: 0;
+}
+.bot-body :is(input, textarea, select, button:not(.rui-switch__track)) {
+  max-width: 100%;
+}
+.bot-body .glass-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.bot-body .fixed.inset-0 {
+  z-index: 250;
+  overflow: auto;
+}
+.bot-body .fixed.inset-0 > div {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.bot-body .rui-table-wrap,
+.bot-body .overflow-x-auto {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.bot-body :where(.rui-card, .rui-card__body, .rui-select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.bot-body .rui-select__trigger {
+  width: 100%;
+}
+.bot-body .rui-chart {
+  max-width: 100%;
+}
+:root[data-theme='dark'] .bot-body :is(.bg-white, .bg-slate-50, .bg-slate-100) {
+  background: var(--panel);
+}
+:root[data-theme='dark'] .bot-body :is(.text-slate-700, .text-slate-800, .text-slate-900, .text-slate-600) {
+  color: var(--text);
+}
+@media (max-width: 700px) {
+  .bot-body :where(.p-6, .p-5, .p-8) {
+    padding: 12px;
+  }
+  .bot-body .flex.justify-between {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bot-body .grid.grid-cols-4,
+  .bot-body .grid.grid-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bot-body .overflow-x-auto table {
+    width: max-content;
+    min-width: 100%;
+  }
+  .bot-body pre {
+    max-width: 100%;
+    overflow: auto;
+  }
+  .bot-body .fixed.inset-0 > div {
+    padding: 14px;
+  }
+}
+
+.bot-body {
+  container-name: botworkspace;
+  container-type: inline-size;
+}
+.bot-body
+  :where(
+    .flex,
+    .grid,
+    .space-y-6,
+    .space-y-5,
+    .space-y-4,
+    .space-y-3,
+    .space-y-2,
+    .rui-card,
+    .rui-card__body
+  ) {
+  min-width: 0;
+  max-width: 100%;
+}
+.bot-body :is(.truncate, .rui-select__value) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bot-body .rui-card__body {
+  overflow-wrap: anywhere;
+}
+.bot-body .rui-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.bot-body .fixed.inset-0 {
+  position: fixed;
+  inset: 0;
+}
+@container botworkspace (max-width: 760px) {
+  .bot-body .flex.flex-col {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .bot-body .flex.flex-col > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .bot-body .flex:not(.flex-col):not(.truncate) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .bot-body .flex > :is(.shrink-0, [class*='min-w-'], .whitespace-nowrap, .flex-1) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .bot-body .flex > .shrink-0:not(svg):not([class*='w-']) {
+    flex-shrink: 1;
+  }
+  .bot-body .flex > .flex-1:not(.truncate) {
+    flex-basis: 145px;
+  }
+  .bot-body .flex > .space-y-1,
+  .bot-body .flex > div.min-w-0 {
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .bot-body .rui-card__body {
+    padding: 12px;
+  }
+  .bot-body :is(.rui-btn, .rui-badge, .rui-tag, button:not(.rui-switch__track)) {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 28px;
+  }
+  .bot-body button.rui-select__trigger {
+    min-height: 38px;
+  }
+  .bot-body :is(.rui-btn, .rui-tag) {
+    overflow-wrap: anywhere;
+  }
+  .bot-body .grid.grid-cols-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bot-body .grid.grid-cols-1 > * {
+    grid-column: auto;
+  }
+  .bot-body :is(.glass-card, .rui-card, .rui-card__body) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .bot-body .overflow-x-auto > * {
+    max-width: none;
+  }
+}
+
+.bot-toolbar {
+  container-type: inline-size;
+  min-width: 0;
+}
+.bot-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.bot-tools :is(.bot-section, .bot-model) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.bot-section {
+  color: var(--strong);
+  flex: none;
+}
+.bot-model {
+  color: var(--dim);
+  max-width: min(36%, 350px);
+}
+.bot-tools :is(.bot-section, .bot-model) > svg {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+  z-index: 1;
+}
+.bot-tools .rui-select {
+  min-width: 0;
+  max-width: 100%;
+}
+.bot-tools .rui-select__trigger,
+.bot-actions .rui-btn {
+  height: 36px;
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 11px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.bot-tools .rui-select__trigger {
+  width: 100%;
+  padding-left: 34px;
+}
+.bot-tools .rui-select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bot-tools .bot-section .rui-select__trigger {
+  font-weight: 650;
+  background: var(--rose);
+  color: var(--strong);
+  font-size: 14px;
+}
+.bot-tools .bot-section .rui-select__chevron {
+  color: inherit;
+}
+.bot-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 2px;
+}
+.bot-actions .rui-btn svg {
+  flex-shrink: 0;
+  color: var(--dim);
+}
+.bot-tools .rui-select__trigger:is(:hover, .is-open),
+.bot-actions .rui-btn:hover {
+  background: var(--surface);
+  color: var(--strong);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.bot-tools button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@container (max-width:680px) {
+  .bot-tools {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 5px;
+    padding-bottom: 2px;
+  }
+  .bot-tools .bot-model {
+    max-width: 100%;
+  }
+  .bot-model .rui-select {
+    width: 100%;
+  }
+  .bot-actions {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 0.8fr 1fr 1.2fr;
+    margin: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 2px;
+  }
+  .bot-actions .rui-btn {
+    height: 40px;
+    min-width: 0;
+    padding: 0;
+    gap: 4px;
+  }
+  .bot-tools .rui-select__trigger {
+    height: 40px;
+    padding-right: 6px;
+  }
+  .bot-tools:not(:has(.bot-model)) .bot-section {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:450px) {
+  .bot-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .bot-tools .rui-select {
+    width: 100%;
+  }
+  .bot-tools .rui-select__trigger {
+    padding-right: 10px;
+  }
+  .bot-tools .bot-actions {
+    grid-template-columns: 0.8fr 1fr 1.35fr;
+  }
+  .bot-actions .rui-btn {
+    height: auto;
+    min-height: 40px;
+    white-space: normal;
+    line-height: 1.35;
+  }
+  .bot-actions .rui-btn {
+    font-size: 12px;
+  }
+}
+
+@container botworkspace (max-width: 760px) {
+  .bot-body :is(.rui-btn, .rui-badge, .rui-tag, .rui-tab, button:not(.rui-switch__track)) {
+    line-height: 1.4;
+    word-break: normal;
+    white-space: normal;
+    text-wrap: pretty;
+  }
+  .bot-body :is(.rui-btn, .rui-tab) {
+    height: auto;
+    min-height: 34px;
+    padding-block: 6px;
+  }
+  .bot-body :is(.rui-tabs, .rui-statistic__row, .inline-flex:not(.whitespace-nowrap)) {
+    max-width: 100%;
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  .bot-body :is(.rui-statistic__value, .rui-statistic__trend) {
+    line-height: 1.35;
+  }
+  .bot-body :is(h2, h3, h4, p, label, small) {
+    line-height: 1.55;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+  .bot-body .flex > svg,
+  .bot-body button svg {
+    flex-shrink: 0;
+  }
+  .bot-body .stats-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .bot-body .stats-actions .rui-tabs {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .bot-body .stats-actions :is(.rui-btn, .rui-tab) {
+    width: 100%;
+    font-size: 12px;
+    min-width: 0;
+    padding: 7px 3px;
+    min-height: 38px;
+  }
+  .bot-body .stats-actions .rui-tab svg {
+    display: none;
+  }
+  .bot-body .rui-select__value {
+    min-width: 0;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .bot-body .rui-select__trigger {
+    height: auto;
+    min-height: 38px;
+    padding-block: 7px;
+  }
+  .bot-body .fixed.inset-0 {
+    flex-wrap: nowrap;
+    align-items: safe center;
+  }
+  .bot-body .fixed.inset-0 > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .bot-body .overflow-x-auto table :is(th, td) {
+    line-height: 1.5;
+  }
+}
+@container botworkspace (max-width: 420px) {
+  .bot-body .stats-actions .rui-btn svg {
+    display: none;
+  }
+  .bot-body .grid.grid-cols-2:not(.grid-cols-1) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bot-body .grid.grid-cols-2 > * {
+    grid-column: auto;
+  }
+  .bot-body .flex .truncate:not(.font-mono):not(button) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.bot-body .bot-config-table {
+  width: 100%;
+  table-layout: fixed;
+}
+.bot-body .bot-config-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bot-body .bot-config-table input:not([type='checkbox'], [type='radio']),
+.bot-body .bot-config-table .rui-select {
+  max-width: 100%;
+  min-width: 0;
+}
+@container botworkspace (max-width: 920px) {
+  .bot-body .bot-config-table,
+  .bot-body .bot-config-table :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .bot-body .bot-config-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .bot-body .bot-config-table tbody tr {
+    padding: 14px;
+  }
+  .bot-body .bot-config-table tbody td {
+    padding: 0;
+    line-height: 1.55;
+  }
+  .bot-body .bot-config-table tbody td + td {
+    margin-top: 6px;
+  }
+  .bot-body .bot-config-table tbody td:nth-child(2) {
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .bot-body .bot-config-table tbody td :is(label, button, .flex) {
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .bot-body .bot-config-table tbody td .rui-select__trigger {
+    flex-wrap: nowrap;
+  }
+  .bot-body .bot-config-table tbody td :is(input[type='text'], input[type='password']) {
+    min-width: 0;
+  }
+  .bot-body .bot-config-table tbody td :is(.font-mono, code) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@container botworkspace (max-width: 560px) {
+  .bot-body .prompt-editor > .absolute {
+    position: static;
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+  }
+  .bot-body .prompt-editor textarea {
+    padding: 12px;
+  }
+  .bot-body .rui-tabs .rui-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    max-width: 100%;
+  }
+  .bot-body :is(.text-xs, .text-sm) {
+    line-height: 1.55;
+  }
+}
+
+@container botworkspace (max-width: 660px) {
+  .bot-body .bot-config-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .bot-body .bot-config-tabs button {
+    justify-content: center;
+    min-height: 40px;
+    padding: 6px;
+    gap: 4px;
+  }
+  .bot-body .bot-config-tabs button span {
+    margin: 0;
+  }
+  .bot-body .bot-config-tabs button svg {
+    display: none;
+  }
+}
+
+@container botworkspace (max-width:920px) {
+  .bot-body .bot-config-table td label.flex:has(> button, > input[type='checkbox']) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    line-height: 1.5;
+    padding-block: 3px;
+  }
+  .bot-body .bot-config-table label > span.text-xs {
+    text-align: left;
+    margin-inline: 0;
+  }
+  .bot-body .bot-config-table td button.inline-flex.rounded-full.w-9 {
+    width: 36px;
+    min-width: 36px;
+    min-height: 20px;
+    height: 20px;
+    padding: 0;
+    flex-wrap: nowrap;
+  }
+  .bot-body .bot-config-table td .inline-flex:has(> button) {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .bot-body .bot-config-table input::placeholder {
+    font-size: 13px;
+  }
+}
+
+.bot-body h3.bot-model-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

@@ -1,8 +1,10 @@
+import { uiText } from './i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   RuiAlert,
   RuiBadge,
   RuiBarChart,
+  RuiCheckbox,
   RuiEmpty,
   RuiLineChart,
   RuiPieChart,
@@ -18,6 +20,7 @@ import {
 import { compareSortValues, cycleSortState } from './vendor/richuff-ui/core/tableSort.js'
 
 export {
+  RuiCheckbox,
   RuiAlert,
   RuiBadge,
   RuiEmpty,
@@ -48,7 +51,7 @@ export function SakuraLineChart({
   showLegend = true,
   showGrid = true,
   yTicks = 4,
-  ariaLabel = '趋势折线图',
+  ariaLabel = uiText('趋势折线图'),
   className = '',
 }: {
   labels: readonly string[]
@@ -93,7 +96,7 @@ export function SakuraBarChart({
   showLegend = true,
   showGrid = true,
   yTicks = 4,
-  ariaLabel = '对比柱状图',
+  ariaLabel = uiText('对比柱状图'),
   className = '',
 }: {
   labels: readonly string[]
@@ -136,7 +139,7 @@ export function SakuraPieChart({
   showPercent = true,
   centerLabel = '',
   centerValue = '',
-  ariaLabel = '分布环形图',
+  ariaLabel = uiText('分布环形图'),
   className = '',
 }: {
   data: readonly PieChartDataItem[]
@@ -189,7 +192,7 @@ export function RichSortableTable<T>({
   rows,
   rowKey,
   defaultSort = null,
-  emptyText = '暂无数据',
+  emptyText = uiText('暂无数据'),
   tableClassName = '',
   wrapClassName = '',
   striped = false,
@@ -231,24 +234,28 @@ export function RichSortableTable<T>({
 
   const selectable = Boolean(selectedKeys && onToggleRow)
   const allChecked =
-    selectable &&
-    sortedRows.length > 0 &&
-    sortedRows.every((row, idx) => selectedKeys!.has(rowKey(row, idx)))
+    selectable && sortedRows.length > 0 && sortedRows.every((row, idx) => selectedKeys!.has(rowKey(row, idx)))
 
   return (
     <div className={['rui-table-wrap', wrapClassName].filter(Boolean).join(' ')}>
-      <table className={['rui-table', striped ? 'rui-table--striped' : '', tableClassName].filter(Boolean).join(' ')}>
+      <table
+        className={['rui-table', striped ? 'rui-table--striped' : '', tableClassName]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <thead>
           <tr>
             {selectable && (
               <th className="col-check">
                 {onToggleAll && (
-                  <input
-                    type="checkbox"
-                    aria-label="全选当前页"
+                  <RuiCheckbox
+                    ariaLabel={uiText('全选当前页')}
                     disabled={!sortedRows.length}
                     checked={allChecked}
-                    onChange={(e) => onToggleAll(e.target.checked)}
+                    indeterminate={
+                      !allChecked && sortedRows.some((row, i) => selectedKeys?.has(rowKey(row, i)))
+                    }
+                    onChange={onToggleAll}
                   />
                 )}
               </th>
@@ -278,11 +285,18 @@ export function RichSortableTable<T>({
                       className="th-btn"
                       onClick={() => setSort((prev) => cycleSortState(prev, col.key))}
                       title={
-                        dir === '' ? '点击按此列升序' : dir === 'asc' ? '点击改为降序' : '点击恢复默认顺序'
+                        dir === ''
+                          ? uiText('点击按此列升序')
+                          : dir === 'asc'
+                            ? uiText('点击改为降序')
+                            : uiText('点击恢复默认顺序')
                       }
                     >
                       <span className="th-label">{col.title}</span>
-                      <i className={['th-sort', dir ? `is-${dir}` : ''].filter(Boolean).join(' ')} aria-hidden="true">
+                      <i
+                        className={['th-sort', dir ? `is-${dir}` : ''].filter(Boolean).join(' ')}
+                        aria-hidden="true"
+                      >
                         <svg
                           viewBox="0 0 10 14"
                           width="7"
@@ -321,12 +335,15 @@ export function RichSortableTable<T>({
                 .filter(Boolean)
                 .join(' ')
               return (
-                <tr key={key} className={trClass || undefined} onClick={onRowClick ? () => onRowClick(row) : undefined}>
+                <tr
+                  key={key}
+                  className={trClass || undefined}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                >
                   {selectable && (
                     <td className="col-check" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        aria-label={checkLabel ? checkLabel(row) : '选择行 ' + key}
+                      <RuiCheckbox
+                        ariaLabel={checkLabel ? checkLabel(row) : uiText('选择行 ') + key}
                         checked={isSelected}
                         onChange={() => onToggleRow!(key, row)}
                       />

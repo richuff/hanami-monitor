@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn, computePopperPosition } from '../../core/dom.js';
 import { RuiIcon } from './RuiIcon.js';
@@ -8,11 +8,17 @@ export function RuiDropdown({ items, children, className = '', onSelect, }) {
     const [pos, setPos] = useState({ top: 0, left: 0, width: 168, dropUp: false });
     const triggerRef = useRef(null);
     const menuRef = useRef(null);
-    useEffect(() => {
+    useLayoutEffect(() => {
+        const button = triggerRef.current?.querySelector('button[aria-haspopup="menu"]');
+        button?.setAttribute('aria-expanded', String(open));
         if (!open)
             return;
-        if (triggerRef.current)
-            setPos(computePopperPosition(triggerRef.current, { minWidth: 168 }));
+        const position = () => {
+            if (triggerRef.current)
+                setPos(computePopperPosition(triggerRef.current, { minWidth: 168 }));
+        };
+        position();
+        const close = () => setOpen(false);
         const onPointer = (e) => {
             const t = e.target;
             if (!(t instanceof Node))
@@ -22,13 +28,20 @@ export function RuiDropdown({ items, children, className = '', onSelect, }) {
             setOpen(false);
         };
         const onKey = (e) => {
-            if (e.key === 'Escape')
-                setOpen(false);
+            if (e.key === 'Escape') {
+                close();
+                if (button instanceof HTMLElement)
+                    button.focus({ preventScroll: true });
+            }
         };
-        document.addEventListener('mousedown', onPointer);
+        window.addEventListener('resize', position);
+        window.addEventListener('scroll', close);
+        document.addEventListener('pointerdown', onPointer);
         document.addEventListener('keydown', onKey);
         return () => {
-            document.removeEventListener('mousedown', onPointer);
+            window.removeEventListener('resize', position);
+            window.removeEventListener('scroll', close);
+            document.removeEventListener('pointerdown', onPointer);
             document.removeEventListener('keydown', onKey);
         };
     }, [open]);

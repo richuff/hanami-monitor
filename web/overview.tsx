@@ -1,66 +1,23 @@
-import { useId, useState } from 'react'
-import {
-  ArrowUpRight,
-  Check,
-  Cpu,
-  Database,
-  Layers,
-  MemoryStick,
-  Plus,
-} from 'lucide-react'
+import { english, uiText, fieldLabel } from './i18n'
+import { useEffect, useRef, useId, useState } from 'react'
+import { Check, Cpu, Database, Layers, MemoryStick } from 'lucide-react'
 import { PushOverviewStrip } from './telemetry'
 import { RuiSelect } from './rui'
-import {
-  useApp,
-  Header,
-  StatusList,
-  CollectButton,
-  Table,
-  time,
-  format,
-  statusOf,
-  statuses,
-  entryHref,
-  type Point,
-} from './lib'
-
-function Shortcuts() {
-  const { state } = useApp()
-  const pinned = state.sources.filter((s) => s.pinned && entryHref(s.entryUrl))
-  if (!pinned.length) return null
-  return (
-    <div className="shortcuts row" role="region" aria-label="工作台快捷入口">
-      {pinned.map((s) => {
-        const status = statusOf(s, state.now)
-        return (
-          <a
-            key={s.id}
-            className="row"
-            href={entryHref(s.entryUrl)}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={s.name + ' · ' + statuses[status]}
-          >
-            <span className={'badge ' + status} aria-label={statuses[status]}>
-              <i />
-            </span>
-            <strong>
-              {s.icon && s.icon + ' '}
-              {s.name}
-            </strong>
-            <ArrowUpRight size={14} />
-          </a>
-        )
-      })}
-    </div>
-  )
-}
+import { useApp, Header, StatusList, Table, time, format, statusOf, type Point } from './lib'
 
 function Panorama() {
-  const { state, open } = useApp()
+  const { state } = useApp()
   const hour = new Date().getHours()
   const greeting =
-    hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
+    hour < 5
+      ? uiText('夜深了')
+      : hour < 11
+        ? uiText('早上好')
+        : hour < 14
+          ? uiText('中午好')
+          : hour < 18
+            ? uiText('下午好')
+            : uiText('晚上好')
   const enabled = state.sources.filter((s) => s.enabled)
   const alerts = enabled.filter((s) => statusOf(s, state.now) !== 'ok').length
   return (
@@ -68,22 +25,17 @@ function Panorama() {
       <div className="scenery" />
       <div className="greeting">
         <h1>
-          {greeting}，{state.config.name}
+          {greeting}
+          {english ? ', ' : '，'}
+          {state.config.name}
         </h1>
         <p>
           {enabled.length === 0
-            ? '所有系统的定时采集已暂停'
+            ? uiText('所有系统的定时采集已暂停')
             : alerts
-              ? '正在监控 ' + enabled.length + ' 个系统，' + alerts + ' 个需要关注。'
-              : '正在监控 ' + enabled.length + ' 个系统，一切运行正常。'}
+              ? uiText('正在监控 ') + enabled.length + uiText(' 个系统，') + alerts + uiText(' 个需要关注。')
+              : uiText('正在监控 ') + enabled.length + uiText(' 个系统，一切运行正常。')}
         </p>
-        <div className="row">
-          <button className="btn primary" onClick={() => open({ kind: 'new' })}>
-            <Plus size={17} />
-            接入系统
-          </button>
-          <CollectButton />
-        </div>
       </div>
     </section>
   )
@@ -165,7 +117,7 @@ function Stats() {
   const peak = Math.max(1, ...bars)
   const tiles = [
     {
-      title: '在线系统',
+      title: uiText('在线系统'),
       icon: Layers,
       value: online,
       unit: '/ ' + count,
@@ -193,7 +145,7 @@ function Stats() {
       ),
     },
     {
-      title: 'CPU 使用率',
+      title: uiText('CPU 使用率'),
       icon: Cpu,
       value: format(state.point.cpu),
       unit: '%',
@@ -202,7 +154,7 @@ function Stats() {
       viz: <Spark field="cpu" />,
     },
     {
-      title: '内存使用率',
+      title: uiText('内存使用率'),
       icon: MemoryStick,
       value: format(state.point.memory.percent),
       unit: '%',
@@ -211,14 +163,14 @@ function Stats() {
       viz: <Spark field="mem" />,
     },
     {
-      title: '今日采集',
+      title: uiText('今日采集'),
       icon: Database,
       value: state.today.n.toLocaleString(),
-      unit: '次',
+      unit: uiText('次'),
       tone: 'blue',
       page: 'records' as const,
       viz: (
-        <div className="bars" title="近 15 分钟每分钟采集次数">
+        <div className="bars" title={uiText('近 15 分钟每分钟采集次数')}>
           {bars.map((n, i) => (
             <i key={i} style={{ height: (n ? 10 + (n / peak) * 84 : 7) + '%', opacity: n ? 0.82 : 0.25 }} />
           ))}
@@ -247,7 +199,7 @@ function Stats() {
   )
 }
 
-const labels = { cpu: 'CPU', mem: '内存', swap: 'Swap' }
+const labels = { cpu: fieldLabel('CPU'), mem: uiText('内存'), swap: fieldLabel('Swap') }
 const colors = { cpu: 'var(--chart-pink)', mem: 'var(--chart-purple)', swap: 'var(--green)' }
 function Trend() {
   const {
@@ -260,6 +212,22 @@ function Trend() {
   )
   const [visible, setVisible] = useState({ cpu: true, mem: true, swap: true })
   const [fraction, setFraction] = useState<number | null>(null)
+  const press = useRef<{ id: number; x: number; y: number; timer: number; active: boolean } | null>(null)
+  function clearPress() {
+    if (press.current) window.clearTimeout(press.current.timer)
+    press.current = null
+    setFraction(null)
+  }
+  useEffect(
+    () => () => {
+      if (press.current) window.clearTimeout(press.current.timer)
+    },
+    [],
+  )
+  function locate(el: HTMLElement, clientX: number) {
+    const rect = el.getBoundingClientRect()
+    setFraction(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)))
+  }
   const active = keys.filter((k) => visible[k])
   const max = Math.max(1, ...points.flatMap((p) => active.map((k) => p[k] ?? 0)))
   const cap = [2, 4, 8, 12, 20, 40, 60, 80, 100].find((n) => n >= max * 1.1) || 100
@@ -292,16 +260,16 @@ function Trend() {
     }, [])
   return (
     <section className="panel trend">
-      <Header title="资源趋势">
+      <Header title={uiText('资源趋势')}>
         <RuiSelect
-          ariaLabel="趋势范围"
+          ariaLabel={uiText('趋势范围')}
           className="hanami-select-compact"
           value={String(minutes)}
           searchable={false}
           options={[
-            { value: '15', label: '近 15 分钟' },
-            { value: '60', label: '近 1 小时' },
-            { value: '1440', label: '近 24 小时' },
+            { value: '15', label: uiText('近 15 分钟') },
+            { value: '60', label: uiText('近 1 小时') },
+            { value: '1440', label: uiText('近 24 小时') },
           ]}
           onChange={(v) => setMinutes(Number(v))}
         />
@@ -320,16 +288,53 @@ function Trend() {
           </button>
         ))}
       </div>
+      {points.length >= 2 && <small className="trend-hint">{uiText('长按曲线，左右滑动查看数据')}</small>}
       {points.length < 2 ? (
-        <div className="empty">正在积累采样点…</div>
+        <div className="empty">{uiText('正在积累采样点…')}</div>
       ) : (
         <div
           className="plot"
-          onPointerMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect()
-            setFraction(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)))
+          onContextMenu={(e) => {
+            if (press.current) e.preventDefault()
           }}
-          onPointerLeave={() => setFraction(null)}
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse') return
+            clearPress()
+            if (!e.isPrimary) return
+            const { currentTarget: el, clientX: x, clientY: y, pointerId: id } = e
+            el.setPointerCapture(id)
+            press.current = {
+              id,
+              x,
+              y,
+              active: false,
+              timer: window.setTimeout(() => {
+                if (press.current?.id !== id) return
+                press.current.active = true
+                locate(el, x)
+              }, 350),
+            }
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType === 'mouse') {
+              locate(e.currentTarget, e.clientX)
+              return
+            }
+            const start = press.current
+            if (start?.id !== e.pointerId) return
+            if (start.active) locate(e.currentTarget, e.clientX)
+            else if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 9) clearPress()
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType !== 'mouse') clearPress()
+          }}
+          onLostPointerCapture={(e) => {
+            if (e.pointerType !== 'mouse') clearPress()
+          }}
+          onPointerCancel={clearPress}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'mouse') clearPress()
+          }}
         >
           {[0, 1, 2, 3, 4].map((i) => (
             <div className="gridline" style={{ top: i * 25 + '%' }} key={i}>
@@ -340,7 +345,7 @@ function Trend() {
             viewBox="0 0 760 180"
             preserveAspectRatio="none"
             role="img"
-            aria-label="采样曲线，横轴为采样时间，纵轴为使用率"
+            aria-label={uiText('采样曲线，横轴为采样时间，纵轴为使用率')}
           >
             {active.map((k) =>
               chunks(k).map((c, i) => (
@@ -394,18 +399,17 @@ export function Overview() {
   return (
     <>
       <Panorama />
-      <Shortcuts />
       <Stats />
       <PushOverviewStrip />
       <div className="split overview-split">
         <Trend />
         <section className="panel status-panel">
-          <Header title="系统状态" page="systems" />
-          <StatusList sources={sources.slice(0, 4)} />
+          <Header title={uiText('系统状态')} />
+          <StatusList sources={sources} readOnly />
         </section>
       </div>
       <section className="panel">
-        <Header title="最近采集" page="records" />
+        <Header title={uiText('最近采集')} page="records" />
         <Table rows={state.recent} />
       </section>
     </>

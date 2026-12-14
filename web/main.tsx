@@ -1,6 +1,8 @@
+import { uiText, english, switchLabel, switchLanguage } from './i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Languages,
   PanelLeft,
   ChevronRight,
   LayoutDashboard,
@@ -8,6 +10,7 @@ import {
   Server,
   Layers,
   Database,
+  SlidersHorizontal,
   ScrollText,
   Settings,
   Sun,
@@ -15,7 +18,6 @@ import {
   Wind,
   Bell,
   RefreshCw,
-  Menu,
   Search,
   Ellipsis,
   WifiOff,
@@ -38,11 +40,12 @@ import {
   type Modal,
 } from './lib'
 import { Overview } from './overview'
-import { Apps } from './apps'
+import { Dashboard } from './dashboard'
 import { Host } from './host'
-import { Modals, Systems } from './systems'
+import { Modals, Systems, Collection } from './systems'
 import { Records, Events, Settings as Preferences } from './history'
-import { RuiTooltipProvider } from './rui'
+import { RuiCheckbox, RuiTooltipProvider } from './rui'
+import { RuiDropdown } from './vendor/richuff-ui/react/index.js'
 import './vendor/richuff-ui/richuff-ui.css'
 import './style.css'
 import './operations.css'
@@ -69,10 +72,11 @@ function GlobalPetals() {
 
 const views = {
   overview: Overview,
-  apps: Apps,
+  apps: Dashboard,
   host: Host,
   systems: Systems,
   records: Records,
+  collection: Collection,
   events: Events,
   settings: Preferences,
 }
@@ -82,25 +86,41 @@ const icons = {
   host: Server,
   systems: Layers,
   records: Database,
+  collection: SlidersHorizontal,
   events: ScrollText,
   settings: Settings,
 }
 const mobileTabs: [Page, string][] = [
-  ['overview', '概览'],
-  ['apps', '服务'],
-  ['host', '本机'],
-  ['systems', '系统'],
-  ['records', '采集'],
+  ['overview', uiText('概览')],
+  ['apps', uiText('看板')],
+  ['host', uiText('本机')],
+  ['systems', uiText('系统')],
+  ['records', uiText('历史')],
 ]
 function route() {
   const [page, filter = ''] = location.hash.slice(1).split('/')
   return { page: (Object.hasOwn(pages, page) ? page : 'overview') as Page, filter }
 }
+function LanguageButton() {
+  return (
+    <button
+      type="button"
+      className="icon language-switch"
+      lang={english ? 'zh-CN' : 'en'}
+      onClick={switchLanguage}
+      title={switchLabel}
+      aria-label={switchLabel}
+    >
+      <Languages size={16} />
+      {english ? '中文' : 'EN'}
+    </button>
+  )
+}
 function Brand() {
   return (
     <div className="brand">
       <img src="/flower.svg" width="37" height="37" alt="" />
-      <strong>花见</strong>
+      {!english && <strong>花见</strong>}
       <b>Hanami</b>
     </div>
   )
@@ -127,10 +147,13 @@ function SignIn({ done }: { done: () => void }) {
           }
         }}
       >
-        <Brand />
-        <h1>登录管理台</h1>
+        <div className="login-brand">
+          <Brand />
+          <LanguageButton />
+        </div>
+        <h1>{uiText('登录管理台')}</h1>
         <label>
-          管理密码
+          {uiText('管理密码')}
           <input
             type="password"
             required
@@ -140,13 +163,16 @@ function SignIn({ done }: { done: () => void }) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <label className="check">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          记住此浏览器（30 天免输密码）
-        </label>
+        <RuiCheckbox
+          className="check"
+          checked={remember}
+          onChange={setRemember}
+          label={uiText('记住此浏览器（30 天免输密码）')}
+        />
         <SaveError msg={error} />
         <button className="btn primary" disabled={busy}>
-          {busy ? <Busy /> : <LockKeyhole size={17} />}登录
+          {busy ? <Busy /> : <LockKeyhole size={17} />}
+          {uiText('登录')}
         </button>
       </form>
     </div>
@@ -157,8 +183,8 @@ function App() {
   const [state, setState] = useState<State>(),
     [auth, setAuth] = useState(false),
     [offline, setOffline] = useState(false)
-  const [modal, open] = useState<Modal | null>(null),
-    [menu, toggleMenu] = useState(false)
+  const [modal, open] = useState<Modal | null>(null)
+  const [mobile, setMobile] = useState(() => window.innerWidth <= 960)
   const [dark, setDark] = usePref('dark', false),
     [petals, setPetals] = usePref('petals', true),
     [mini, setMini] = usePref('mini', false)
@@ -187,6 +213,14 @@ function App() {
       if (n === sequence.current) setOffline(true)
     }
   }, [minutes])
+  async function logout() {
+    try {
+      await request('logout', 'POST')
+      login()
+    } catch (e) {
+      notify(errorText(e), true)
+    }
+  }
   function login() {
     sequence.current++
     setAuth(true)
@@ -196,12 +230,10 @@ function App() {
   useEffect(() => {
     const change = () => {
       setPage(route())
-      toggleMenu(false)
       open(null)
       window.scrollTo(0, 0)
     }
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') toggleMenu(false)
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === 'k' &&
@@ -212,7 +244,7 @@ function App() {
       }
     }
     const resize = () => {
-      if (window.innerWidth > 960) toggleMenu(false)
+      setMobile(window.innerWidth <= 960)
     }
     window.addEventListener('hashchange', change)
     window.addEventListener('unauthorized', login)
@@ -229,7 +261,7 @@ function App() {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
   useEffect(() => {
-    document.title = pages[page] + ' · 花见 Hanami'
+    document.title = pages[page] + uiText(' · 花见 Hanami')
   }, [page])
   useEffect(() => {
     if (auth) return
@@ -245,7 +277,6 @@ function App() {
   }, [refresh, auth])
   function go(dest: Page, f?: string) {
     location.hash = dest + (f ? '/' + f : '')
-    toggleMenu(false)
     open(null)
   }
   async function collect(id?: string) {
@@ -259,12 +290,12 @@ function App() {
       const failed = results.filter((r) => r.status === 'error')
       notify(
         !results.length
-          ? '未启用任何定时采集系统'
+          ? uiText('未启用任何定时采集系统')
           : failed.length
             ? id
               ? failed[0].message
-              : failed.length + ' 个系统采集失败，请查看记录'
-            : '已采集 ' + results.length + ' 个系统的快照',
+              : failed.length + uiText(' 个系统采集失败，请查看记录')
+            : uiText('已采集 ') + results.length + uiText(' 个系统的快照'),
         !!failed.length,
       )
       await refresh()
@@ -281,9 +312,9 @@ function App() {
         <Brand />
         {offline ? (
           <>
-            <p>暂时无法连接服务</p>
+            <p>{uiText('暂时无法连接服务')}</p>
             <button className="btn" onClick={refresh}>
-              重新连接
+              {uiText('重新连接')}
             </button>
           </>
         ) : (
@@ -297,155 +328,192 @@ function App() {
     <RuiTooltipProvider>
       <AppContext.Provider
         value={{
-        state,
-        modal,
-        open,
-        go,
-        filter,
-        petals,
-        setPetals,
-        dark,
-        setDark,
-        collecting,
-        collect,
-        refresh,
-        notify,
-        minutes,
-        setMinutes,
-        offline,
-        login,
-      }}
-    >
-      <div className={'layout' + (mini ? ' mini' : '') + (menu ? ' menu' : '')}>
-        {menu && <button className="shade" aria-label="收起导航" onClick={() => toggleMenu(false)} />}
-        <aside>
-          <button aria-label="花见首页" className="home" onClick={() => go('overview')}>
-            <Brand />
-          </button>
-          <nav>
-            {(
-              [
-                ['工作空间', ['overview', 'apps', 'host', 'systems', 'records']],
-                ['管理', ['events', 'settings']],
-              ] as [string, Page[]][]
-            ).map(([section, items]) => (
-              <div key={section}>
-                <small>{section}</small>
-                {items.map((key) => {
-                  const Icon = icons[key]
-                  return (
-                    <a
-                      key={key}
-                      href={'#' + key}
-                      title={pages[key]}
-                      onClick={() => toggleMenu(false)}
-                      aria-current={page === key ? 'page' : undefined}
-                    >
-                      <Icon />
-                      <span>{pages[key]}</span>
-                    </a>
-                  )
-                })}
-              </div>
-            ))}
-          </nav>
-          <button className="profile" aria-label="管理员设置" onClick={() => go('settings')}>
-            <span className="avatar" />
-            <span className="name">
-              <strong>{state.config.name}</strong>
-              <small>管理员</small>
-            </span>
-            <Ellipsis size={17} />
-          </button>
-        </aside>
-        <div className="right">
-          <header>
-            <button className="icon collapse" aria-label="切换侧栏" onClick={() => setMini(!mini)}>
-              <PanelLeft />
-            </button>
-            <button className="icon mobile" aria-label="展开导航" onClick={() => toggleMenu(!menu)}>
-              <Menu />
-            </button>
-            <div className="crumb">
-              <span>工作台</span>
-              <ChevronRight size={14} />
-              <b>{pages[page]}</b>
-            </div>
-            <button
-              className="icon global-search push"
-              title="搜索系统与容器 (Ctrl+K)"
-              aria-label="搜索系统与容器"
-              onClick={() => open({ kind: 'search' })}
-            >
-              <Search />
-              <kbd>Ctrl K</kbd>
-            </button>
-            <div className={'live' + (offline ? ' lost' : '')}>
-              {offline ? <WifiOff size={15} /> : <i />}
-              {offline ? '已断开连接' : '实时更新'}
-              <span>{time(state.now, 'clock')}</span>
-            </div>
-            <button
-              className="icon"
-              title="刷新数据"
-              aria-label="刷新数据"
-              disabled={updating}
-              onClick={async () => {
-                setUpdating(true)
-                await refresh()
-                setTimeout(() => setUpdating(false), 600)
-              }}
-            >
-              <RefreshCw size={17} className={updating ? 'spin' : ''} />
-            </button>
-            <i className="divider" />
-            <button
-              className="icon wind-toggle"
-              title={petals ? '关闭全局落花' : '开启全局落花'}
-              aria-label={petals ? '关闭落花' : '开启落花'}
-              aria-pressed={petals}
-              onClick={() => setPetals(!petals)}
-            >
-              <Wind size={17} />
-            </button>
-            <button className="icon" title="切换主题" aria-label="切换主题" onClick={() => setDark(!dark)}>
-              {dark ? <Sun /> : <Moon />}
-            </button>
-            <button
-              className="icon bell"
-              title="状态提醒"
-              aria-label="状态提醒"
-              onClick={() => open({ kind: 'alerts' })}
-            >
-              <Bell />
-              {alerts && <i />}
-            </button>
-          </header>
-          <main key={page + filter}>
-            <View />
-          </main>
-        </div>
-        <div className="mobile-tabbar" role="navigation" aria-label="移动端快捷导航">
-          {mobileTabs.map(([key, shortLabel]) => {
-            const Icon = icons[key]
-            return (
-              <a
-                key={key}
-                href={'#' + key}
-                aria-current={page === key ? 'page' : undefined}
-                onClick={() => toggleMenu(false)}
+          state,
+          modal,
+          open,
+          go,
+          filter,
+          petals,
+          setPetals,
+          dark,
+          setDark,
+          collecting,
+          collect,
+          refresh,
+          notify,
+          minutes,
+          setMinutes,
+          offline,
+          logout,
+          mobile,
+        }}
+      >
+        <div className={'layout' + (mini ? ' mini' : '')}>
+          {!mobile && (
+            <aside>
+              <button aria-label={uiText('花见首页')} className="home" onClick={() => go('overview')}>
+                <Brand />
+              </button>
+              <nav>
+                {(
+                  [
+                    [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records']],
+                    [uiText('管理'), ['collection', 'events', 'settings']],
+                  ] as [string, Page[]][]
+                ).map(([section, items]) => (
+                  <div key={section}>
+                    <small>{section}</small>
+                    {items.map((key) => {
+                      const Icon = icons[key]
+                      return (
+                        <a
+                          key={key}
+                          href={'#' + key}
+                          title={pages[key]}
+                          aria-current={page === key ? 'page' : undefined}
+                        >
+                          <Icon />
+                          <span>{pages[key]}</span>
+                        </a>
+                      )
+                    })}
+                  </div>
+                ))}
+              </nav>
+              <button className="profile" aria-label={uiText('管理员设置')} onClick={() => go('settings')}>
+                <span className="avatar" />
+                <span className="name">
+                  <strong>{state.config.name}</strong>
+                  <small>{uiText('管理员')}</small>
+                </span>
+                <Ellipsis size={17} />
+              </button>
+            </aside>
+          )}
+          <div className="right">
+            <header>
+              <button
+                className="icon collapse"
+                aria-label={uiText('切换侧栏')}
+                onClick={() => setMini(!mini)}
               >
-                <Icon size={19} />
-                <span>{shortLabel}</span>
-              </a>
-            )
-          })}
+                <PanelLeft />
+              </button>
+              <div className="crumb">
+                <span>{uiText('工作台')}</span>
+                <ChevronRight size={14} />
+                <b>{pages[page]}</b>
+              </div>
+              <button
+                className="icon global-search push"
+                title={uiText('搜索系统与容器 (Ctrl+K)')}
+                aria-label={uiText('搜索系统与容器')}
+                onClick={() => open({ kind: 'search' })}
+              >
+                <Search />
+                <kbd>Ctrl K</kbd>
+              </button>
+              <div className={'live' + (offline ? ' lost' : '')}>
+                {offline ? <WifiOff size={15} /> : <i />}
+                {offline ? uiText('已断开连接') : uiText('实时更新')}
+                <span>{time(state.now, 'clock')}</span>
+              </div>
+              <button
+                className="icon"
+                title={uiText('刷新数据')}
+                aria-label={uiText('刷新数据')}
+                disabled={updating}
+                onClick={async () => {
+                  setUpdating(true)
+                  await refresh()
+                  setTimeout(() => setUpdating(false), 600)
+                }}
+              >
+                <RefreshCw size={17} className={updating ? 'spin' : ''} />
+              </button>
+              {!mobile && <LanguageButton />}
+              <i className="divider" />
+              <button
+                className="icon wind-toggle"
+                title={petals ? uiText('关闭全局落花') : uiText('开启全局落花')}
+                aria-label={petals ? uiText('关闭落花') : uiText('开启落花')}
+                aria-pressed={petals}
+                onClick={() => setPetals(!petals)}
+              >
+                <Wind size={17} />
+              </button>
+              <button
+                className="icon"
+                title={uiText('切换主题')}
+                aria-label={uiText('切换主题')}
+                onClick={() => setDark(!dark)}
+              >
+                {dark ? <Sun /> : <Moon />}
+              </button>
+              <button
+                className="icon bell"
+                title={uiText('状态提醒')}
+                aria-label={uiText('状态提醒')}
+                onClick={() => open({ kind: 'alerts' })}
+              >
+                <Bell />
+                {alerts && <i />}
+              </button>
+              {mobile && (
+                <RuiDropdown
+                  key={page}
+                  className="account-menu"
+                  items={[
+                    { key: 'language', label: switchLabel, icon: 'globe' },
+                    { key: 'collection', label: pages.collection, icon: 'clock' },
+                    { key: 'events', label: pages.events, icon: 'activity' },
+                    { key: 'settings', label: pages.settings, icon: 'settings' },
+                    ...(state.config.auth
+                      ? [
+                          {
+                            key: 'logout',
+                            label: uiText('退出登录'),
+                            icon: 'circle-x',
+                            divided: true,
+                            danger: true,
+                          },
+                        ]
+                      : []),
+                  ]}
+                  onSelect={(key) => {
+                    if (key === 'language') switchLanguage()
+                    else if (key === 'logout') void logout()
+                    else if (key === 'collection' || key === 'events' || key === 'settings') go(key)
+                  }}
+                >
+                  <button className="account-trigger" aria-label={uiText('管理员菜单')} aria-haspopup="menu">
+                    <span className="avatar" />
+                  </button>
+                </RuiDropdown>
+              )}
+            </header>
+            <main key={page + filter}>
+              <View />
+            </main>
+          </div>
+          {mobile && (
+            <div className="mobile-tabbar" role="navigation" aria-label={uiText('移动端快捷导航')}>
+              {mobileTabs.map(([key, shortLabel]) => {
+                const Icon = icons[key]
+                return (
+                  <a key={key} href={'#' + key} aria-current={page === key ? 'page' : undefined}>
+                    <Icon size={19} />
+                    <span>{shortLabel}</span>
+                  </a>
+                )
+              })}
+            </div>
+          )}
         </div>
-      </div>
-      {petals && <GlobalPetals />}
-      <Modals />
-      {message && <Toast message={message} />}
-    </AppContext.Provider>
+        {petals && <GlobalPetals />}
+        <Modals />
+        {message && <Toast message={message} />}
+      </AppContext.Provider>
     </RuiTooltipProvider>
   )
 }

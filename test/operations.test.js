@@ -18,6 +18,8 @@ test('old database retains system history and gains metadata and nullable swap p
       "INSERT INTO sources VALUES('node','node','运行环境','','',30,1,1);" +
       'CREATE TABLE samples(id INTEGER PRIMARY KEY,source TEXT,time INTEGER,trigger TEXT,elapsed INTEGER,status TEXT,message TEXT,payload TEXT);' +
       "INSERT INTO samples VALUES(1,'node',1,'manual',1,'ok','v24','{}');" +
+      'CREATE TABLE events(id INTEGER PRIMARY KEY,time INTEGER,level TEXT,content TEXT);' +
+      "INSERT INTO events VALUES(1,1,'info','运行环境 · 手动采集 · 正常 · node · node · #1');" +
       'CREATE TABLE points(time INTEGER PRIMARY KEY,cpu REAL,mem REAL,disk REAL);' +
       'INSERT INTO points VALUES(' +
       (Date.now() - 10000) +
@@ -27,6 +29,7 @@ test('old database retains system history and gains metadata and nullable swap p
   const m = createMonitor({ dir })
   assert.equal(m.state().points[0].swap, null)
   assert.equal(m.source('node').last, 1)
+  assert.equal(m.events()[0].sampleId, 1)
   assert.equal(m.state().sources.find((s) => s.id === 'node').pinned, false)
   const config = {
     name: 'Web UI',
@@ -143,6 +146,8 @@ test('Docker APIs decode logs, redact inspect and stats, and protect single and 
     })
   const get = async (route) => (await api('docker/' + id + '/' + route)).json()
   const { id: record } = await (await api('systems/docker/collect', {})).json()
+  const auditEntry = (await (await api('events')).json()).find((e) => e.sampleId === record)
+  assert.match(auditEntry.content, /手动采集.*\d+ ms.*周期.*来源/)
   const { payload } = await (await api('records/' + record)).json()
   assert.equal(payload.data.containers[1].protected, true)
   assert.equal(payload.data.containers[0].project, 'bot-stack')
@@ -344,7 +349,7 @@ test('storage stats, prune, vacuum, single-system clear, secret-free backup, CSV
   assert.ok(csv.startsWith('\uFEFF'))
   assert.match(csv, /'=SUM\(A1\)/)
 
-  const backup = m.exportBackup()
+  const backup = JSON.parse([...m.exportBackup()].join(''))
   assert.equal(backup.samples.length, 4)
   assert.doesNotMatch(JSON.stringify(backup), /vault-secret/)
 
@@ -375,4 +380,56 @@ test('persistent browser sessions survive monitor restart and invalidate on pass
   assert.equal(m2.checkSession('tok-hash-1', 'pw-a'), true)
   assert.equal(m2.checkSession('tok-hash-1', 'pw-b'), false)
   assert.equal(m2.checkSession('tok-hash-1', 'pw-a'), false)
+})
+
+test('event history links transitions, skips steady pushes and hides private payloads', async (t) => {
+  const m = createMonitor({ dir: temp(t) })
+  t.after(() => m.close())
+  const push = (status) =>
+    m.ingest({
+      version: 1,
+      id: 'queue',
+      name: 'queue',
+      status,
+      message: 'private-message',
+      data: { token: 'private-token' },
+    })
+  push('ok')
+  const count = m.events().length
+  push('ok')
+  assert.equal(m.events().length, count)
+  const { sampleId } = push('down')
+  const failure = m.events().find((e) => e.sampleId === sampleId)
+  assert.match(failure.content, /主动推送.*正常 → 故障/)
+  assert.equal(failure.level, 'warn')
+  assert.doesNotMatch(JSON.stringify(m.events()), /private-/)
+  m.clearSamples('queue')
+  assert.equal(m.events().find((e) => e.id === failure.id).sampleId, null)
+})
+
+test('history summarizes the entire selection, keeps metrics and separates missed pushes from pull latency', async (t) => {
+  const m = createMonitor({ dir: temp(t) })
+  t.after(() => m.close())
+  for (let i = 0; i < 15; i++)
+    m.ingest({
+      id: 'history',
+      version: 1,
+      status: i === 1 ? 'down' : 'ok',
+      message: 'test',
+      metrics: { queue: i },
+      data: { private: 'hidden' },
+    })
+  await m.collect('node')
+  const result = m.records({ id: 'history' }, false, true)
+  assert.equal(result.rows.length, 12)
+  assert.equal(result.summary.abnormal, 1)
+  assert.equal(result.summary.avgMs, null)
+  assert.equal(result.summary.gap.name, 'history')
+  assert.equal(result.rows[0].metrics.queue, 14)
+  assert.doesNotMatch(JSON.stringify(result), /hidden/)
+  const filtered = m.records({ id: 'history', status: 'abnormal' }, false, true)
+  assert.equal(filtered.total, 1)
+  assert.equal(filtered.rows[0].id, result.summary.lastProblem)
+  assert.equal(filtered.summary.gap, undefined)
+  assert.equal(m.records({ id: 'history' }).rows[0].metrics, undefined)
 })

@@ -1,18 +1,18 @@
 export const CHART_COLORS = [
-    '#e94e71',
-    '#8a79f7',
-    '#168a68',
-    '#aa640e',
-    '#568bef',
-    '#db4569',
-    '#20ba8b',
-    '#f16c8e',
+    '#4f46e5',
+    '#10b981',
+    '#f59e0b',
+    '#e11d48',
+    '#0ea5e9',
+    '#8b5cf6',
+    '#14b8a6',
+    '#f97316',
 ];
 export function resolveChartColor(index, explicit) {
     if (explicit)
         return explicit;
     const count = CHART_COLORS.length;
-    return CHART_COLORS[((index % count) + count) % count] ?? '#e94e71';
+    return CHART_COLORS[((index % count) + count) % count] ?? '#4f46e5';
 }
 export function formatCompactNumber(value) {
     const abs = Math.abs(value);
@@ -194,41 +194,28 @@ export function buildCartesianGeometry(labels, series, options = {}) {
         : labels.length <= 1
             ? plot.left + plot.width / 2
             : plot.left + (index / (labels.length - 1)) * plot.width);
-    const minLabelGap = 62;
-    const maxVisible = Math.max(2, Math.floor(plot.width / minLabelGap));
-    const labelStep = labels.length <= maxVisible ? 1 : Math.ceil((labels.length - 1) / (maxVisible - 1));
-    const pickedIndices = [];
-    for (let i = 0; i < labels.length; i += labelStep) {
-        pickedIndices.push(i);
+    // Reserve space for the final tick. Keep all data points available for hover.
+    const xLabels = [];
+    const ticksX = labels.map((label, index) => {
+        const length = Array.from(label).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 13 : 8), 0);
+        const x = pointXs[index] ?? plot.left;
+        const left = Math.max(plot.left, Math.min(x - length / 2, plot.right - length));
+        return { index, label, left, right: left + length };
+    });
+    const lastTick = ticksX[ticksX.length - 1];
+    let nextLeft = plot.left;
+    for (const tick of ticksX) {
+        if (tick.left < nextLeft || tick.right > plot.right)
+            continue;
+        if (lastTick && tick !== lastTick && tick.right + 10 > lastTick.left)
+            continue;
+        xLabels.push({ index: tick.index, label: tick.label, x: (tick.left + tick.right) / 2, anchor: 'middle' });
+        nextLeft = tick.right + 10;
     }
-    const lastIdx = labels.length - 1;
-    if (lastIdx > 0 && pickedIndices[pickedIndices.length - 1] !== lastIdx) {
-        const prevIdx = pickedIndices[pickedIndices.length - 1] ?? 0;
-        const prevX = pointXs[prevIdx] ?? 0;
-        const lastX = pointXs[lastIdx] ?? 0;
-        if (lastX - prevX < minLabelGap * 0.72 && pickedIndices.length > 1) {
-            pickedIndices[pickedIndices.length - 1] = lastIdx;
-        }
-        else {
-            pickedIndices.push(lastIdx);
-        }
-    }
-    const xLabels = pickedIndices.map((index) => ({
-        index,
-        label: labels[index] ?? '',
-        x: pointXs[index] ?? plot.left,
-        anchor: mode === 'line' && labels.length > 1
-            ? index === 0
-                ? 'start'
-                : index === lastIdx
-                    ? 'end'
-                    : 'middle'
-            : 'middle',
-    }));
     const seriesCount = Math.max(1, series.length);
     const groupWidth = band * 0.64;
-    const gap = 3;
-    const barWidth = Math.max(3, (groupWidth - (seriesCount - 1) * gap) / seriesCount);
+    const gap = Math.min(3, groupWidth / (seriesCount * 4));
+    const barWidth = (groupWidth - (seriesCount - 1) * gap) / seriesCount;
     const barRadius = Math.min(6, barWidth / 2);
     const geometrySeries = series.map((item, seriesIndex) => {
         const color = resolveChartColor(seriesIndex, item.color);

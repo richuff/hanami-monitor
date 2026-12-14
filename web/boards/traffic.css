@@ -1,0 +1,280 @@
+.ts-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.ts-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ts-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ts-card h2,
+.ts-card h3 {
+  margin: 0;
+  font-size: 14.5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ts-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-muted {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.5;
+}
+.ts-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ts-row[aria-live] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ts-push {
+  margin-left: auto;
+}
+.ts-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+  min-width: 0;
+}
+.ts-field input,
+.ts-field select {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 9px 11px;
+  font: inherit;
+}
+.ts-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ts-main {
+  --border: var(--line);
+  --muted: var(--dim);
+  --brand: var(--accent);
+  --brand-soft: var(--rose);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ts-toast {
+  padding: 10px 14px;
+  background: var(--rose);
+  border-radius: 10px;
+}
+.ts-mail {
+  overflow: auto;
+  max-height: 500px;
+}
+.ts-mail td {
+  white-space: normal;
+}
+.ts-main .rui-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 1050px) {
+  .ts-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ts-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .ts-main .ts-card {
+    padding: 12px;
+  }
+  .ts-kpi-val {
+    font-size: 16px;
+  }
+  .ts-field input {
+    min-height: 40px;
+  }
+}
+
+.ts-main {
+  container: traffic / inline-size;
+}
+.ts-main .ts-card h3 {
+  display: block;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ts-schedule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.ts-main .ts-schedule label {
+  min-width: 0;
+  line-height: 1.5;
+}
+.ts-main .ts-row[aria-live] span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ts-main .ts-toast {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.ts-main .ts-field {
+  line-height: 1.45;
+}
+.ts-main .ts-field .rui-select {
+  margin-top: 0;
+}
+.ts-main .ts-table-scroll table {
+  width: max-content;
+  min-width: 100%;
+}
+.ts-main .ts-table-scroll :is(th, td) {
+  white-space: nowrap;
+}
+@container traffic (max-width:850px) {
+  .ts-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ts-main .ts-card {
+    gap: 10px;
+  }
+  .ts-main :is(.rui-btn, .rui-badge) {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-block: 7px;
+  }
+  .ts-main .rui-btn svg {
+    flex: none;
+  }
+  .ts-main .ts-muted {
+    line-height: 1.5;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  .ts-main .ts-kpi-val {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .ts-main .console-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ts-main .console-nav .rui-badge {
+    grid-column: 1/-1;
+    justify-self: start;
+    min-height: 26px;
+    padding-block: 4px;
+  }
+  .ts-send {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ts-send .rui-btn {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 3px;
+    font-size: 12px;
+    min-height: 42px;
+  }
+}
+@container traffic (max-width:450px) {
+  .ts-grid-4 {
+    gap: 8px;
+  }
+  .ts-grid-4 .ts-card {
+    gap: 6px;
+    padding: 10px;
+  }
+  .ts-schedule {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ts-schedule > :last-child {
+    grid-column: 1/-1;
+  }
+  .ts-main .console-nav .rui-btn {
+    font-size: 13px;
+    min-height: 42px;
+    padding: 7px 4px;
+    gap: 5px;
+  }
+  .ts-main .ts-grid-4 .ts-kpi-val {
+    font-size: 15px;
+  }
+  .ts-main .ts-grid-4 .ts-muted {
+    font-size: 12px;
+  }
+  .ts-main .ts-row[aria-live] {
+    display: grid;
+    gap: 6px;
+  }
+}
+
+@container traffic (max-width: 380px) {
+  .ts-send .rui-btn {
+    min-height: 46px;
+    padding-inline: 4px;
+    text-wrap: balance;
+  }
+  .ts-main .console-nav .rui-btn svg {
+    display: none;
+  }
+}
+
+@container traffic (max-width: 520px) {
+  .ts-main .ts-ranges {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ts-main .ts-ranges .rui-btn {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .ts-main .ts-field input::placeholder {
+    font-size: 13px;
+  }
+}

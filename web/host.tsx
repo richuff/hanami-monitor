@@ -1,5 +1,6 @@
+import { uiText, fieldLabel, displayName } from './i18n'
 import { useState } from 'react'
-import { Settings2, Server, Cpu, HardDrive, MemoryStick, Globe } from 'lucide-react'
+import { Server, Cpu, HardDrive, MemoryStick, Globe } from 'lucide-react'
 import {
   useApp,
   Header,
@@ -7,7 +8,6 @@ import {
   Badge,
   SaveError,
   SourceIcon,
-  CollectButton,
   bytes,
   format,
   duration,
@@ -27,7 +27,7 @@ export function Facts({ rows }: { rows: Record<string, string | number | undefin
     <dl className="facts">
       {Object.entries(rows).map(([k, v]) => (
         <div key={k}>
-          <dt>{k}</dt>
+          <dt>{uiText(fieldLabel(k))}</dt>
           <dd>{v ?? '—'}</dd>
         </div>
       ))}
@@ -37,17 +37,23 @@ export function Facts({ rows }: { rows: Record<string, string | number | undefin
 type ProcRow = { pid: number; rss: number; threads: number }
 function Processes({ list, pid }: { list: ProcRow[]; pid: number }) {
   const columns: SortableColumn<ProcRow>[] = [
-    { key: 'pid', title: '进程 ID', sortable: true, sortValue: (r) => r.pid, render: (r) => <span className="mono-cell">{r.pid}</span> },
+    {
+      key: 'pid',
+      title: uiText('进程 ID'),
+      sortable: true,
+      sortValue: (r) => r.pid,
+      render: (r) => <span className="mono-cell">{r.pid}</span>,
+    },
     {
       key: 'role',
-      title: '运行时',
+      title: uiText('运行时'),
       sortable: true,
-      sortValue: (r) => (pid === r.pid ? '花见服务' : 'Node.js'),
-      render: (r) => (pid === r.pid ? '花见服务' : 'Node.js'),
+      sortValue: (r) => (pid === r.pid ? uiText('花见服务') : 'Node.js'),
+      render: (r) => (pid === r.pid ? uiText('花见服务') : 'Node.js'),
     },
     {
       key: 'threads',
-      title: '线程',
+      title: uiText('线程'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.threads,
@@ -55,7 +61,7 @@ function Processes({ list, pid }: { list: ProcRow[]; pid: number }) {
     },
     {
       key: 'rss',
-      title: '常驻内存',
+      title: uiText('常驻内存'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.rss,
@@ -64,13 +70,13 @@ function Processes({ list, pid }: { list: ProcRow[]; pid: number }) {
   ]
   return (
     <section className="panel">
-      <Header title="Node.js 进程">
-        <small>同一用户下按内存排序，最多 100 项</small>
+      <Header title={uiText('Node.js 进程')}>
+        <small>{uiText('同一用户下按内存排序，最多 100 项')}</small>
       </Header>
       {list.length ? (
         <RichSortableTable columns={columns} rows={list} rowKey={(r) => r.pid} striped />
       ) : (
-        <Empty>暂无可读取的进程</Empty>
+        <Empty>{uiText('暂无可读取的进程')}</Empty>
       )}
     </section>
   )
@@ -86,15 +92,20 @@ function Runtime({ source: s }: { source: Source }) {
     docker = s.id === 'docker'
   const { point: r } = state
   const gauges = [
-    { title: 'CPU', icon: Cpu, n: r.cpu, note: r.cores + ' 核' + (r.limited ? ' · 配额' : '') },
     {
-      title: '内存',
+      title: fieldLabel('CPU'),
+      icon: Cpu,
+      n: r.cpu,
+      note: r.cores + uiText(' 核') + (r.limited ? uiText(' · 配额') : ''),
+    },
+    {
+      title: uiText('内存'),
       icon: MemoryStick,
       n: r.memory.percent,
       note: bytes(r.memory.used) + ' / ' + bytes(r.memory.total),
     },
     {
-      title: '磁盘',
+      title: uiText('磁盘'),
       icon: HardDrive,
       n: r.disk.percent,
       note: bytes(r.disk.used) + ' / ' + bytes(r.disk.total),
@@ -122,7 +133,7 @@ function Runtime({ source: s }: { source: Source }) {
           <div className="panel gauge">
             <span>
               <Globe size={17} />
-              网络速率
+              {uiText('网络速率')}
             </span>
             <p>↓ {bytes(r.network.receive)}/s</p>
             <p>↑ {bytes(r.network.send)}/s</p>
@@ -133,19 +144,12 @@ function Runtime({ source: s }: { source: Source }) {
         <div className="section-title">
           <h2>
             <Server size={18} />
-            {s.name}
+            {displayName(s)}
           </h2>
           <Badge status={statusOf(s, state.now)} />
-          <div className="row push">
-            <button className="btn compact" onClick={() => open({ kind: 'edit', id: s.id })}>
-              <Settings2 size={16} />
-              采集配置
-            </button>
-            <CollectButton id={s.id} small />
-          </div>
         </div>
         <SaveError msg={error || (!p && value ? value.message : '')} />
-        {!value && !error && <Empty>正在读取最近一次快照…</Empty>}
+        {!value && !error && <Empty>{uiText('正在读取最近一次快照…')}</Empty>}
         {p && (
           <Facts
             rows={
@@ -158,8 +162,24 @@ function Runtime({ source: s }: { source: Source }) {
                     处理器: val('cpuModel'),
                     运行时间: duration(m.uptime),
                     '系统负载 (1 / 5 / 15 分钟)': (data.load as number[]).join(' / '),
-                    内存口径: r.memory.limited ? 'cgroup 工作集' : '系统已用内存',
-                    磁盘口径: '项目所在文件系统',
+                    内存口径:
+                      (r.memory.limited ? uiText('cgroup 工作集') : uiText('系统已用内存')) +
+                      ' · ' +
+                      bytes(r.memory.used) +
+                      ' / ' +
+                      bytes(r.memory.total) +
+                      ' · ' +
+                      format(r.memory.percent) +
+                      '%',
+                    磁盘口径:
+                      uiText('项目所在文件系统') +
+                      ' · ' +
+                      bytes(r.disk.used) +
+                      ' / ' +
+                      bytes(r.disk.total) +
+                      ' · ' +
+                      format(r.disk.percent) +
+                      '%',
                     'Swap 使用量': r.swap
                       ? bytes(r.swap.used) +
                         ' / ' +
@@ -167,7 +187,7 @@ function Runtime({ source: s }: { source: Source }) {
                         ' · ' +
                         format(r.swap.percent) +
                         '%'
-                      : '未启用或不可用',
+                      : uiText('未启用或不可用'),
                     磁盘读取: r.diskIO.read == null ? '—' : bytes(r.diskIO.read) + '/s',
                     磁盘写入: r.diskIO.write == null ? '—' : bytes(r.diskIO.write) + '/s',
                   }
@@ -198,10 +218,10 @@ function Runtime({ source: s }: { source: Source }) {
           />
         )}
         <div className="panel-foot">
-          最近快照 · {time(s.time)}
-          {s.id === 'node' ? ' · 当前花见服务进程' : ''}
+          {uiText('最近快照 ·')} {time(s.time)}
+          {s.id === 'node' ? uiText(' · 当前花见服务进程') : ''}
           <button className="link" onClick={() => open({ kind: 'source', id: s.id })}>
-            查看详情
+            {uiText('查看详情')}
           </button>
         </div>
       </section>
@@ -220,13 +240,13 @@ export function Host() {
   return (
     <>
       <div className="page-title">
-        <h1>本机监控</h1>
+        <h1>{uiText('本机监控')}</h1>
       </div>
-      <div className="tabs">
+      <div className="tabs mobile-trio">
         {list.map((s) => (
           <button className={s.id === source.id ? 'selected' : ''} key={s.id} onClick={() => setTab(s.id)}>
-            <SourceIcon kind={s.kind} />
-            {s.kind === 'host' ? '服务器' : s.kind === 'docker' ? 'Docker' : 'Node.js'}
+            <SourceIcon name={displayName(s)} id={s.id} kind={s.kind} />
+            {s.kind === 'host' ? uiText('服务器') : s.kind === 'docker' ? 'Docker' : 'Node.js'}
           </button>
         ))}
       </div>
@@ -234,10 +254,7 @@ export function Host() {
         <Runtime source={source} key={source.id} />
       ) : (
         <section className="panel">
-          <Empty>
-            暂无快照
-            <CollectButton id={source.id} />
-          </Empty>
+          <Empty>{source.enabled ? uiText('等待首次自动采集') : uiText('采集已暂停，暂无快照')}</Empty>
         </section>
       )}
     </>

@@ -1,5 +1,22 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import React from 'react';
 import { formatCompactNumber, formatPercent } from '../../core/chart.js';
+// Keep CSS pixels and the SVG viewBox in sync when a panel, drawer or sidebar resizes.
+export function useChartWidth(ref) {
+    const [width, setWidth] = React.useState(640);
+    React.useEffect(() => {
+        const el = ref.current;
+        if (!el || typeof ResizeObserver === 'undefined')
+            return;
+        const observer = new ResizeObserver(([entry]) => {
+            if (entry && entry.contentRect.width > 0)
+                setWidth(Math.max(180, Math.floor(entry.contentRect.width)));
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [ref]);
+    return width;
+}
 export function ChartLegend({ entries, variant }) {
     return (_jsx("div", { className: `rui-chart__legend${variant === 'pie' ? ' rui-chart__legend--pie' : ''}`, children: entries.map((entry) => variant === 'pie' ? (_jsxs("div", { className: "rui-chart__legend-item", "data-rui-chart-item": entry.label, "data-rui-chart-value": entry.value, "data-rui-chart-meta": entry.percent, "data-rui-chart-label": entry.label, children: [_jsx("span", { className: "rui-chart__swatch", style: { background: entry.color } }), _jsxs("span", { className: "rui-chart__legend-main", children: [_jsxs("span", { className: "rui-chart__legend-row", children: [_jsx("span", { className: "rui-chart__legend-label", children: entry.label }), _jsx("em", { className: "rui-chart__legend-percent", children: entry.percent })] }), _jsx("em", { className: "rui-chart__legend-value", children: entry.value })] })] }, entry.label)) : (_jsxs("div", { className: "rui-chart__legend-item", "data-rui-chart-item": entry.label, children: [_jsx("span", { className: "rui-chart__swatch", style: { background: entry.color } }), _jsx("span", { className: "rui-chart__legend-label", children: entry.label })] }, entry.label))) }));
 }

@@ -1,3 +1,4 @@
+import { uiText } from './i18n'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
 import {
@@ -35,6 +36,7 @@ export function CommandMenu() {
       name: s.name,
       kind: s.kind,
       icon: s.icon,
+      id: s.id,
       title: kinds[s.kind] + ' · ' + statuses[statusOf(s, state.now)],
       score: rank(q, [s.name, s.group, ...s.tags].join(' ')),
       href: entryHref(s.entryUrl),
@@ -44,6 +46,7 @@ export function CommandMenu() {
       name: c.name,
       kind: 'docker' as Kind,
       icon: '',
+      id: '',
       title: [c.project, c.service, c.state].filter(Boolean).join(' · '),
       score: rank(q, [c.name, c.project, c.service].join(' ')),
       href: '',
@@ -65,15 +68,15 @@ export function CommandMenu() {
     } else item.act()
   }
   return (
-    <Dialog title="搜索系统与容器" className="command-menu">
+    <Dialog title={uiText('搜索系统与容器')} className="command-menu">
       <input
         data-focus
         role="combobox"
         aria-controls="matches"
         aria-expanded={true}
         aria-activedescendant={index >= 0 ? 'match-' + index : undefined}
-        aria-label="搜索系统与容器"
-        placeholder="输入名称、标签或 Compose 项目"
+        aria-label={uiText('搜索系统与容器')}
+        placeholder={uiText('输入名称、标签或 Compose 项目')}
         value={q}
         onChange={(e) => {
           search(e.target.value)
@@ -100,7 +103,7 @@ export function CommandMenu() {
             aria-selected={index === i}
             onClick={() => activate(i)}
           >
-            <SourceIcon kind={item.kind} icon={item.icon} />
+            <SourceIcon name={item.name} id={item.id} kind={item.kind} icon={item.icon} />
             <span className="name">
               <strong>{item.name}</strong>
               <small>{item.title}</small>
@@ -108,9 +111,9 @@ export function CommandMenu() {
             {item.href ? <ArrowUpRight size={16} /> : <ChevronRight size={16} />}
           </button>
         ))}
-        {!items.length && <Empty>未找到匹配项</Empty>}
+        {!items.length && <Empty>{uiText('未找到匹配项')}</Empty>}
       </div>
-      <small className="panel-foot">↑ ↓ 选择　回车打开入口或详情　Esc 关闭</small>
+      <small className="panel-foot">{uiText('↑ ↓ 选择　回车打开入口或详情　Esc 关闭')}</small>
     </Dialog>
   )
 }

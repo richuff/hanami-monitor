@@ -1,3 +1,4 @@
+import { uiText, fieldLabel, english } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown, LockKeyhole, RefreshCw } from 'lucide-react'
 import {
@@ -12,7 +13,7 @@ import {
   useData,
   type Container,
 } from './lib'
-import { RuiSelect } from './rui'
+import { RuiCheckbox, RuiSelect } from './rui'
 
 type Stats = {
   cpuPercent: number | null
@@ -44,16 +45,19 @@ function LogTail({ base, refresh }: { base: string; refresh: number }) {
         <input
           type="search"
           value={filter}
-          aria-label="过滤日志"
-          placeholder="过滤日志关键字"
+          aria-label={uiText('过滤日志')}
+          placeholder={uiText('过滤日志关键字')}
           onChange={(e) => search(e.target.value)}
         />
         <RuiSelect
-          ariaLabel="日志行数"
+          ariaLabel={uiText('日志行数')}
           className="hanami-select-compact"
           value={String(tail)}
           searchable={false}
-          options={[50, 200, 500, 1000].map((n) => ({ value: String(n), label: '最近 ' + n + ' 行' }))}
+          options={[50, 200, 500, 1000].map((n) => ({
+            value: String(n),
+            label: uiText('最近 ') + n + uiText(' 行'),
+          }))}
           onChange={(v) => setTail(Number(v))}
         />
       </div>
@@ -63,13 +67,15 @@ function LogTail({ base, refresh }: { base: string; refresh: number }) {
         <pre
           tabIndex={0}
           ref={log}
-          aria-label="只读日志"
+          aria-label={uiText('只读日志')}
           onScroll={(e) => {
             const el = e.currentTarget
             follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
           }}
         >
-          {!value ? '正在读取日志…' : text || (filter ? '没有匹配的日志' : '暂无日志')}
+          {!value
+            ? uiText('正在读取日志…')
+            : text || (filter ? uiText('没有匹配的日志') : uiText('暂无日志'))}
         </pre>
       )}
     </div>
@@ -103,7 +109,7 @@ export function ContainerDrawer({ c }: { c: Container }) {
       info?.startedAt && !info.startedAt.startsWith('0001-')
         ? new Date(info.startedAt).toLocaleString()
         : '—',
-    健康检查: info?.health?.status || (info ? '未配置' : '—'),
+    健康检查: fieldLabel(info?.health?.status || '') || (info ? uiText('未配置') : '—'),
     '容器 ID': c.id.slice(0, 12),
   }
   return (
@@ -111,42 +117,49 @@ export function ContainerDrawer({ c }: { c: Container }) {
       <div className="stack">
         <div className="row wrap">
           <small>{[c.project, c.service, c.image].filter(Boolean).join(' · ')}</small>
-          <label className="check push">
-            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />每 5 秒刷新
-          </label>
+          <RuiCheckbox
+            className="check push"
+            checked={auto}
+            onChange={setAuto}
+            label={uiText('每 5 秒刷新')}
+          />
           <button className="btn compact" onClick={() => reload((n) => n + 1)}>
             <RefreshCw size={15} />
-            刷新
+            {uiText('刷新')}
           </button>
         </div>
         <SaveError msg={error || statsError || ''} />
         <dl className="facts">
           {Object.entries(fields).map(([name, v]) => (
             <div key={name}>
-              <dt>{name}</dt>
+              <dt>{uiText(fieldLabel(name))}</dt>
               <dd>{v}</dd>
             </div>
           ))}
         </dl>
         {info?.health?.output && (
           <details open={info.health.status === 'unhealthy'}>
-            <summary>最近健康检查输出 · 退出码 {info.health.exitCode}</summary>
+            <summary>
+              {uiText('最近健康检查输出 · 退出码')} {info.health.exitCode}
+            </summary>
             <pre>{info.health.output}</pre>
           </details>
         )}
         {!!info?.mounts.length && (
           <details>
-            <summary>挂载卷 · {info.mounts.length}</summary>
+            <summary>
+              {uiText('挂载卷 ·')} {info.mounts.length}
+            </summary>
             {info.mounts.map((m, i) => (
               <p key={i}>
-                {m.type} · {m.destination} · {m.rw ? '读写' : '只读'}
+                {m.type} · {m.destination} · {m.rw ? uiText('读写') : uiText('只读')}
               </p>
             ))}
           </details>
         )}
         <div>
-          <h2>容器日志</h2>
-          <small>仅在此处读取，日志与健康检查输出可能含有敏感信息。</small>
+          <h2>{uiText('容器日志')}</h2>
+          <small>{uiText('仅在此处读取，日志与健康检查输出可能含有敏感信息。')}</small>
         </div>
         <LogTail base={base} refresh={refresh} />
       </div>
@@ -209,7 +222,7 @@ export function Docker({ list }: { list: Container[] }) {
       action: async () => {
         try {
           await request('docker', 'POST', body)
-          notify('容器操作已完成')
+          notify(uiText('容器操作已完成'))
         } finally {
           await refresh()
         }
@@ -217,10 +230,15 @@ export function Docker({ list }: { list: Container[] }) {
     })
   }
   function act(c: Container, action: 'restart' | 'start' | 'stop') {
-    const verb = { restart: '重启', start: '启动', stop: '停止' }[action]
+    const verb = { restart: uiText('重启'), start: uiText('启动'), stop: uiText('停止') }[action]
     confirm(
-      verb + '容器',
-      '确定要' + verb + '容器「' + c.name + '」吗？' + (action === 'start' ? '' : '这会中断正在使用的服务。'),
+      verb + uiText('容器'),
+      uiText('确定要') +
+        verb +
+        uiText('容器「') +
+        c.name +
+        uiText('」吗？') +
+        (action === 'start' ? '' : uiText('这会中断正在使用的服务。')),
       { id: c.id, action },
       action !== 'start',
     )
@@ -228,28 +246,28 @@ export function Docker({ list }: { list: Container[] }) {
   function restart(project: string, members: Container[], service?: string) {
     const targets = members.filter(canRestart)
     confirm(
-      service ? '重启服务' : '重启项目',
-      '将重启「' +
+      service ? uiText('重启服务') : uiText('重启项目'),
+      uiText('将重启「') +
         project +
         (service ? '/' + service : '') +
-        '」中 ' +
+        uiText('」中 ') +
         targets.length +
-        ' 个运行中的容器，可能中断服务。' +
+        uiText(' 个运行中的容器，可能中断服务。') +
         targets.map((c) => c.name).join('、') +
         (members.length > targets.length
-          ? '。跳过 ' + (members.length - targets.length) + ' 个受保护或未运行的容器。'
+          ? uiText('。跳过 ') + (members.length - targets.length) + uiText(' 个受保护或未运行的容器。')
           : ''),
       { action: 'restart', group: { project, service, ids: targets.map((c) => c.id) } },
     )
   }
   return (
     <section className="panel docker-panel">
-      <Header title={'容器列表 · ' + list.length}>
+      <Header title={uiText('容器列表 · ') + list.length}>
         <input
           className="search"
           type="search"
-          placeholder="搜索项目、服务或镜像"
-          aria-label="搜索容器或镜像"
+          placeholder={uiText('搜索项目、服务或镜像')}
+          aria-label={uiText('搜索容器或镜像')}
           value={q}
           onChange={(e) => search(e.target.value)}
         />
@@ -257,10 +275,12 @@ export function Docker({ list }: { list: Container[] }) {
       {!control && (
         <div className="notice">
           <LockKeyhole size={16} />
-          当前为只读模式，启用 HANAMI_DOCKER_CONTROL=1 后可管理容器。
+          {uiText('当前为只读模式，启用 HANAMI_DOCKER_CONTROL=1 后可管理容器。')}
         </div>
       )}
-      {!list.some(matches) && <Empty>{list.length ? '未找到匹配容器' : '当前没有容器'}</Empty>}
+      {!list.some(matches) && (
+        <Empty>{list.length ? uiText('未找到匹配容器') : uiText('当前没有容器')}</Empty>
+      )}
       {[...groups].map(([project, members]) => {
         const rows = members.filter(matches)
         if (!rows.length) return null
@@ -277,15 +297,15 @@ export function Docker({ list }: { list: Container[] }) {
                 }
               >
                 <ChevronDown size={16} />
-                <strong>{project || '独立容器'}</strong>
+                <strong>{project || uiText('独立容器')}</strong>
                 <small>
-                  {running} / {members.length} 运行中
+                  {running} / {members.length} {uiText('运行中')}
                 </small>
               </button>
               {control && project && members.some(canRestart) && (
                 <button className="link push" onClick={() => restart(project, members)}>
                   <RefreshCw size={14} />
-                  重启项目
+                  {uiText('重启项目')}
                 </button>
               )}
             </div>
@@ -294,11 +314,11 @@ export function Docker({ list }: { list: Container[] }) {
                 <table>
                   <thead>
                     <tr>
-                      <th>服务 / 容器</th>
-                      <th>镜像</th>
-                      <th>端口与入口</th>
-                      <th>运行情况</th>
-                      <th>操作</th>
+                      <th>{uiText('服务 / 容器')}</th>
+                      <th>{uiText('镜像')}</th>
+                      <th>{uiText('端口与入口')}</th>
+                      <th>{uiText('运行情况')}</th>
+                      <th>{uiText('操作')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -323,17 +343,24 @@ export function Docker({ list }: { list: Container[] }) {
                             <Ports c={c} />
                           </td>
                           <td>
-                            {c.status}
+                            {!english && c.state && c.status !== c.state ? (
+                              <>
+                                {fieldLabel(c.state)}
+                                <small>{c.status}</small>
+                              </>
+                            ) : (
+                              fieldLabel(c.status)
+                            )}
                             {c.protected && (
                               <small className="protected">
-                                <LockKeyhole size={12} /> 受保护
+                                <LockKeyhole size={12} /> {uiText('受保护')}
                               </small>
                             )}
                           </td>
                           <td>
                             <div className="row">
                               <button className="link muted" onClick={show}>
-                                详情
+                                {uiText('详情')}
                               </button>
                               {control && canRestart(c) && (
                                 <>
@@ -342,20 +369,20 @@ export function Docker({ list }: { list: Container[] }) {
                                       className="link"
                                       onClick={() => restart(project, siblings, c.service)}
                                     >
-                                      重启服务
+                                      {uiText('重启服务')}
                                     </button>
                                   )}
                                   <button className="link" onClick={() => act(c, 'restart')}>
-                                    重启
+                                    {uiText('重启')}
                                   </button>
                                   <button className="link danger" onClick={() => act(c, 'stop')}>
-                                    停止
+                                    {uiText('停止')}
                                   </button>
                                 </>
                               )}
                               {control && ['exited', 'created'].includes(c.state) && (
                                 <button className="link" onClick={() => act(c, 'start')}>
-                                  启动
+                                  {uiText('启动')}
                                 </button>
                               )}
                             </div>

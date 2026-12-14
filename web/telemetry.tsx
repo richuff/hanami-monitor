@@ -1,9 +1,9 @@
+import { uiText, fieldLabel } from './i18n'
 import { useMemo, useState } from 'react'
 import {
   Activity,
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Bot,
   Calendar,
   Cpu,
@@ -101,7 +101,7 @@ function parseHosts(raw: unknown): HostRow[] {
     const up = asNum(r.up)
     const down = asNum(r.down)
     const total = asNum(r.total) || up + down
-    return { host: asStr(r.host, '未知域名'), up, down, total }
+    return { host: asStr(r.host, uiText('未知域名')), up, down, total }
   })
 }
 
@@ -110,7 +110,7 @@ function parseProcs(raw: unknown): ProcRow[] {
   return raw.filter(isRecord).map((r) => {
     const up = asNum(r.up)
     const down = asNum(r.down)
-    return { proc: asStr(r.proc, '未知进程'), up, down, hits: asNum(r.hits), total: up + down }
+    return { proc: asStr(r.proc, uiText('未知进程')), up, down, hits: asNum(r.hits), total: up + down }
   })
 }
 
@@ -119,7 +119,7 @@ function parseProxies(raw: unknown): ProxyRow[] {
   return raw.filter(isRecord).map((r) => {
     const up = asNum(r.up)
     const down = asNum(r.down)
-    return { name: asStr(r.name, '未知节点'), up, down, total: up + down }
+    return { name: asStr(r.name, uiText('未知节点')), up, down, total: up + down }
   })
 }
 
@@ -140,7 +140,14 @@ function formatMetricValue(key: string, val: number): string {
   if (k.endsWith('_bytes') || k === 'rss' || k === 'heapused' || k === 'heaptotal' || k === 'external')
     return bytes(val)
   if (k.endsWith('_mb')) return bytes(val * 1048576)
-  if (k.endsWith('_pct') || k.includes('percent') || k === 'cpu' || k === 'memory' || k === 'disk' || k === 'swap')
+  if (
+    k.endsWith('_pct') ||
+    k.includes('percent') ||
+    k === 'cpu' ||
+    k === 'memory' ||
+    k === 'disk' ||
+    k === 'swap'
+  )
     return format(val) + '%'
   if (k.endsWith('_ms') || k === 'latency_ms') return ms(Math.round(val))
   return format(val)
@@ -168,16 +175,18 @@ function BudgetCard({ title, used, limit }: { title: string; used: number; limit
       <div className="telemetry-card__head">
         <h3>{title}</h3>
         <RuiBadge variant={badgeVariant}>
-          {pct >= 100 ? '已超限 ' : pct >= 80 ? '预警 ' : '正常 '}
+          {pct >= 100 ? uiText('已超限 ') : pct >= 80 ? uiText('预警 ') : uiText('正常 ')}
           {pct.toFixed(1)}%
         </RuiBadge>
       </div>
       <RuiProgress percent={Math.min(100, pct)} status={status} />
       <div className="telemetry-banner__meta">
         <span>
-          已用 <strong>{bytes(used)}</strong> / 上限 {bytes(limit)}
+          {uiText('已用')} <strong>{bytes(used)}</strong> {uiText('/ 上限')} {bytes(limit)}
         </span>
-        <span className="push">剩余 {bytes(remain)}</span>
+        <span className="push">
+          {uiText('剩余')} {bytes(remain)}
+        </span>
       </div>
     </div>
   )
@@ -226,12 +235,12 @@ function ClashTelemetryView({
         labels,
         series: [
           {
-            name: '下行速率 (KB/s)',
+            name: uiText('下行速率 (KB/s)'),
             values: list.map((h) => Number((asNum(h.metrics.proxy_down_rate_bps) / 1024).toFixed(2))),
             color: '#e94e71',
           },
           {
-            name: '上行速率 (KB/s)',
+            name: uiText('上行速率 (KB/s)'),
             values: list.map((h) => Number((asNum(h.metrics.proxy_up_rate_bps) / 1024).toFixed(2))),
             color: '#8a79f7',
           },
@@ -244,7 +253,7 @@ function ClashTelemetryView({
         labels,
         series: [
           {
-            name: '今日累计代理 (MB)',
+            name: uiText('今日累计代理 (MB)'),
             values: list.map((h) => Number(asNum(h.metrics.proxy_today_mb).toFixed(2))),
             color: '#e94e71',
           },
@@ -256,7 +265,7 @@ function ClashTelemetryView({
       labels,
       series: [
         {
-          name: '活跃代理连接数',
+          name: uiText('活跃代理连接数'),
           values: list.map((h) => Math.round(asNum(h.metrics.proxy_active_conns))),
           color: '#168a68',
         },
@@ -278,7 +287,7 @@ function ClashTelemetryView({
   const proxyCols: SortableColumn<ProxyRow>[] = [
     {
       key: 'name',
-      title: '出口节点',
+      title: uiText('出口节点'),
       sortable: true,
       sortValue: (r) => r.name,
       render: (r) => (
@@ -289,7 +298,7 @@ function ClashTelemetryView({
     },
     {
       key: 'total',
-      title: '总流量',
+      title: uiText('总流量'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.total,
@@ -297,7 +306,7 @@ function ClashTelemetryView({
     },
     {
       key: 'down',
-      title: '下行',
+      title: uiText('下行'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.down,
@@ -305,7 +314,7 @@ function ClashTelemetryView({
     },
     {
       key: 'up',
-      title: '上行',
+      title: uiText('上行'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.up,
@@ -313,7 +322,7 @@ function ClashTelemetryView({
     },
     {
       key: 'share',
-      title: '占比',
+      title: uiText('占比'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.total,
@@ -324,7 +333,7 @@ function ClashTelemetryView({
   const hostCols: SortableColumn<HostRow>[] = [
     {
       key: 'host',
-      title: '目标域名',
+      title: uiText('目标域名'),
       sortable: true,
       sortValue: (r) => r.host,
       render: (r) => (
@@ -335,7 +344,7 @@ function ClashTelemetryView({
     },
     {
       key: 'total',
-      title: '总流量',
+      title: uiText('总流量'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.total,
@@ -343,7 +352,7 @@ function ClashTelemetryView({
     },
     {
       key: 'down',
-      title: '下行',
+      title: uiText('下行'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.down,
@@ -351,7 +360,7 @@ function ClashTelemetryView({
     },
     {
       key: 'up',
-      title: '上行',
+      title: uiText('上行'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.up,
@@ -359,7 +368,7 @@ function ClashTelemetryView({
     },
     {
       key: 'share',
-      title: '占比',
+      title: uiText('占比'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.total,
@@ -370,7 +379,7 @@ function ClashTelemetryView({
   const procCols: SortableColumn<ProcRow>[] = [
     {
       key: 'proc',
-      title: '进程名',
+      title: uiText('进程名'),
       sortable: true,
       sortValue: (r) => r.proc,
       render: (r) => (
@@ -381,7 +390,7 @@ function ClashTelemetryView({
     },
     {
       key: 'total',
-      title: '总流量',
+      title: uiText('总流量'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.total,
@@ -389,7 +398,7 @@ function ClashTelemetryView({
     },
     {
       key: 'hits',
-      title: '命中数',
+      title: uiText('命中数'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.hits,
@@ -397,7 +406,7 @@ function ClashTelemetryView({
     },
     {
       key: 'share',
-      title: '占比',
+      title: uiText('占比'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.total,
@@ -409,71 +418,91 @@ function ClashTelemetryView({
     <div className="telemetry">
       <div className="telemetry-banner">
         <div className="telemetry-banner__meta">
-          <RuiBadge variant={online ? 'success' : 'warning'}>{online ? 'Clash 内核在线' : '内核离线'}</RuiBadge>
-          <RuiBadge variant="brand">节点 · {curNode}</RuiBadge>
-          {todayLabel && <span>统计日 {todayLabel}</span>}
+          <RuiBadge variant={online ? 'success' : 'warning'}>
+            {online ? uiText('Clash 内核在线') : uiText('内核离线')}
+          </RuiBadge>
+          <RuiBadge variant="brand">
+            {uiText('节点 ·')} {curNode}
+          </RuiBadge>
+          {todayLabel && (
+            <span>
+              {uiText('统计日')} {todayLabel}
+            </span>
+          )}
         </div>
-        {reportedAt && <small>上报时间 {reportedAt}</small>}
+        {reportedAt && (
+          <small>
+            {uiText('上报时间')} {reportedAt}
+          </small>
+        )}
       </div>
 
       <div className="telemetry-kpis">
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <ArrowDown size={14} />
-            实时下行速率
+            {uiText('实时下行速率')}
           </span>
           <strong className="telemetry-kpi__value">{bytes(downRate)}/s</strong>
-          <span className="telemetry-kpi__sub">代理实时接收带宽</span>
+          <span className="telemetry-kpi__sub">{uiText('代理实时接收带宽')}</span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <ArrowUp size={14} />
-            实时上行速率
+            {uiText('实时上行速率')}
           </span>
           <strong className="telemetry-kpi__value">{bytes(upRate)}/s</strong>
-          <span className="telemetry-kpi__sub">代理实时发送带宽</span>
+          <span className="telemetry-kpi__sub">{uiText('代理实时发送带宽')}</span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Activity size={14} />
-            今日代理总量
+            {uiText('今日代理总量')}
           </span>
           <strong className="telemetry-kpi__value">{bytes(todayBytes)}</strong>
-          <span className="telemetry-kpi__sub">仅统计代理出口流量</span>
+          <span className="telemetry-kpi__sub">{uiText('仅统计代理出口流量')}</span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Calendar size={14} />
-            本月累计代理
+            {uiText('本月累计代理')}
           </span>
           <strong className="telemetry-kpi__value">{bytes(monthBytes)}</strong>
-          <span className="telemetry-kpi__sub">当月订阅累计消耗</span>
+          <span className="telemetry-kpi__sub">{uiText('当月订阅累计消耗')}</span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Network size={14} />
-            活跃代理连接
+            {uiText('活跃代理连接')}
           </span>
           <strong className="telemetry-kpi__value">{activeConns}</strong>
-          <span className="telemetry-kpi__sub">当前转发中的会话数</span>
+          <span className="telemetry-kpi__sub">{uiText('当前转发中的会话数')}</span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Globe2 size={14} />
-            当前出口节点
+            {uiText('当前出口节点')}
           </span>
           <strong className="telemetry-kpi__value" title={curNode}>
             {curNode}
           </strong>
-          <span className="telemetry-kpi__sub">{proxies.length} 个今日活跃出口</span>
+          <span className="telemetry-kpi__sub">
+            {proxies.length} {uiText('个今日活跃出口')}
+          </span>
         </div>
       </div>
 
       {budget && (
         <div className="telemetry-budgets">
-          {budget.dayLimit > 0 && <BudgetCard title="今日代理流量预算" used={budget.dayUsed} limit={budget.dayLimit} />}
+          {budget.dayLimit > 0 && (
+            <BudgetCard title={uiText('今日代理流量预算')} used={budget.dayUsed} limit={budget.dayLimit} />
+          )}
           {budget.monthLimit > 0 && (
-            <BudgetCard title="本月代理流量预算" used={budget.monthUsed} limit={budget.monthLimit} />
+            <BudgetCard
+              title={uiText('本月代理流量预算')}
+              used={budget.monthUsed}
+              limit={budget.monthLimit}
+            />
           )}
         </div>
       )}
@@ -483,14 +512,14 @@ function ClashTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Gauge size={15} />
-              代理流量趋势分析
+              {uiText('代理流量趋势分析')}
             </h3>
-            <div className="telemetry-tabs">
+            <div className="telemetry-tabs mobile-trio">
               {(
                 [
-                  ['rate', '上下行速率'],
-                  ['today', '今日累计'],
-                  ['conns', '活跃连接'],
+                  ['rate', uiText('上下行速率')],
+                  ['today', uiText('今日累计')],
+                  ['conns', uiText('活跃连接')],
                 ] as const
               ).map(([k, label]) => (
                 <button
@@ -511,7 +540,7 @@ function ClashTelemetryView({
                       className={'telemetry-tab' + (sampleLimit === n ? ' is-active' : '')}
                       onClick={() => onSampleLimitChange(n)}
                     >
-                      近 {n} 点
+                      {uiText('近')} {n} {uiText('点')}
                     </button>
                   ))}
                 </>
@@ -531,17 +560,19 @@ function ClashTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Radio size={15} />
-              出口节点流量分布
+              {uiText('出口节点流量分布')}
             </h3>
-            <small>合计 {bytes(proxySum)}</small>
+            <small>
+              {uiText('合计')} {bytes(proxySum)}
+            </small>
           </div>
           <div className="telemetry-split">
             <SakuraPieChart
               data={proxyPie}
               height={148}
-              centerLabel="节点合计"
+              centerLabel={uiText('节点合计')}
               centerValue={bytes(proxySum)}
-              ariaLabel="出口节点流量占比"
+              ariaLabel={uiText('出口节点流量占比')}
             />
             <RichSortableTable
               columns={proxyCols}
@@ -558,29 +589,29 @@ function ClashTelemetryView({
         <div className="telemetry-tables">
           <div className="telemetry-card">
             <div className="telemetry-card__head">
-              <h3>Top 代理域名</h3>
-              <small>点击表头可排序</small>
+              <h3>{uiText('Top 代理域名')}</h3>
+              <small>{uiText('点击表头可排序')}</small>
             </div>
             <RichSortableTable
               columns={hostCols}
               rows={hosts}
               rowKey={(r) => r.host}
               defaultSort={{ key: 'total', dir: 'desc' }}
-              emptyText="暂无域名排行"
+              emptyText={uiText('暂无域名排行')}
               striped
             />
           </div>
           <div className="telemetry-card">
             <div className="telemetry-card__head">
-              <h3>Top 代理进程</h3>
-              <small>点击表头可排序</small>
+              <h3>{uiText('Top 代理进程')}</h3>
+              <small>{uiText('点击表头可排序')}</small>
             </div>
             <RichSortableTable
               columns={procCols}
               rows={procs}
               rowKey={(r) => r.proc}
               defaultSort={{ key: 'total', dir: 'desc' }}
-              emptyText="暂无进程排行"
+              emptyText={uiText('暂无进程排行')}
               striped
             />
           </div>
@@ -609,12 +640,19 @@ function GenericTelemetryView({
 
   for (const [k, v] of dataEntries) {
     if (v == null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-      scalars.push([k, v == null ? '—' : typeof v === 'boolean' ? (v ? '是' : '否') : String(v)])
+      scalars.push([
+        k,
+        v == null ? '—' : typeof v === 'boolean' ? (v ? uiText('是') : uiText('否')) : String(v),
+      ])
     } else if (Array.isArray(v)) {
       if (v.length && v.every(isRecord)) {
         tables.push([k, v.slice(0, 50)])
       } else {
-        scalars.push([k, v.map((item) => (typeof item === 'object' ? JSON.stringify(item) : String(item))).join(', ') || '[]'])
+        scalars.push([
+          k,
+          v.map((item) => (typeof item === 'object' ? JSON.stringify(item) : String(item))).join(', ') ||
+            '[]',
+        ])
       }
     } else if (isRecord(v)) {
       objects.push([k, v])
@@ -628,7 +666,8 @@ function GenericTelemetryView({
   }, [metricEntries, history])
 
   const [selectedMetric, setSelectedMetric] = useState('')
-  const activeKey = selectedMetric && metricKeys.includes(selectedMetric) ? selectedMetric : metricKeys[0] || ''
+  const activeKey =
+    selectedMetric && metricKeys.includes(selectedMetric) ? selectedMetric : metricKeys[0] || ''
 
   const chartSeries = useMemo(() => {
     const list = history || []
@@ -639,7 +678,7 @@ function GenericTelemetryView({
         labels,
         series: [
           {
-            name: activeKey,
+            name: fieldLabel(activeKey),
             values: list.map((h) => Number(asNum(h.metrics[activeKey]).toFixed(2))),
           },
         ],
@@ -647,7 +686,7 @@ function GenericTelemetryView({
     }
     return {
       labels,
-      series: [{ name: '采集耗时 (ms)', values: list.map((h) => h.elapsed) }],
+      series: [{ name: uiText('采集耗时 (ms)'), values: list.map((h) => h.elapsed) }],
     }
   }, [history, activeKey])
 
@@ -658,13 +697,14 @@ function GenericTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Sparkles size={15} />
-              关键指标 ({metricEntries.length})
+              {uiText('关键指标 (')}
+              {metricEntries.length})
             </h3>
           </div>
           <div className="kv-grid">
             {metricEntries.map(([k, v]) => (
               <dl className="kv-item" key={k}>
-                <dt>{k}</dt>
+                <dt>{fieldLabel(k)}</dt>
                 <dd>{formatMetricValue(k, v)}</dd>
               </dl>
             ))}
@@ -677,7 +717,7 @@ function GenericTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Activity size={15} />
-              指标趋势曲线
+              {uiText('指标趋势曲线')}
             </h3>
             <div className="telemetry-tabs">
               {metricKeys.slice(0, 6).map((k) => (
@@ -687,7 +727,7 @@ function GenericTelemetryView({
                   className={'telemetry-tab' + (activeKey === k ? ' is-active' : '')}
                   onClick={() => setSelectedMetric(k)}
                 >
-                  {k}
+                  {fieldLabel(k)}
                 </button>
               ))}
               {onSampleLimitChange && sampleLimit && (
@@ -699,7 +739,7 @@ function GenericTelemetryView({
                       className={'telemetry-tab' + (sampleLimit === n ? ' is-active' : '')}
                       onClick={() => onSampleLimitChange(n)}
                     >
-                      近 {n} 点
+                      {uiText('近')} {n} {uiText('点')}
                     </button>
                   ))}
                 </>
@@ -715,13 +755,13 @@ function GenericTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Server size={15} />
-              结构化业务字段
+              {uiText('结构化业务字段')}
             </h3>
           </div>
           <div className="kv-grid">
             {scalars.map(([k, v]) => (
               <dl className="kv-item" key={k}>
-                <dt>{k}</dt>
+                <dt>{fieldLabel(k)}</dt>
                 <dd>{v}</dd>
               </dl>
             ))}
@@ -733,7 +773,7 @@ function GenericTelemetryView({
         const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].slice(0, 8)
         const tableCols: SortableColumn<Record<string, unknown>>[] = cols.map((colKey) => ({
           key: colKey,
-          title: colKey,
+          title: fieldLabel(colKey),
           sortable: true,
           sortValue: (row) => {
             const v = row[colKey]
@@ -751,7 +791,7 @@ function GenericTelemetryView({
             <div className="telemetry-card__head">
               <h3>
                 <HardDrive size={15} />
-                {name} ({rows.length})
+                {fieldLabel(name)} ({rows.length})
               </h3>
             </div>
             <RichSortableTable columns={tableCols} rows={rows} rowKey={(_, i) => i} striped />
@@ -762,12 +802,12 @@ function GenericTelemetryView({
       {objects.map(([name, obj]) => (
         <details key={name}>
           <summary>
-            {name} ({Object.keys(obj).length} 项)
+            {fieldLabel(name)} ({Object.keys(obj).length} {uiText('项)')}
           </summary>
           <div className="kv-grid" style={{ marginTop: 8 }}>
             {Object.entries(obj).map(([k, v]) => (
               <dl className="kv-item" key={k}>
-                <dt>{k}</dt>
+                <dt>{fieldLabel(k)}</dt>
                 <dd>{typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '—')}</dd>
               </dl>
             ))}
@@ -791,7 +831,7 @@ type AiModelRow = {
 function parseAiModels(raw: unknown): AiModelRow[] {
   if (!Array.isArray(raw)) return []
   return raw.filter(isRecord).map((r) => ({
-    model: asStr(r.model, '未知模型'),
+    model: asStr(r.model, uiText('未知模型')),
     requests: Math.round(asNum(r.requests)),
     totalTokens: Math.round(asNum(r.totalTokens)),
     cachedTokens: Math.round(asNum(r.cachedTokens)),
@@ -825,14 +865,13 @@ function AiBotTelemetryView({
   const todayLabel = asStr(d.today, '')
 
   const models = useMemo(() => parseAiModels(d.models), [d.models])
-  const modelPie = useMemo(
-    () =>
-      models
-        .filter((r) => r.totalTokens > 0)
-        .slice(0, 6)
-        .map((r) => ({ name: r.model, value: r.totalTokens })),
-    [models],
-  )
+  const modelPie = useMemo(() => {
+    const ranked = models.filter((r) => r.totalTokens > 0).sort((a, b) => b.totalTokens - a.totalTokens)
+    const items = ranked.slice(0, 6).map((r) => ({ name: r.model, value: r.totalTokens }))
+    const other = ranked.slice(6).reduce((sum, r) => sum + r.totalTokens, 0)
+    if (other) items.push({ name: uiText('其他模型'), value: other })
+    return items
+  }, [models])
 
   const chartData = useMemo(() => {
     const list = history || []
@@ -843,7 +882,10 @@ function AiBotTelemetryView({
         kind: 'line' as const,
         labels,
         series: [
-          { name: '今日累计 Token (K)', values: list.map((h) => Number((asNum(h.metrics.bot_today_tokens) / 1000).toFixed(1))) },
+          {
+            name: uiText('今日累计 Token (K)'),
+            values: list.map((h) => Number((asNum(h.metrics.bot_today_tokens) / 1000).toFixed(1))),
+          },
         ],
       }
     }
@@ -852,8 +894,14 @@ function AiBotTelemetryView({
         kind: 'line' as const,
         labels,
         series: [
-          { name: '今日 LLM 请求数', values: list.map((h) => Math.round(asNum(h.metrics.bot_today_requests))) },
-          { name: '平均延迟 (ms)', values: list.map((h) => Math.round(asNum(h.metrics.bot_avg_latency_ms))) },
+          {
+            name: uiText('今日 LLM 请求数'),
+            values: list.map((h) => Math.round(asNum(h.metrics.bot_today_requests))),
+          },
+          {
+            name: uiText('平均延迟 (ms)'),
+            values: list.map((h) => Math.round(asNum(h.metrics.bot_avg_latency_ms))),
+          },
         ],
       }
     }
@@ -861,8 +909,14 @@ function AiBotTelemetryView({
       kind: 'bar' as const,
       labels,
       series: [
-        { name: '今日消息量', values: list.map((h) => Math.round(asNum(h.metrics.bot_today_messages))) },
-        { name: 'AI 回复数', values: list.map((h) => Math.round(asNum(h.metrics.bot_today_replies))) },
+        {
+          name: uiText('今日消息量'),
+          values: list.map((h) => Math.round(asNum(h.metrics.bot_today_messages))),
+        },
+        {
+          name: uiText('AI 回复数'),
+          values: list.map((h) => Math.round(asNum(h.metrics.bot_today_replies))),
+        },
       ],
     }
   }, [history, chartTab])
@@ -870,14 +924,18 @@ function AiBotTelemetryView({
   const modelCols: SortableColumn<AiModelRow>[] = [
     {
       key: 'model',
-      title: '模型名称',
+      title: uiText('模型名称'),
       sortable: true,
       sortValue: (r) => r.model,
-      render: (r) => <span className="truncate-cell" title={r.model}>{r.model}</span>,
+      render: (r) => (
+        <span className="truncate-cell" title={r.model}>
+          {r.model}
+        </span>
+      ),
     },
     {
       key: 'requests',
-      title: '请求数',
+      title: uiText('请求数'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.requests,
@@ -885,7 +943,7 @@ function AiBotTelemetryView({
     },
     {
       key: 'totalTokens',
-      title: '总 Token',
+      title: uiText('总 Token'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.totalTokens,
@@ -893,7 +951,7 @@ function AiBotTelemetryView({
     },
     {
       key: 'cacheHitPct',
-      title: '缓存命中',
+      title: uiText('缓存命中'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.cacheHitPct,
@@ -901,7 +959,7 @@ function AiBotTelemetryView({
     },
     {
       key: 'avgLatencyMs',
-      title: '平均延迟',
+      title: uiText('平均延迟'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.avgLatencyMs,
@@ -909,7 +967,7 @@ function AiBotTelemetryView({
     },
     {
       key: 'cost',
-      title: '估算成本',
+      title: uiText('估算成本'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.cost,
@@ -921,11 +979,22 @@ function AiBotTelemetryView({
     <div className="telemetry">
       <div className="telemetry-banner">
         <div className="telemetry-banner__meta">
-          <RuiBadge variant={connected ? 'success' : 'warning'}>{connected ? 'QQ 机器人在线' : '机器人离线'}</RuiBadge>
-          <RuiBadge variant="brand">{nickname}{uin ? ` (${uin})` : ''}</RuiBadge>
-          <span>桥接 · {bridge}</span>
-          <span>PostgreSQL · {pgStatus}</span>
-          {todayLabel && <span>统计日 {todayLabel}</span>}
+          <RuiBadge variant={connected ? 'success' : 'warning'}>
+            {connected ? uiText('QQ 机器人在线') : uiText('机器人离线')}
+          </RuiBadge>
+          <RuiBadge variant="brand">
+            {nickname}
+            {uin ? ` (${uin})` : ''}
+          </RuiBadge>
+          <span>
+            {uiText('桥接 ·')} {bridge}
+          </span>
+          <span>PostgreSQL · {fieldLabel(pgStatus)}</span>
+          {todayLabel && (
+            <span>
+              {uiText('统计日')} {todayLabel}
+            </span>
+          )}
         </div>
         {platform && <small>{platform}</small>}
       </div>
@@ -934,52 +1003,66 @@ function AiBotTelemetryView({
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Sparkles size={14} />
-            今日 LLM 请求
+            {uiText('今日 LLM 请求')}
           </span>
-          <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_today_requests)).toLocaleString()}</strong>
-          <span className="telemetry-kpi__sub">平均延迟 {ms(Math.round(asNum(m.bot_avg_latency_ms)))}</span>
+          <strong className="telemetry-kpi__value">
+            {Math.round(asNum(m.bot_today_requests)).toLocaleString()}
+          </strong>
+          <span className="telemetry-kpi__sub">
+            {uiText('平均延迟')} {ms(Math.round(asNum(m.bot_avg_latency_ms)))}
+          </span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Cpu size={14} />
-            今日 Token 消耗
+            {uiText('今日 Token 消耗')}
           </span>
           <strong className="telemetry-kpi__value">{fmtCompact(asNum(m.bot_today_tokens))}</strong>
-          <span className="telemetry-kpi__sub">累计全量 {fmtCompact(asNum(m.bot_total_tokens))}</span>
+          <span className="telemetry-kpi__sub">
+            {uiText('累计全量')} {fmtCompact(asNum(m.bot_total_tokens))}
+          </span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Gauge size={14} />
-            缓存命中率
+            {uiText('缓存命中率')}
           </span>
           <strong className="telemetry-kpi__value">{asNum(m.bot_cache_hit_pct).toFixed(1)}%</strong>
-          <span className="telemetry-kpi__sub">有效降低推理成本与耗时</span>
+          <span className="telemetry-kpi__sub">{uiText('有效降低推理成本与耗时')}</span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Activity size={14} />
-            今日估算成本
+            {uiText('今日估算成本')}
           </span>
           <strong className="telemetry-kpi__value">${asNum(m.bot_today_cost).toFixed(4)}</strong>
-          <span className="telemetry-kpi__sub">错误数 {Math.round(asNum(m.bot_today_errors))}</span>
+          <span className="telemetry-kpi__sub">
+            {uiText('错误数')} {Math.round(asNum(m.bot_today_errors))}
+          </span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <MessageSquare size={14} />
-            今日群聊 / 回复
+            {uiText('今日群聊 / 回复')}
           </span>
           <strong className="telemetry-kpi__value">
             {Math.round(asNum(m.bot_today_messages))} / {Math.round(asNum(m.bot_today_replies))}
           </strong>
-          <span className="telemetry-kpi__sub">活跃群 {Math.round(asNum(m.bot_groups_enabled))} 个</span>
+          <span className="telemetry-kpi__sub">
+            {uiText('活跃群')} {Math.round(asNum(m.bot_groups_enabled))} {uiText('个')}
+          </span>
         </div>
         <div className="telemetry-kpi">
           <span className="telemetry-kpi__label">
             <Bot size={14} />
-            长期记忆库
+            {uiText('长期记忆库')}
           </span>
-          <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_memories)).toLocaleString()}</strong>
-          <span className="telemetry-kpi__sub">已加载插件 {Math.round(asNum(m.bot_plugins))} 个</span>
+          <strong className="telemetry-kpi__value">
+            {Math.round(asNum(m.bot_memories)).toLocaleString()}
+          </strong>
+          <span className="telemetry-kpi__sub">
+            {uiText('已加载插件')} {Math.round(asNum(m.bot_plugins))} {uiText('个')}
+          </span>
         </div>
       </div>
 
@@ -988,10 +1071,16 @@ function AiBotTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Gauge size={15} />
-              AI Bot 运行趋势
+              {uiText('AI Bot 运行趋势')}
             </h3>
-            <div className="telemetry-tabs">
-              {([['tokens', 'Token 消耗'], ['reqs', '请求与延迟'], ['msgs', '消息与回复']] as const).map(([k, label]) => (
+            <div className="telemetry-tabs mobile-trio">
+              {(
+                [
+                  ['tokens', uiText('Token 消耗')],
+                  ['reqs', uiText('请求与延迟')],
+                  ['msgs', uiText('消息与回复')],
+                ] as const
+              ).map(([k, label]) => (
                 <button
                   type="button"
                   key={k}
@@ -1010,7 +1099,7 @@ function AiBotTelemetryView({
                       className={'telemetry-tab' + (sampleLimit === n ? ' is-active' : '')}
                       onClick={() => onSampleLimitChange(n)}
                     >
-                      近 {n} 点
+                      {uiText('近')} {n} {uiText('点')}
                     </button>
                   ))}
                 </>
@@ -1030,17 +1119,19 @@ function AiBotTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Sparkles size={15} />
-              模型调用分布与明细
+              {uiText('模型调用分布与明细')}
             </h3>
-            <small>共 {models.length} 个模型 · 点击表头排序</small>
+            <small>
+              {uiText('共')} {models.length} {uiText('个模型 · 点击表头排序')}
+            </small>
           </div>
           <div className="telemetry-split">
             <SakuraPieChart
               data={modelPie}
               height={148}
-              centerLabel="累计 Token"
-              centerValue={fmtCompact(asNum(m.bot_total_tokens))}
-              ariaLabel="模型 Token 占比"
+              centerLabel={uiText('模型 Token')}
+              centerValue={fmtCompact(modelPie.reduce((sum, item) => sum + item.value, 0))}
+              ariaLabel={uiText('模型 Token 占比')}
             />
             <RichSortableTable
               columns={modelCols}
@@ -1099,7 +1190,7 @@ export function TelemetryDashboard({
 }
 
 function PushOverviewCard({ s }: { s: Source }) {
-  const { state, open } = useApp()
+  const { state } = useApp()
   const { value } = useData<Detail>(s.last ? 'records/' + s.last : '', s.last || 0, true)
   const payload = value?.payload
   const clash = isClashPayload(payload)
@@ -1114,16 +1205,16 @@ function PushOverviewCard({ s }: { s: Source }) {
     <section className="panel push-highlight">
       <div className="section-title">
         <h2>
-          <SourceIcon kind={s.kind} icon={s.icon} />
+          <SourceIcon name={s.name} id={s.id} kind={s.kind} icon={s.icon} />
           {s.name}
         </h2>
         <Badge status={status} />
-        {clash && d.node ? <RuiBadge variant="brand">节点 · {asStr(d.node)}</RuiBadge> : null}
+        {clash && d.node ? (
+          <RuiBadge variant="brand">
+            {uiText('节点 ·')} {asStr(d.node)}
+          </RuiBadge>
+        ) : null}
         {aiBot && botInfo.nickname ? <RuiBadge variant="brand">{asStr(botInfo.nickname)}</RuiBadge> : null}
-        <button className="link push" onClick={() => open({ kind: 'source', id: s.id })}>
-          完整可视化看板
-          <ArrowUpRight size={15} />
-        </button>
       </div>
 
       {clash && payload ? (
@@ -1132,33 +1223,35 @@ function PushOverviewCard({ s }: { s: Source }) {
             <div className="telemetry-kpi">
               <span className="telemetry-kpi__label">
                 <ArrowDown size={14} />
-                实时下行 / 上行
+                {uiText('实时下行 / 上行')}
               </span>
-              <strong className="telemetry-kpi__value">
-                ↓{bytes(asNum(m.proxy_down_rate_bps))}/s
-              </strong>
+              <strong className="telemetry-kpi__value">↓{bytes(asNum(m.proxy_down_rate_bps))}/s</strong>
               <span className="telemetry-kpi__sub">↑{bytes(asNum(m.proxy_up_rate_bps))}/s</span>
             </div>
             <div className="telemetry-kpi">
               <span className="telemetry-kpi__label">
                 <Activity size={14} />
-                今日代理总量
+                {uiText('今日代理总量')}
               </span>
               <strong className="telemetry-kpi__value">{bytes(asNum(m.proxy_today_mb) * 1048576)}</strong>
-              <span className="telemetry-kpi__sub">活跃代理连接 {Math.round(asNum(m.proxy_active_conns))} 条</span>
+              <span className="telemetry-kpi__sub">
+                {uiText('活跃代理连接')} {Math.round(asNum(m.proxy_active_conns))} {uiText('条')}
+              </span>
             </div>
             <div className="telemetry-kpi">
               <span className="telemetry-kpi__label">
                 <Calendar size={14} />
-                本月累计代理
+                {uiText('本月累计代理')}
               </span>
               <strong className="telemetry-kpi__value">{bytes(asNum(m.proxy_month_mb) * 1048576)}</strong>
-              <span className="telemetry-kpi__sub">最近上报 {time(s.time, 'clock')}</span>
+              <span className="telemetry-kpi__sub">
+                {uiText('最近上报')} {time(s.time, 'clock')}
+              </span>
             </div>
             <div className="telemetry-kpi">
               <span className="telemetry-kpi__label">
                 <Gauge size={14} />
-                月预算消耗
+                {uiText('月预算消耗')}
               </span>
               {budget && budget.monthLimit > 0 ? (
                 <>
@@ -1180,7 +1273,7 @@ function PushOverviewCard({ s }: { s: Source }) {
               ) : (
                 <>
                   <strong className="telemetry-kpi__value">{format(asNum(m.proxy_budget_month_pct))}%</strong>
-                  <span className="telemetry-kpi__sub">未设置月上限</span>
+                  <span className="telemetry-kpi__sub">{uiText('未设置月上限')}</span>
                 </>
               )}
             </div>
@@ -1191,42 +1284,57 @@ function PushOverviewCard({ s }: { s: Source }) {
           <div className="telemetry-kpi">
             <span className="telemetry-kpi__label">
               <Sparkles size={14} />
-              今日 LLM 请求
+              {uiText('今日 LLM 请求')}
             </span>
-            <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_today_requests)).toLocaleString()}</strong>
-            <span className="telemetry-kpi__sub">平均延迟 {ms(Math.round(asNum(m.bot_avg_latency_ms)))}</span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_today_requests)).toLocaleString()}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('平均延迟')} {ms(Math.round(asNum(m.bot_avg_latency_ms)))}
+            </span>
           </div>
           <div className="telemetry-kpi">
             <span className="telemetry-kpi__label">
               <Cpu size={14} />
-              今日 Token 消耗
+              {uiText('今日 Token 消耗')}
             </span>
             <strong className="telemetry-kpi__value">{fmtCompact(asNum(m.bot_today_tokens))}</strong>
-            <span className="telemetry-kpi__sub">缓存命中 {asNum(m.bot_cache_hit_pct).toFixed(1)}%</span>
+            <span className="telemetry-kpi__sub">
+              {uiText('缓存命中')} {asNum(m.bot_cache_hit_pct).toFixed(1)}%
+            </span>
           </div>
           <div className="telemetry-kpi">
             <span className="telemetry-kpi__label">
               <MessageSquare size={14} />
-              今日群聊 / 回复
+              {uiText('今日群聊 / 回复')}
             </span>
             <strong className="telemetry-kpi__value">
               {Math.round(asNum(m.bot_today_messages))} / {Math.round(asNum(m.bot_today_replies))}
             </strong>
-            <span className="telemetry-kpi__sub">最近上报 {time(s.time, 'clock')}</span>
+            <span className="telemetry-kpi__sub">
+              {uiText('最近上报')} {time(s.time, 'clock')}
+            </span>
           </div>
           <div className="telemetry-kpi">
             <span className="telemetry-kpi__label">
               <Bot size={14} />
-              长期记忆 / 成本
+              {uiText('长期记忆 / 成本')}
             </span>
-            <strong className="telemetry-kpi__value">{Math.round(asNum(m.bot_memories)).toLocaleString()}</strong>
-            <span className="telemetry-kpi__sub">今日估算 ${asNum(m.bot_today_cost).toFixed(4)}</span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_memories)).toLocaleString()}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('今日估算 $')}
+              {asNum(m.bot_today_cost).toFixed(4)}
+            </span>
           </div>
         </div>
       ) : (
         <div className="telemetry-banner__meta">
-          <span>{s.message || '等待下一次客户端上报'}</span>
-          <span className="push">最近上报 {time(s.time)}</span>
+          <span>{s.message || uiText('等待下一次客户端上报')}</span>
+          <span className="push">
+            {uiText('最近上报')} {time(s.time)}
+          </span>
         </div>
       )}
     </section>
@@ -1265,10 +1373,16 @@ export function CompareRecordsDialog({ ids }: { ids: [number, number] }) {
   }, [left, right])
 
   const cols: SortableColumn<DiffRow>[] = [
-    { key: 'key', title: '指标键', sortable: true, sortValue: (r) => r.key, render: (r) => <strong>{r.key}</strong> },
+    {
+      key: 'key',
+      title: uiText('指标键'),
+      sortable: true,
+      sortValue: (r) => r.key,
+      render: (r) => <strong>{fieldLabel(r.key)}</strong>,
+    },
     {
       key: 'a',
-      title: `快照 #${ids[0]}`,
+      title: `${uiText('快照 #')}${ids[0]}`,
       align: 'right',
       sortable: true,
       sortValue: (r) => r.a ?? -Infinity,
@@ -1276,7 +1390,7 @@ export function CompareRecordsDialog({ ids }: { ids: [number, number] }) {
     },
     {
       key: 'b',
-      title: `快照 #${ids[1]}`,
+      title: `${uiText('快照 #')}${ids[1]}`,
       align: 'right',
       sortable: true,
       sortValue: (r) => r.b ?? -Infinity,
@@ -1284,7 +1398,7 @@ export function CompareRecordsDialog({ ids }: { ids: [number, number] }) {
     },
     {
       key: 'diff',
-      title: '差值 (后者 - 前者)',
+      title: uiText('差值 (后者 - 前者)'),
       align: 'right',
       sortable: true,
       sortValue: (r) => r.diff ?? 0,
@@ -1298,10 +1412,10 @@ export function CompareRecordsDialog({ ids }: { ids: [number, number] }) {
   ]
 
   return (
-    <Dialog title={`快照对比 · #${ids[0]} vs #${ids[1]}`} className="dialog-compare">
+    <Dialog title={`${uiText('快照对比 · #')}${ids[0]} vs #${ids[1]}`} className="dialog-compare">
       <div className="stack">
         {!left || !right ? (
-          <Empty>{errA || errB || '正在读取两条快照…'}</Empty>
+          <Empty>{errA || errB || uiText('正在读取两条快照…')}</Empty>
         ) : (
           <>
             <div className="telemetry-budgets">
@@ -1315,7 +1429,9 @@ export function CompareRecordsDialog({ ids }: { ids: [number, number] }) {
                   </div>
                   <div className="telemetry-banner__meta">
                     <span>{triggers[r.trigger] || r.trigger}</span>
-                    <span>耗时 {ms(r.elapsed)}</span>
+                    <span>
+                      {uiText('耗时')} {ms(r.elapsed)}
+                    </span>
                     <span>{time(r.time)}</span>
                   </div>
                   {r.message && <small>{r.message}</small>}
@@ -1326,7 +1442,7 @@ export function CompareRecordsDialog({ ids }: { ids: [number, number] }) {
               columns={cols}
               rows={diffRows}
               rowKey={(r) => r.key}
-              emptyText="两条快照未包含数值型 metrics 字段"
+              emptyText={uiText('两条快照未包含数值型 metrics 字段')}
               striped
             />
           </>

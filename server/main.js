@@ -1,4 +1,6 @@
+import { pipeline } from 'node:stream/promises'
 import http from 'node:http'
+import { forwardBoard } from './boards.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -101,7 +103,7 @@ async function api(req, res, url) {
   if (from && from !== origin?.origin && from !== 'http://' + req.headers.host)
     throw new Fault('请求来源不匹配，请检查 HANAMI_ORIGIN', 403)
   const token = req.headers.cookie?.match(/(?:^|;\s*)hanami_sid=([0-9a-f]+)/)?.[1]
-  const body = method === 'GET' ? {} : await parse(req)
+  const body = method === 'GET' || route.startsWith('/api/boards/') ? {} : await parse(req)
   if (method === 'POST' && route === '/api/login' && password) {
     const now = Date.now()
     attempts = attempts.filter((t) => now - t < 60000)
@@ -137,6 +139,10 @@ async function api(req, res, url) {
     res.setHeader('Set-Cookie', 'hanami_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' + secure)
     return send(res, { ok: true })
   }
+  if (route.startsWith('/api/boards/')) {
+    if (!password || req.headers.authorization) throw new Fault('需要花见管理员登录', 403)
+    return forwardBoard(req, res, url, monitor.boardEvent)
+  }
   const params = Object.fromEntries(url.searchParams)
   if (method === 'GET') {
     const docker = route.match(/^\/api\/docker\/([0-9a-f]{64})\/(stats|inspect|logs)$/)
@@ -151,14 +157,17 @@ async function api(req, res, url) {
         apiToken: !!apiToken,
       })
     if (route === '/api/settings/export') return send(res, monitor.exportConfig())
+    if (route === '/api/events') return send(res, monitor.events())
     if (route === '/api/events/export') return send(res, monitor.exportEvents())
     if (route === '/api/storage') return send(res, monitor.storage())
     if (route === '/api/storage/backup') {
       res.setHeader('Content-Disposition', 'attachment; filename="hanami-backup.json"')
-      return send(res, monitor.exportBackup())
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      return pipeline(monitor.exportBackup(), res)
     }
     if (route === '/api/state') return send(res, monitor.state(Number(params.minutes), Number(params.day)))
-    if (route === '/api/records') return send(res, monitor.records(params))
+    if (route === '/api/records')
+      return send(res, monitor.records(params, false, params.insights === '1' && !req.headers.authorization))
     if (route === '/api/export') {
       if (params.format === 'csv') {
         res.writeHead(200, {
@@ -215,6 +224,7 @@ const types = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
 }
@@ -224,7 +234,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+    `default-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; base-uri 'none'; img-src 'self' blob: data:; frame-src 'none'; frame-ancestors 'none'`,
   )
   try {
     const name = req.headers.host
@@ -247,7 +257,7 @@ const server = http.createServer(async (req, res) => {
           port: 7900,
           path: targetPath,
           method: req.method,
-          headers: { ...req.headers, host: '127.0.0.1:7900' },
+          headers: { ...req.headers, 'x-hanami-service': '', host: '127.0.0.1:7900' },
         },
         (proxyRes) => {
           res.writeHead(proxyRes.statusCode || 502, proxyRes.headers)
@@ -268,6 +278,7 @@ const server = http.createServer(async (req, res) => {
       .on('error', () => res.destroy())
       .pipe(res)
   } catch (error) {
+    if (res.headersSent || res.destroyed) return res.destroy()
     if (error instanceof Fault) return send(res, { error: error.message }, error.status)
     console.error('请求异常', error.message)
     send(res, { error: '服务异常，请查看服务器日志' }, 500)
