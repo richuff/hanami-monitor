@@ -120,15 +120,17 @@ export default function TrafficBoard() {
               variant={offline ? 'danger' : s.stale ? 'warning' : s.error ? 'danger' : s.online ? 'success' : 'warning'}
               title={s.error || (s.lastPoll ? '上次同步 ' + new Date(s.lastPoll).toLocaleTimeString() : '')}
             >
-              {offline
-                ? '服务未响应'
-                : s.online
-                  ? s.node || '同步正常'
-                  : s.stale
-                    ? s.lastPoll
-                      ? `客户端离线 · ${new Date(s.lastPoll).toLocaleTimeString()}`
-                      : '等待客户端同步'
-                    : s.error || '等待同步'}
+              <span className="tl-badge-text">
+                {offline
+                  ? '服务未响应'
+                  : s.online
+                    ? s.node || '同步正常'
+                    : s.stale
+                      ? s.lastPoll
+                        ? `客户端离线 · ${new Date(s.lastPoll).toLocaleTimeString()}`
+                        : '等待客户端同步'
+                      : s.error || '等待同步'}
+              </span>
             </RuiBadge>
           ) : null}
           <div className="bot-actions">

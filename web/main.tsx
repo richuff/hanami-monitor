@@ -24,6 +24,8 @@ import {
   LockKeyhole,
   FolderUp,
   Clipboard,
+  Menu,
+  X,
 } from 'lucide-react'
 import {
   AppContext,
@@ -195,6 +197,7 @@ function App() {
     [offline, setOffline] = useState(false)
   const [modal, open] = useState<Modal | null>(null)
   const [mobile, setMobile] = useState(() => window.innerWidth <= 960)
+  const [navOpen, setNavOpen] = useState(false)
   const [dark, setDark] = usePref('dark', false),
     [petals, setPetals] = usePref('petals', true),
     [mini, setMini] = usePref('mini', false)
@@ -240,10 +243,12 @@ function App() {
   useEffect(() => {
     const change = () => {
       setPage(route())
+      setNavOpen(false)
       open(null)
       window.scrollTo(0, 0)
     }
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNavOpen(false)
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === 'k' &&
@@ -254,7 +259,9 @@ function App() {
       }
     }
     const resize = () => {
-      setMobile(window.innerWidth <= 960)
+      const next = window.innerWidth <= 960
+      setMobile(next)
+      if (!next) setNavOpen(false)
     }
     window.addEventListener('hashchange', change)
     window.addEventListener('unauthorized', login)
@@ -402,13 +409,25 @@ function App() {
           )}
           <div className="right">
             <header>
-              <button
-                className="icon collapse"
-                aria-label={uiText('切换侧栏')}
-                onClick={() => setMini(!mini)}
-              >
-                <PanelLeft />
-              </button>
+              {mobile ? (
+                <button
+                  type="button"
+                  className="icon mobile-menu-btn"
+                  aria-label={uiText('打开导航菜单')}
+                  aria-expanded={navOpen}
+                  onClick={() => setNavOpen(true)}
+                >
+                  <Menu size={20} />
+                </button>
+              ) : (
+                <button
+                  className="icon collapse"
+                  aria-label={uiText('切换侧栏')}
+                  onClick={() => setMini(!mini)}
+                >
+                  <PanelLeft />
+                </button>
+              )}
               <div className="crumb">
                 <span>{uiText('工作台')}</span>
                 <ChevronRight size={14} />
@@ -507,6 +526,57 @@ function App() {
               <View />
             </main>
           </div>
+          {mobile && navOpen && (
+            <div
+              className="rui-drawer-backdrop mobile-nav-backdrop"
+              role="presentation"
+              onClick={() => setNavOpen(false)}
+            >
+              <nav
+                className="mobile-nav-drawer"
+                aria-label={uiText('移动端导航菜单')}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mobile-nav-drawer__head">
+                  <Brand />
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label={uiText('关闭导航菜单')}
+                    onClick={() => setNavOpen(false)}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <div className="mobile-nav-drawer__body">
+                  {(
+                    [
+                      [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files', 'clipboard']],
+                      [uiText('管理'), ['collection', 'events', 'settings']],
+                    ] as [string, Page[]][]
+                  ).map(([section, items]) => (
+                    <div key={section} className="mobile-nav-drawer__group">
+                      <small>{section}</small>
+                      {items.map((key) => {
+                        const Icon = icons[key]
+                        return (
+                          <a
+                            key={key}
+                            href={'#' + key}
+                            aria-current={page === key ? 'page' : undefined}
+                            onClick={() => setNavOpen(false)}
+                          >
+                            <Icon size={18} />
+                            <span>{pages[key]}</span>
+                          </a>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </nav>
+            </div>
+          )}
           {mobile && (
             <div className="mobile-tabbar" role="navigation" aria-label={uiText('移动端快捷导航')}>
               {mobileTabs.map(([key, shortLabel]) => {

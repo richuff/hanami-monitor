@@ -2775,12 +2775,14 @@
 .tl-board .bot-tools {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 8px;
   padding: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 .tl-board .bot-tools .bot-section {
   position: relative;
@@ -2834,11 +2836,26 @@
 .tl-board .bot-tools .bot-section .rui-select__chevron {
   color: inherit;
 }
+.tl-board .bot-tools .rui-badge {
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.tl-board .bot-tools .tl-badge-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .tl-board .bot-actions {
   display: flex;
   align-items: center;
   margin-left: auto;
   gap: 4px;
+  flex-shrink: 0;
+  color: var(--dim);
 }
 .tl-board .bot-actions .rui-btn svg {
   flex-shrink: 0;
@@ -3088,6 +3105,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .tl-board .bot-tools {
-    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tl-board .bot-tools .bot-section .rui-select__trigger {
+    font-size: 13px;
+    padding: 0 8px 0 30px;
+  }
+  .tl-board .bot-tools .bot-section > svg {
+    left: 9px;
+  }
+  .tl-board .bot-actions .rui-btn {
+    padding: 0 8px;
+    gap: 5px;
   }
 }

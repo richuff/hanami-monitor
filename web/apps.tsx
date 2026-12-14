@@ -1,5 +1,5 @@
 import { uiText } from './i18n'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Activity, ArrowUpRight, ExternalLink } from 'lucide-react'
 import {
   Badge,
@@ -26,42 +26,16 @@ function appTheme(s: Source): string {
 
 export function Apps() {
   const { state, open } = useApp()
-  const [group, setGroup] = useState('')
-  const groups = useMemo(
-    () => [...new Set(state.sources.map((s) => s.group || uiText('未分组')))],
-    [state.sources],
-  )
   const list = useMemo(
     () =>
-      state.sources
-        .filter((s) => !group || (s.group || uiText('未分组')) === group)
-        .sort((a, b) => Number(Boolean(entryHref(b.entryUrl))) - Number(Boolean(entryHref(a.entryUrl)))),
-    [state.sources, group],
+      [...state.sources].sort(
+        (a, b) => Number(Boolean(entryHref(b.entryUrl))) - Number(Boolean(entryHref(a.entryUrl))),
+      ),
+    [state.sources],
   )
 
   return (
     <>
-      <div className="telemetry-tabs" style={{ marginBottom: 14 }}>
-        <button
-          type="button"
-          className={'telemetry-tab' + (!group ? ' is-active' : '')}
-          onClick={() => setGroup('')}
-        >
-          {uiText('全部项目 (')}
-          {state.sources.length})
-        </button>
-        {groups.map((g) => (
-          <button
-            type="button"
-            key={g}
-            className={'telemetry-tab' + (group === g ? ' is-active' : '')}
-            onClick={() => setGroup(g)}
-          >
-            {g}
-          </button>
-        ))}
-      </div>
-
       {list.length ? (
         <div className="app-launchpad">
           {list.map((s) => {
