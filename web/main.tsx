@@ -22,6 +22,7 @@ import {
   Ellipsis,
   WifiOff,
   LockKeyhole,
+  FolderUp,
 } from 'lucide-react'
 import {
   AppContext,
@@ -44,6 +45,7 @@ import { Dashboard } from './dashboard'
 import { Host } from './host'
 import { Modals, Systems, Collection } from './systems'
 import { Records, Events, Settings as Preferences } from './history'
+import { Files } from './files'
 import { RuiCheckbox, RuiTooltipProvider } from './rui'
 import { RuiDropdown } from './vendor/richuff-ui/react/index.js'
 import './vendor/richuff-ui/richuff-ui.css'
@@ -76,6 +78,7 @@ const views = {
   host: Host,
   systems: Systems,
   records: Records,
+  files: Files,
   collection: Collection,
   events: Events,
   settings: Preferences,
@@ -86,6 +89,7 @@ const icons = {
   host: Server,
   systems: Layers,
   records: Database,
+  files: FolderUp,
   collection: SlidersHorizontal,
   events: ScrollText,
   settings: Settings,
@@ -96,6 +100,7 @@ const mobileTabs: [Page, string][] = [
   ['host', uiText('本机')],
   ['systems', uiText('系统')],
   ['records', uiText('历史')],
+  ['files', uiText('中转')],
 ]
 function route() {
   const [page, filter = ''] = location.hash.slice(1).split('/')
@@ -357,7 +362,7 @@ function App() {
               <nav>
                 {(
                   [
-                    [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records']],
+                    [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files']],
                     [uiText('管理'), ['collection', 'events', 'settings']],
                   ] as [string, Page[]][]
                 ).map(([section, items]) => (
@@ -465,6 +470,7 @@ function App() {
                   className="account-menu"
                   items={[
                     { key: 'language', label: switchLabel, icon: 'globe' },
+                    { key: 'files', label: pages.files, icon: 'file-up' },
                     { key: 'collection', label: pages.collection, icon: 'clock' },
                     { key: 'events', label: pages.events, icon: 'activity' },
                     { key: 'settings', label: pages.settings, icon: 'settings' },
@@ -483,7 +489,8 @@ function App() {
                   onSelect={(key) => {
                     if (key === 'language') switchLanguage()
                     else if (key === 'logout') void logout()
-                    else if (key === 'collection' || key === 'events' || key === 'settings') go(key)
+                    else if (key === 'files' || key === 'collection' || key === 'events' || key === 'settings')
+                      go(key)
                   }}
                 >
                   <button className="account-trigger" aria-label={uiText('管理员菜单')} aria-haspopup="menu">
