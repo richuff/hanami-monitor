@@ -155,7 +155,7 @@ export type Modal =
   | { kind: 'record'; id: number }
   | { kind: 'compare'; ids: [number, number] }
   | { kind: 'confirm'; title: string; description: string; action: () => Promise<unknown>; danger?: boolean }
-export type Page = 'overview' | 'apps' | 'host' | 'systems' | 'records' | 'files' | 'collection' | 'events' | 'settings'
+export type Page = 'overview' | 'apps' | 'host' | 'systems' | 'records' | 'files' | 'clipboard' | 'collection' | 'events' | 'settings'
 export const pages: Record<Page, string> = {
   overview: uiText('运行概览'),
   apps: uiText('综合看板'),
@@ -163,6 +163,7 @@ export const pages: Record<Page, string> = {
   systems: uiText('系统管理'),
   records: uiText('历史记录'),
   files: uiText('文件中转'),
+  clipboard: uiText('剪贴板'),
   collection: uiText('采集管理'),
   events: uiText('事件日志'),
   settings: uiText('平台设置'),
