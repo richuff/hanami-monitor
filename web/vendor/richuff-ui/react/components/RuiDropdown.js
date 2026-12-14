@@ -47,6 +47,9 @@ export function RuiDropdown({ items, children, className = '', onSelect, }) {
     }, [open]);
     return (_jsxs("div", { ref: triggerRef, className: cn('rui-dropdown', className), children: [_jsx("div", { onClick: (e) => {
                     e.stopPropagation();
+                    if (!open && triggerRef.current) {
+                        setPos(computePopperPosition(triggerRef.current, { minWidth: 168 }));
+                    }
                     setOpen((v) => !v);
                 }, children: children }), open && typeof document !== 'undefined'
                 ? createPortal(_jsx("div", { ref: menuRef, role: "menu", className: cn('rui-dropdown-menu', pos.dropUp ? 'is-drop-up' : ''), style: {

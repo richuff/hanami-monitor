@@ -224,6 +224,95 @@ test('session auth checks origin and invalidates a logged out session', async (t
   assert.equal((await api('logout', 'POST', null, { cookie })).status, 200)
   assert.equal((await api('state', 'GET', null, { cookie })).status, 401)
 })
+test('file relay stores uploads and allows browser and Android style downloads', async (t) => {
+  const password = 'file-relay-test-password'
+  const url = await app(t, { HANAMI_PASSWORD: password })
+  const login = await fetch(url + '/api/login', {
+    method: 'POST',
+    headers: { 'x-hanami': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+  assert.equal(login.status, 200)
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+  const payload = Buffer.from('花见中转文件\nhello', 'utf8')
+  const name = '报告 2026.txt'
+  const upload = await fetch(url + '/api/files?name=' + encodeURIComponent(name), {
+    method: 'POST',
+    headers: {
+      'x-hanami': '1',
+      cookie,
+      'content-type': 'text/plain; charset=utf-8',
+    },
+    body: payload,
+  })
+  assert.equal(upload.status, 201)
+  const { file } = await upload.json()
+  assert.equal(file.name, name)
+  assert.equal(file.size, payload.length)
+  assert.equal(file.type, 'text/plain')
+
+  const list = await (
+    await fetch(url + '/api/files', { headers: { 'x-hanami': '1', cookie } })
+  ).json()
+  assert.equal(list.files.length, 1)
+  assert.equal(list.used, payload.length)
+  assert.ok(list.limit >= list.fileLimit)
+
+  // A plain anchor click cannot set X-Hanami, so the download route accepts same-origin cookie auth.
+  const download = await fetch(url + '/api/files/' + file.id + '/download', { headers: { cookie } })
+  assert.equal(download.status, 200)
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), payload)
+  assert.match(download.headers.get('content-disposition'), /filename\*=UTF-8''/)
+  assert.match(download.headers.get('content-disposition'), /attachment/)
+  assert.equal(
+    (await fetch(url + '/api/files/' + file.id + '/download')).status,
+    401,
+  )
+
+  // Android's download manager sends the same custom header and session cookie.
+  const android = await fetch(url + '/api/files/' + file.id + '/download', {
+    headers: { 'x-hanami': '1', cookie },
+  })
+  assert.equal(android.status, 200)
+  assert.deepEqual(Buffer.from(await android.arrayBuffer()), payload)
+
+  const removed = await fetch(url + '/api/files/' + file.id, {
+    method: 'DELETE',
+    headers: { 'x-hanami': '1', cookie },
+  })
+  assert.equal(removed.status, 200)
+  const empty = await (
+    await fetch(url + '/api/files', { headers: { 'x-hanami': '1', cookie } })
+  ).json()
+  assert.equal(empty.files.length, 0)
+  assert.equal(empty.used, 0)
+})
+
+test('file relay rejects oversized uploads and read-only API tokens', async (t) => {
+  const password = 'file-limit-test-password'
+  const token = 'independent-file-readonly-token'
+  const url = await app(t, {
+    HANAMI_PASSWORD: password,
+    HANAMI_FILE_LIMIT: '4',
+    HANAMI_API_TOKEN: token,
+  })
+  const login = await fetch(url + '/api/login', {
+    method: 'POST',
+    headers: { 'x-hanami': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+  const upload = await fetch(url + '/api/files?name=big.txt', {
+    method: 'POST',
+    headers: { 'x-hanami': '1', cookie, 'content-type': 'text/plain' },
+    body: Buffer.from('12345'),
+  })
+  assert.equal(upload.status, 413)
+  const readonly = await fetch(url + '/api/files', {
+    headers: { 'x-hanami': '1', authorization: 'Bearer ' + token },
+  })
+  assert.equal(readonly.status, 403)
+})
 test('optional federation token grants only a non-recursive snapshot, never admin access', async (t) => {
   const token = 'independent-federation-test-token'
   const url = await app(t, { HANAMI_PASSWORD: 'private-admin-password', HANAMI_REPORT_TOKEN: token })

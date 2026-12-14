@@ -28,6 +28,9 @@ export function RuiPopconfirm({ title, confirmText = '确定', cancelText = '取
     }, [open]);
     return (_jsxs("div", { ref: triggerRef, className: cn('rui-popconfirm', className), children: [_jsx("div", { onClick: (e) => {
                     e.stopPropagation();
+                    if (!open && triggerRef.current) {
+                        setPos(computePopperPosition(triggerRef.current, { minWidth: 248, maxPopperHeight: 140 }));
+                    }
                     setOpen((v) => !v);
                 }, children: children }), open && typeof document !== 'undefined'
                 ? createPortal(_jsxs("div", { ref: panelRef, className: cn('rui-popconfirm-panel', pos.dropUp ? 'is-drop-up' : ''), style: {
