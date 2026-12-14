@@ -144,6 +144,7 @@ export type ClipboardItem = {
   content: string
   device: string
   time: number
+  pinned?: number | boolean
 }
 export type ClipboardInfo = {
   items: ClipboardItem[]

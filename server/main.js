@@ -297,8 +297,17 @@ async function api(req, res, url) {
     if (!content) throw new Fault('剪贴板内容不能为空', 400)
     if (Buffer.byteLength(content, 'utf8') > 512 * 1024) throw new Fault('剪贴板文本过大（上限 512 KB）', 413)
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 32) : 'Web'
-    const item = { id: randomBytes(16).toString('hex'), content, device, time: Date.now() }
+    const item = { id: randomBytes(16).toString('hex'), content, device, time: Date.now(), pinned: 0 }
     monitor.addClip(item)
+    return send(res, { item })
+  }
+  if (method === 'POST' && route === '/api/clipboard/clear') {
+    return send(res, monitor.clearClips(Boolean(body?.all)))
+  }
+  const clipPin = route.match(/^\/api\/clipboard\/([0-9a-f]{32})\/pin$/)
+  if ((method === 'PUT' || method === 'POST') && clipPin) {
+    const item = monitor.pinClip(clipPin[1], Boolean(body?.pinned))
+    if (!item) throw new Fault('剪贴板记录不存在', 404)
     return send(res, { item })
   }
   const clipDel = route.match(/^\/api\/clipboard\/([0-9a-f]{32})$/)

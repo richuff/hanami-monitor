@@ -475,7 +475,6 @@ function App() {
                   className="account-menu"
                   items={[
                     { key: 'language', label: switchLabel, icon: 'globe' },
-                    { key: 'files', label: pages.files, icon: 'file-up' },
                     { key: 'collection', label: pages.collection, icon: 'clock' },
                     { key: 'events', label: pages.events, icon: 'activity' },
                     { key: 'settings', label: pages.settings, icon: 'settings' },
@@ -494,7 +493,7 @@ function App() {
                   onSelect={(key) => {
                     if (key === 'language') switchLanguage()
                     else if (key === 'logout') void logout()
-                    else if (key === 'files' || key === 'collection' || key === 'events' || key === 'settings')
+                    else if (key === 'collection' || key === 'events' || key === 'settings')
                       go(key)
                   }}
                 >
@@ -514,7 +513,7 @@ function App() {
                 const Icon = icons[key]
                 return (
                   <a key={key} href={'#' + key} aria-current={page === key ? 'page' : undefined}>
-                    <Icon size={19} />
+                    <Icon size={18} />
                     <span>{shortLabel}</span>
                   </a>
                 )

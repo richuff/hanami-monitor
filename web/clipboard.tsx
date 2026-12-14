@@ -1,6 +1,24 @@
 import { uiText } from './i18n'
-import { useCallback, useEffect, useState } from 'react'
-import { Clipboard, ClipboardCopy, FilePlus2, RefreshCw, Send, Trash } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clipboard,
+  ClipboardCopy,
+  ExternalLink,
+  FilePlus2,
+  FolderUp,
+  Link2,
+  Pin,
+  RefreshCw,
+  Search,
+  Send,
+  Trash,
+  Trash2,
+  X,
+} from 'lucide-react'
 import {
   Empty,
   Header,
@@ -14,8 +32,22 @@ import {
   type ClipboardItem,
 } from './lib'
 
+declare global {
+  interface Window {
+    HanamiAndroid?: {
+      copyText?: (text: string) => boolean | void
+      readText?: () => string
+    }
+  }
+}
+
+const POLL_MS = 8000
+const COLLAPSE_LINE_LIMIT = 5
+const COLLAPSE_CHAR_LIMIT = 260
+
 function detectDeviceLabel() {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+  if (typeof window !== 'undefined' && window.HanamiAndroid) return 'Android'
   if (/Android/i.test(ua)) return 'Android'
   if (/iPhone|iPad/i.test(ua)) return 'iOS'
   if (/Windows/i.test(ua)) return 'Windows'
@@ -23,7 +55,39 @@ function detectDeviceLabel() {
   return 'Web'
 }
 
+function extractPureUrl(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed || /[\s\r\n]/.test(trimmed)) return ''
+  if (!/^https?:\/\//i.test(trimmed)) return ''
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href
+  } catch {
+    return ''
+  }
+  return ''
+}
+
+function countLines(text: string) {
+  return text.split(/\r?\n/).length
+}
+
+function formatClock(ms: number) {
+  const d = new Date(ms)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
 async function copyTextSafe(text: string) {
+  const bridge = typeof window !== 'undefined' ? window.HanamiAndroid : undefined
+  if (bridge?.copyText) {
+    try {
+      const result = bridge.copyText(text)
+      if (result !== false) return
+    } catch {
+      // Fall back to standard Clipboard API below
+    }
+  }
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(text)
@@ -34,12 +98,17 @@ async function copyTextSafe(text: string) {
   }
   const ta = document.createElement('textarea')
   ta.value = text
+  ta.setAttribute('readonly', '')
   ta.style.position = 'fixed'
+  ta.style.top = '-9999px'
   ta.style.opacity = '0'
   document.body.appendChild(ta)
+  ta.focus()
   ta.select()
-  document.execCommand('copy')
+  ta.setSelectionRange(0, text.length)
+  const ok = document.execCommand('copy')
   ta.remove()
+  if (!ok) throw new Error(uiText('复制失败，请长按文本手动复制'))
 }
 
 async function uploadToRelay(file: File) {
@@ -61,54 +130,132 @@ async function uploadToRelay(file: File) {
 }
 
 export function ClipboardPage() {
-  const { notify, open } = useApp()
+  const { notify, open, go } = useApp()
   const [tick, setTick] = useState(0)
   const [clipText, setClipText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [query, setQuery] = useState('')
+  const [filterMode, setFilterMode] = useState<'all' | 'pinned'>('all')
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [copiedId, setCopiedId] = useState('')
+  const [lastSyncedAt, setLastSyncedAt] = useState<number>(0)
+  const [recentFiles, setRecentFiles] = useState<string[]>([])
+  const lastRefreshRef = useRef(0)
+  const copiedTimerRef = useRef<number | null>(null)
+
   const { value: clipData, error: clipError } = useData<ClipboardInfo>('clipboard', tick, true)
 
-  const saveClip = useCallback(async (raw?: string) => {
-    const text = (raw ?? clipText).trim()
-    if (!text) return
-    setBusy(true)
-    try {
-      await request('clipboard', 'POST', { content: text, device: detectDeviceLabel() })
-      if (raw === undefined) setClipText('')
-      setTick((n) => n + 1)
-      notify(uiText('已保存到服务器剪贴板'))
-    } catch (e) {
-      notify(errorText(e), true)
-    } finally {
-      setBusy(false)
-    }
-  }, [clipText, notify])
+  useEffect(() => {
+    if (clipData) setLastSyncedAt(Date.now())
+  }, [clipData])
 
-  const uploadFiles = useCallback(async (files: File[]) => {
-    if (!files.length) return
-    setBusy(true)
-    try {
-      for (const file of files) {
-        await uploadToRelay(file)
-        notify(uiText('已保存为中转文件（可在「文件中转」下载）：') + file.name)
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current)
+    }
+  }, [])
+
+  const triggerRefresh = useCallback((force = false) => {
+    const now = Date.now()
+    if (!force && now - lastRefreshRef.current < 1500) return
+    lastRefreshRef.current = now
+    setTick((n) => n + 1)
+  }, [])
+
+  // Lightweight foreground auto-sync so pastes on PC appear automatically on mobile/Android.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !busy) {
+        triggerRefresh()
       }
-    } catch (e) {
-      notify(errorText(e), true)
-    } finally {
-      setBusy(false)
+    }, POLL_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') triggerRefresh()
     }
-  }, [notify])
+    const onFocus = () => triggerRefresh()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [busy, triggerRefresh])
 
-  const saveTextAsFile = useCallback(async (text: string) => {
-    const clean = text.trim()
-    if (!clean) return
-    const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-    const file = new File([clean], `clip-${ts}.txt`, { type: 'text/plain;charset=utf-8' })
-    await uploadFiles([file])
-  }, [uploadFiles])
+  const saveClip = useCallback(
+    async (raw?: string) => {
+      const text = (raw ?? clipText).trim()
+      if (!text) return
+      setBusy(true)
+      try {
+        await request('clipboard', 'POST', { content: text, device: detectDeviceLabel() })
+        if (raw === undefined) setClipText('')
+        triggerRefresh(true)
+        notify(uiText('已保存到服务器剪贴板'))
+      } catch (e) {
+        notify(errorText(e), true)
+      } finally {
+        setBusy(false)
+      }
+    },
+    [clipText, notify, triggerRefresh],
+  )
+
+  const uploadFiles = useCallback(
+    async (files: File[]) => {
+      if (!files.length) return
+      setBusy(true)
+      const uploaded: string[] = []
+      try {
+        for (const file of files) {
+          await uploadToRelay(file)
+          uploaded.push(file.name)
+        }
+        setRecentFiles(uploaded)
+        notify(
+          uploaded.length === 1
+            ? uiText('已存入「文件中转」：') + uploaded[0]
+            : uiText('已存入「文件中转」：') + `${uploaded.length} ${uiText('个文件')}`,
+        )
+      } catch (e) {
+        notify(errorText(e), true)
+      } finally {
+        setBusy(false)
+      }
+    },
+    [notify],
+  )
+
+  const saveTextAsFile = useCallback(
+    async (text: string) => {
+      const clean = text.trim()
+      if (!clean) return
+      const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+      const file = new File([clean], `clip-${ts}.txt`, { type: 'text/plain;charset=utf-8' })
+      await uploadFiles([file])
+    },
+    [uploadFiles],
+  )
 
   const readSystemClipboard = useCallback(async () => {
-    try {
-      if (navigator.clipboard?.read) {
+    const bridge = typeof window !== 'undefined' ? window.HanamiAndroid : undefined
+    if (bridge?.readText) {
+      try {
+        const nativeText = String(bridge.readText() || '')
+        if (nativeText.trim()) {
+          await saveClip(nativeText)
+          return
+        }
+        notify(uiText('本机剪贴板为空，可直接在下方输入框粘贴'), true)
+        return
+      } catch {
+        // Fall through to Web Clipboard API if native bridge failed
+      }
+    }
+
+    let permissionDenied = false
+    if (navigator.clipboard?.read) {
+      try {
         const items = await navigator.clipboard.read()
         const files: File[] = []
         let text = ''
@@ -132,18 +279,30 @@ export function ClipboardPage() {
           await saveClip(text)
           return
         }
+      } catch {
+        permissionDenied = true
       }
-      if (navigator.clipboard?.readText) {
+    }
+
+    if (navigator.clipboard?.readText) {
+      try {
         const text = await navigator.clipboard.readText()
         if (text.trim()) {
           await saveClip(text)
           return
         }
+        permissionDenied = false
+      } catch {
+        permissionDenied = true
       }
-      notify(uiText('剪贴板为空，请直接在下方文本框 Ctrl+V 粘贴'), true)
-    } catch {
-      notify(uiText('浏览器未授予剪贴板读取权限，请直接在下方文本框或页面按 Ctrl+V 粘贴'), true)
     }
+
+    notify(
+      permissionDenied
+        ? uiText('浏览器未授予剪贴板读取权限，请直接在下方输入框粘贴')
+        : uiText('剪贴板为空，请直接在下方输入框粘贴'),
+      true,
+    )
   }, [uploadFiles, saveClip, notify])
 
   useEffect(() => {
@@ -184,6 +343,38 @@ export function ClipboardPage() {
     return () => window.removeEventListener('paste', onPaste)
   }, [uploadFiles, saveClip])
 
+  const togglePin = useCallback(
+    async (item: ClipboardItem) => {
+      const next = !item.pinned
+      setBusy(true)
+      try {
+        await request(`clipboard/${item.id}/pin`, 'PUT', { pinned: next })
+        triggerRefresh(true)
+        notify(next ? uiText('已置顶该片段') : uiText('已取消置顶'))
+      } catch (e) {
+        notify(errorText(e), true)
+      } finally {
+        setBusy(false)
+      }
+    },
+    [notify, triggerRefresh],
+  )
+
+  const handleCopy = useCallback(
+    async (item: ClipboardItem) => {
+      try {
+        await copyTextSafe(item.content)
+        setCopiedId(item.id)
+        if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current)
+        copiedTimerRef.current = window.setTimeout(() => setCopiedId(''), 1800)
+        notify(uiText('已复制到本机剪贴板'))
+      } catch (e) {
+        notify(errorText(e), true)
+      }
+    },
+    [notify],
+  )
+
   function removeClip(item: ClipboardItem) {
     open({
       kind: 'confirm',
@@ -193,115 +384,393 @@ export function ClipboardPage() {
       action: async () => {
         await request('clipboard/' + item.id, 'DELETE')
         notify(uiText('已删除剪贴板记录'))
-        setTick((n) => n + 1)
+        triggerRefresh(true)
       },
     })
   }
+
+  const items = clipData?.items || []
+  const pinnedCount = useMemo(() => items.filter((item) => Boolean(item.pinned)).length, [items])
+  const unpinnedCount = items.length - pinnedCount
+
+  function clearClips() {
+    const clearAll = unpinnedCount === 0 || pinnedCount === 0
+    open({
+      kind: 'confirm',
+      danger: true,
+      title: clearAll ? uiText('清空全部剪贴板') : uiText('清空未置顶剪贴板'),
+      description: clearAll
+        ? pinnedCount > 0
+          ? uiText('确定清空全部剪贴板记录（包含已置顶项）吗？此操作不可撤销。')
+          : uiText(`确定清空全部 ${items.length} 条剪贴板记录吗？此操作不可撤销。`)
+        : uiText(`将清空 ${unpinnedCount} 条未置顶记录，已置顶的 ${pinnedCount} 条常用片段会保留。`),
+      action: async () => {
+        const res = await request<{ removed: number }>('clipboard/clear', 'POST', { all: clearAll })
+        notify(uiText(`已清空 ${res.removed} 条剪贴板记录`))
+        triggerRefresh(true)
+      },
+    })
+  }
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return items.filter((item) => {
+      if (filterMode === 'pinned' && !item.pinned) return false
+      if (!q) return true
+      return item.content.toLowerCase().includes(q) || item.device.toLowerCase().includes(q)
+    })
+  }, [items, filterMode, query])
+
+  const draftUrl = useMemo(() => extractPureUrl(clipText), [clipText])
+  const hasNativeBridge = typeof window !== 'undefined' && Boolean(window.HanamiAndroid?.readText)
 
   return (
     <>
       <div className="page-title">
         <h1>{uiText('剪贴板中转')}</h1>
+        <div className="clip-page-meta">
+          <span className="clip-sync-pill" title={uiText('页面在前台时每 8 秒自动同步，切回前台自动刷新')}>
+            <i />
+            {lastSyncedAt
+              ? `${uiText('自动同步')} · ${formatClock(lastSyncedAt)}`
+              : uiText('自动同步已开启')}
+          </span>
+        </div>
       </div>
-      <div className="files-page">
-        <section className="panel">
-          <Header title={uiText('跨设备剪贴板')}>
+
+      <div className="files-page clip-page">
+        <section className="panel clip-panel">
+          <Header title={uiText('快速粘贴保存')}>
             <button
               type="button"
-              className="btn compact"
+              className="btn compact primary"
               disabled={busy}
               onClick={() => void readSystemClipboard()}
             >
               <Clipboard size={14} />
-              {uiText('读取剪贴板')}
-            </button>
-            <button
-              type="button"
-              className="btn compact"
-              onClick={() => setTick((n) => n + 1)}
-            >
-              <RefreshCw size={14} />
-              {uiText('刷新')}
+              <span>{hasNativeBridge ? uiText('一键粘贴本机') : uiText('读取剪贴板')}</span>
             </button>
           </Header>
+
+          <div className="clip-route-tip">
+            <span>
+              {uiText('文本与链接存入下方剪贴板列表；直接粘贴截图或文件会自动存入')}
+            </span>
+            <button
+              type="button"
+              className="clip-inline-link"
+              onClick={() => go('files')}
+            >
+              <FolderUp size={13} />
+              <span>{uiText('文件中转')}</span>
+            </button>
+          </div>
+
           <div className="clip-composer">
             <textarea
               className="clip-textarea"
-              rows={4}
-              placeholder={uiText('在此输入或直接 Ctrl+V 粘贴文本、链接、截图或文件（粘贴图片/文件会自动存到「文件中转」，长期保存在服务器）…')}
+              rows={3}
+              placeholder={uiText('在此输入或 Ctrl+V 粘贴文本、链接、截图或文件…')}
               value={clipText}
               onChange={(e) => setClipText(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && clipText.trim() && !busy) {
+                  e.preventDefault()
+                  void saveClip()
+                }
+              }}
             />
-            <div className="clip-composer__actions">
-              <button
-                type="button"
-                className="btn compact primary"
-                disabled={busy || !clipText.trim()}
-                onClick={() => void saveClip()}
-              >
-                <Send size={14} />
-                {uiText('保存到剪贴板')}
-              </button>
+            <div className="clip-composer__footer">
+              <div className="clip-composer__actions">
+                <button
+                  type="button"
+                  className="btn compact primary"
+                  disabled={busy || !clipText.trim()}
+                  onClick={() => void saveClip()}
+                >
+                  <Send size={14} />
+                  <span>{uiText('保存到剪贴板')}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn compact"
+                  disabled={busy || !clipText.trim()}
+                  onClick={() => {
+                    void saveTextAsFile(clipText).then(() => setClipText(''))
+                  }}
+                >
+                  <FilePlus2 size={14} />
+                  <span>{uiText('存为 .txt 文件')}</span>
+                </button>
+                {draftUrl && (
+                  <a
+                    className="btn compact clip-url-btn"
+                    href={draftUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink size={14} />
+                    <span>{uiText('打开链接')}</span>
+                  </a>
+                )}
+                {clipText && (
+                  <button
+                    type="button"
+                    className="btn compact clip-ghost-btn"
+                    onClick={() => setClipText('')}
+                  >
+                    <X size={14} />
+                    <span>{uiText('清空')}</span>
+                  </button>
+                )}
+              </div>
+              <span className="clip-composer__hint">
+                {clipText.trim()
+                  ? `${clipText.trim().length} ${uiText('字')} · Ctrl+Enter`
+                  : uiText('Ctrl+Enter 快速保存')}
+              </span>
+            </div>
+          </div>
+
+          {recentFiles.length > 0 && (
+            <div className="clip-relay-banner" role="status">
+              <div className="clip-relay-banner__info">
+                <FolderUp size={15} />
+                <span>
+                  {uiText('已存入「文件中转」：')}
+                  <strong>{recentFiles.join('、')}</strong>
+                </span>
+              </div>
+              <div className="clip-relay-banner__actions">
+                <button
+                  type="button"
+                  className="btn compact primary"
+                  onClick={() => go('files')}
+                >
+                  <span>{uiText('前往文件中转')}</span>
+                  <ArrowRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={uiText('关闭提示')}
+                  onClick={() => setRecentFiles([])}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="panel clip-panel">
+          <Header title={`${uiText('服务器剪贴板')} (${items.length})`}>
+            <div className="clip-head-actions">
               <button
                 type="button"
                 className="btn compact"
-                disabled={busy || !clipText.trim()}
-                onClick={() => {
-                  void saveTextAsFile(clipText).then(() => setClipText(''))
-                }}
+                onClick={() => triggerRefresh(true)}
               >
-                <FilePlus2 size={14} />
-                {uiText('存为 .txt 文件')}
+                <RefreshCw size={14} />
+                <span>{uiText('刷新')}</span>
               </button>
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  className="btn compact clip-danger-btn"
+                  disabled={busy}
+                  onClick={clearClips}
+                >
+                  <Trash2 size={14} />
+                  <span>{pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}</span>
+                </button>
+              )}
             </div>
-          </div>
+          </Header>
+
+          {items.length > 0 && (
+            <div className="clip-toolbar">
+              <div className="clip-search">
+                <Search size={14} className="clip-search__icon" />
+                <input
+                  type="search"
+                  className="clip-search__input"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={uiText('搜索剪贴板文本或来源设备…')}
+                  aria-label={uiText('搜索剪贴板')}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="clip-search__clear"
+                    aria-label={uiText('清除搜索')}
+                    onClick={() => setQuery('')}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+              <div className="clip-filters" role="tablist" aria-label={uiText('筛选片段')}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filterMode === 'all'}
+                  className={'clip-filter-pill' + (filterMode === 'all' ? ' is-active' : '')}
+                  onClick={() => setFilterMode('all')}
+                >
+                  {uiText('全部')} ({items.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filterMode === 'pinned'}
+                  className={'clip-filter-pill' + (filterMode === 'pinned' ? ' is-active' : '')}
+                  onClick={() => setFilterMode('pinned')}
+                >
+                  <Pin size={12} />
+                  {uiText('仅置顶')} ({pinnedCount})
+                </button>
+              </div>
+            </div>
+          )}
+
           <SaveError msg={clipError || ''} />
-          {clipData?.items?.length ? (
+
+          {filteredItems.length ? (
             <div className="clip-list">
-              {clipData.items.map((item) => (
-                <div className="clip-row" key={item.id}>
-                  <div className="clip-row__body">
-                    <pre className="clip-row__text">{item.content}</pre>
-                    <small className="clip-row__meta">
-                      {item.device} · {time(item.time)} · {item.content.length} {uiText('字')}
-                    </small>
-                  </div>
-                  <div className="clip-row__actions">
-                    <button
-                      type="button"
-                      className="btn compact primary"
-                      onClick={() =>
-                        void copyTextSafe(item.content).then(() => notify(uiText('已复制到本机剪贴板')))
+              {filteredItems.map((item) => {
+                const pinned = Boolean(item.pinned)
+                const pureUrl = extractPureUrl(item.content)
+                const lines = countLines(item.content)
+                const isLong = lines > COLLAPSE_LINE_LIMIT || item.content.length > COLLAPSE_CHAR_LIMIT
+                const isExpanded = Boolean(expanded[item.id])
+                const isCopied = copiedId === item.id
+
+                return (
+                  <article className={'clip-card' + (pinned ? ' is-pinned' : '')} key={item.id}>
+                    <div className="clip-card__head">
+                      <div className="clip-card__meta">
+                        {pinned && (
+                          <span className="clip-badge is-pin">
+                            <Pin size={11} />
+                            {uiText('置顶')}
+                          </span>
+                        )}
+                        {pureUrl && (
+                          <span className="clip-badge is-link">
+                            <Link2 size={11} />
+                            {uiText('链接')}
+                          </span>
+                        )}
+                        <span className="clip-badge">{item.device}</span>
+                        <span className="clip-meta-text">{time(item.time)}</span>
+                        <span className="clip-meta-text">
+                          {item.content.length} {uiText('字')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      className={
+                        'clip-card__text' +
+                        (isLong && !isExpanded ? ' is-collapsed' : '') +
+                        (pureUrl ? ' is-url' : '')
                       }
                     >
-                      <ClipboardCopy size={14} />
-                      <span>{uiText('复制')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn compact"
-                      disabled={busy}
-                      title={uiText('保存为 .txt 文件到「文件中转」，方便安卓直接下载')}
-                      onClick={() => void saveTextAsFile(item.content)}
-                    >
-                      <FilePlus2 size={14} />
-                      <span>{uiText('存为文件')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="icon danger"
-                      title={uiText('删除')}
-                      aria-label={uiText('删除')}
-                      onClick={() => removeClip(item)}
-                    >
-                      <Trash size={16} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                      {item.content}
+                    </div>
+
+                    {isLong && (
+                      <button
+                        type="button"
+                        className="clip-expand-btn"
+                        onClick={() =>
+                          setExpanded((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                        }
+                      >
+                        {isExpanded ? (
+                          <>
+                            <ChevronUp size={14} />
+                            <span>{uiText('收起内容')}</span>
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown size={14} />
+                            <span>
+                              {uiText('展开全文')} ({lines} {uiText('行')} · {item.content.length}{' '}
+                              {uiText('字')})
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                    <div className="clip-card__actions">
+                      <button
+                        type="button"
+                        className={'btn compact ' + (isCopied ? 'clip-copied-btn' : 'primary')}
+                        onClick={() => void handleCopy(item)}
+                      >
+                        {isCopied ? <Check size={14} /> : <ClipboardCopy size={14} />}
+                        <span>{isCopied ? uiText('已复制') : uiText('复制')}</span>
+                      </button>
+
+                      {pureUrl && (
+                        <a
+                          className="btn compact clip-url-btn"
+                          href={pureUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink size={14} />
+                          <span>{uiText('打开链接')}</span>
+                        </a>
+                      )}
+
+                      <button
+                        type="button"
+                        className={'btn compact' + (pinned ? ' clip-pinned-btn' : '')}
+                        disabled={busy}
+                        onClick={() => void togglePin(item)}
+                      >
+                        <Pin size={14} />
+                        <span>{pinned ? uiText('取消置顶') : uiText('置顶')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn compact"
+                        disabled={busy}
+                        title={uiText('保存为 .txt 文件到「文件中转」，方便安卓直接下载')}
+                        onClick={() => void saveTextAsFile(item.content)}
+                      >
+                        <FilePlus2 size={14} />
+                        <span>{uiText('存为文件')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="icon danger clip-delete-btn"
+                        title={uiText('删除')}
+                        aria-label={uiText('删除')}
+                        onClick={() => removeClip(item)}
+                      >
+                        <Trash size={15} />
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
+          ) : items.length > 0 ? (
+            <Empty>
+              {query.trim()
+                ? uiText('没有匹配当前关键词的剪贴板记录')
+                : uiText('暂无已置顶的剪贴板片段')}
+            </Empty>
           ) : (
-            <Empty>{uiText('暂无剪贴板记录，可在任意设备粘贴文本、图片或文件保存到服务器')}</Empty>
+            <Empty>{uiText('暂无剪贴板记录，可在任意设备粘贴文本、链接或截图保存到服务器')}</Empty>
           )}
         </section>
       </div>

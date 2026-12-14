@@ -72,6 +72,7 @@ export function createMonitor({
     }
   }
   addColumn('points', 'swap', 'REAL')
+  addColumn('clipboard', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
   for (const [id, name] of Object.entries(builtins))
     run(
       'INSERT OR IGNORE INTO sources(id,kind,name,url,secret,interval,enabled) VALUES(?,?,?,?,?,?,?)',
@@ -500,24 +501,43 @@ export function createMonitor({
     return row
   }
   function clips() {
-    return all('SELECT id,content,device,time FROM clipboard ORDER BY time DESC, id DESC LIMIT 200')
+    return all(
+      'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC LIMIT 200',
+    )
   }
   function addClip(item) {
     run(
-      'INSERT INTO clipboard(id,content,device,time) VALUES(?,?,?,?)',
+      'INSERT INTO clipboard(id,content,device,time,pinned) VALUES(?,?,?,?,?)',
       item.id,
       item.content,
       item.device,
       item.time,
+      item.pinned ? 1 : 0,
     )
     event('已保存剪贴板内容 · ' + item.device + ' · ' + item.content.length + ' 字')
   }
+  function pinClip(id, pinned) {
+    const row = one('SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE id=?', id)
+    if (!row) return null
+    const next = pinned ? 1 : 0
+    run('UPDATE clipboard SET pinned=? WHERE id=?', next, id)
+    event((next ? '已置顶' : '已取消置顶') + '剪贴板内容 · ' + row.id)
+    return { ...row, pinned: next }
+  }
   function removeClip(id) {
-    const row = one('SELECT id,content,device,time FROM clipboard WHERE id=?', id)
+    const row = one('SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE id=?', id)
     if (!row) return null
     run('DELETE FROM clipboard WHERE id=?', id)
     event('已删除剪贴板内容 · ' + row.id)
     return row
+  }
+  function clearClips(includePinned = false) {
+    const res = includePinned
+      ? run('DELETE FROM clipboard')
+      : run('DELETE FROM clipboard WHERE COALESCE(pinned,0)=0')
+    const removed = Number(res?.changes || 0)
+    if (removed > 0) event('已清空剪贴板记录 · ' + removed + ' 条')
+    return { removed }
   }
   function pruneNow() {
     // Older clients may still request a cleanup. Samples are never expired.
@@ -894,7 +914,9 @@ export function createMonitor({
     removeFile,
     clips,
     addClip,
+    pinClip,
     removeClip,
+    clearClips,
     createSession,
     checkSession,
     deleteSession,
