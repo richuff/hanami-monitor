@@ -26,6 +26,7 @@ import {
   Clipboard,
   Menu,
   X,
+  ArrowUp,
 } from 'lucide-react'
 import {
   AppContext,
@@ -198,6 +199,7 @@ function App() {
   const [modal, open] = useState<Modal | null>(null)
   const [mobile, setMobile] = useState(() => window.innerWidth <= 960)
   const [navOpen, setNavOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = usePref('dark', false),
     [petals, setPetals] = usePref('petals', true),
     [mini, setMini] = usePref('mini', false)
@@ -244,6 +246,7 @@ function App() {
     const change = () => {
       setPage(route())
       setNavOpen(false)
+      setScrolled(false)
       open(null)
       window.scrollTo(0, 0)
     }
@@ -263,15 +266,19 @@ function App() {
       setMobile(next)
       if (!next) setNavOpen(false)
     }
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
     window.addEventListener('hashchange', change)
     window.addEventListener('unauthorized', login)
     window.addEventListener('keydown', key)
     window.addEventListener('resize', resize)
+    window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('hashchange', change)
       window.removeEventListener('unauthorized', login)
       window.removeEventListener('keydown', key)
       window.removeEventListener('resize', resize)
+      window.removeEventListener('scroll', onScroll)
     }
   }, [])
   useEffect(() => {
@@ -580,17 +587,40 @@ function App() {
             </div>
           )}
           {mobile && (
-            <div className="mobile-tabbar" role="navigation" aria-label={uiText('移动端快捷导航')}>
-              {mobileTabs.map(([key, shortLabel]) => {
-                const Icon = icons[key]
-                return (
-                  <a key={key} href={'#' + key} aria-current={page === key ? 'page' : undefined}>
-                    <Icon size={18} />
-                    <span>{shortLabel}</span>
-                  </a>
-                )
-              })}
-            </div>
+            <>
+              <div
+                className={'mobile-tabbar' + (scrolled ? ' is-hidden' : '')}
+                role="navigation"
+                aria-label={uiText('移动端快捷导航')}
+                aria-hidden={scrolled}
+              >
+                {mobileTabs.map(([key, shortLabel]) => {
+                  const Icon = icons[key]
+                  return (
+                    <a
+                      key={key}
+                      href={'#' + key}
+                      tabIndex={scrolled ? -1 : 0}
+                      aria-current={page === key ? 'page' : undefined}
+                    >
+                      <Icon size={18} />
+                      <span>{shortLabel}</span>
+                    </a>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                className={'mobile-scroll-top' + (scrolled ? ' is-visible' : '')}
+                aria-label={uiText('返回顶部')}
+                title={uiText('返回顶部')}
+                aria-hidden={!scrolled}
+                tabIndex={scrolled ? 0 : -1}
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              >
+                <ArrowUp size={20} />
+              </button>
+            </>
           )}
         </div>
         {petals && <GlobalPetals />}
