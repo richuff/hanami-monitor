@@ -82,15 +82,28 @@ export function renderBotViews(_ctx, _cache) {
                 _createElementVNode("span", null, uiText("实时日志"))
               ], 8 /* PROPS */, ["onClick"]),
               (!_ctx.overview.bot.connected)
-                ? (_openBlock(), _createElementBlock("a", {
+                ? (_openBlock(), _createElementBlock("div", {
                     key: 0,
-                    href: location.protocol+"//"+location.hostname+":8000/snowluma",
-                    target: "_blank",
-                    rel: "noopener noreferrer",
-                    class: "h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-2"
+                    class: "flex flex-wrap items-center gap-2"
                   }, [
-                    _createElementVNode("i", { class: "lucide-snowflake text-sm" }),
-                    _createElementVNode("span", null, uiText("扫码登录 QQ"))
+                    _createElementVNode("a", {
+                      href: location.protocol+"//"+location.hostname+":8000/napcat",
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                      class: "h-9 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-1.5"
+                    }, [
+                      _createElementVNode("i", { class: "fa-solid fa-cat text-sm" }),
+                      _createElementVNode("span", null, uiText("NapCat 扫码"))
+                    ]),
+                    _createElementVNode("a", {
+                      href: location.protocol+"//"+location.hostname+":8000/snowluma",
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                      class: "h-9 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-1.5"
+                    }, [
+                      _createElementVNode("i", { class: "lucide-snowflake text-sm" }),
+                      _createElementVNode("span", null, uiText("SnowLuma 扫码"))
+                    ])
                   ]))
                 : (_openBlock(), _createElementBlock("button", {
                     key: 1,
