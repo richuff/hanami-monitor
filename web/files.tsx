@@ -32,10 +32,17 @@ function fileIcon(type: string) {
   return FileIcon
 }
 
+type HanamiDownloadWindow = Window & {
+  HanamiAndroid?: {
+    downloadUrl?: (url: string, filename: string) => boolean
+  }
+}
+
 export function Files() {
   const { notify, open } = useApp()
   const [tick, setTick] = useState(0)
   const [progress, setProgress] = useState<{ name: string; pct: number } | null>(null)
+  const [downloads, setDownloads] = useState<Record<string, { pct: number; indeterminate?: boolean }>>({})
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const { value, error } = useData<FilesInfo>('files', tick, true)
@@ -81,6 +88,73 @@ export function Files() {
     setProgress(null)
     if (input.current) input.current.value = ''
     setTick((n) => n + 1)
+  }
+
+  async function downloadFile(file: FileItem) {
+    if (downloads[file.id]) return
+    const url = '/api/files/' + file.id + '/download'
+    const bridge = (window as HanamiDownloadWindow).HanamiAndroid
+    if (bridge && typeof bridge.downloadUrl === 'function') {
+      const absUrl = new URL(url, window.location.href).href
+      if (bridge.downloadUrl(absUrl, file.name)) {
+        setDownloads((prev) => ({ ...prev, [file.id]: { pct: 100 } }))
+        notify(uiText('下载完成：') + file.name)
+        window.setTimeout(() => {
+          setDownloads((prev) => {
+            const next = { ...prev }
+            delete next[file.id]
+            return next
+          })
+        }, 900)
+        return
+      }
+    }
+
+    setDownloads((prev) => ({ ...prev, [file.id]: { pct: 0, indeterminate: !file.size } }))
+    try {
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('GET', url)
+        xhr.setRequestHeader('X-Hanami', '1')
+        xhr.responseType = 'blob'
+        xhr.onprogress = (event) => {
+          const total = event.lengthComputable ? event.total : file.size
+          if (total > 0) {
+            setDownloads((prev) => ({
+              ...prev,
+              [file.id]: { pct: Math.min(100, Math.round((event.loaded / total) * 100)) },
+            }))
+          }
+        }
+        xhr.onload = () => {
+          if (xhr.status === 401) window.dispatchEvent(new Event('unauthorized'))
+          if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response as Blob)
+          else reject(new Error(uiText('下载失败')))
+        }
+        xhr.onerror = () => reject(new Error(uiText('无法连接采集服务')))
+        xhr.send()
+      })
+      setDownloads((prev) => ({ ...prev, [file.id]: { pct: 100 } }))
+      const blobUrl = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = blobUrl
+      anchor.download = file.name
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500)
+      notify(uiText('下载完成：') + file.name)
+    } catch (e) {
+      notify(errorText(e), true)
+    } finally {
+      window.setTimeout(() => {
+        setDownloads((prev) => {
+          const next = { ...prev }
+          delete next[file.id]
+          return next
+        })
+      }, 350)
+    }
   }
 
   function remove(file: FileItem) {
@@ -200,6 +274,7 @@ export function Files() {
                 <div className="file-list">
                   {value.files.map((file) => {
                     const Icon = fileIcon(file.type)
+                    const dl = downloads[file.id]
                     return (
                       <div className="file-row" key={file.id}>
                         <span className="file-row__icon" aria-hidden="true">
@@ -216,21 +291,40 @@ export function Files() {
                           </small>
                         </span>
                         <span className="file-row__actions">
-                          <a
-                            className="btn compact primary"
-                            href={'/api/files/' + file.id + '/download'}
-                            download={file.name}
-                            title={uiText('下载') + ' ' + file.name}
-                          >
-                            <Download size={14} />
-                            <span>{uiText('下载')}</span>
-                          </a>
+                          {dl ? (
+                            <div
+                              className="file-download-progress"
+                              role="progressbar"
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-valuenow={dl.pct}
+                              aria-label={uiText('下载中') + ' ' + file.name}
+                            >
+                              <span
+                                className="file-download-progress__fill"
+                                style={{ width: (dl.indeterminate ? 45 : dl.pct) + '%' }}
+                              />
+                              <span className="file-download-progress__label">
+                                {dl.indeterminate ? uiText('下载中…') : `${uiText('下载中')} ${dl.pct}%`}
+                              </span>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn compact primary"
+                              title={uiText('下载') + ' ' + file.name}
+                              onClick={() => void downloadFile(file)}
+                            >
+                              <Download size={14} />
+                              <span>{uiText('下载')}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="icon danger"
                             title={uiText('删除') + ' ' + file.name}
                             aria-label={uiText('删除') + ' ' + file.name}
-                            disabled={uploading}
+                            disabled={uploading || !!dl}
                             onClick={() => remove(file)}
                           >
                             <Trash size={16} />

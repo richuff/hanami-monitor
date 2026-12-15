@@ -1591,6 +1591,39 @@ button.icon.language-switch {
 .file-row__actions .btn {
   text-decoration: none;
 }
+.file-download-progress {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 110px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--line));
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.file-download-progress__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--primary) 26%, transparent),
+    color-mix(in srgb, var(--chart-pink) 36%, transparent)
+  );
+  transition: width 0.12s linear;
+}
+.file-download-progress__label {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+}
 @media (max-width: 640px) {
   .files-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1611,10 +1644,12 @@ button.icon.language-switch {
     justify-content: space-between;
     gap: 8px;
   }
-  .file-row__actions .btn {
+  .file-row__actions .btn,
+  .file-row__actions .file-download-progress {
     flex: 1 1 auto;
     justify-content: center;
     min-height: 36px;
+    height: 36px;
   }
   .file-row__actions .btn span {
     display: inline;
