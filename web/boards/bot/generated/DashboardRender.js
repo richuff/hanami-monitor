@@ -90,9 +90,9 @@ export function renderBotViews(_ctx, _cache) {
                       href: "http://"+location.hostname+":8000/napcat",
                       target: "_blank",
                       rel: "noopener noreferrer",
-                      class: "h-9 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-1.5"
+                      class: "h-9 px-3.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-xs flex items-center space-x-1.5"
                     }, [
-                      _createElementVNode("i", { class: "fa-solid fa-cat text-sm" }),
+                      _createElementVNode("i", { class: "lucide-cat text-sm" }),
                       _createElementVNode("span", null, uiText("NapCat 扫码"))
                     ]),
                     _createElementVNode("a", {
