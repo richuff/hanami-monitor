@@ -139,12 +139,19 @@ function ContainerFiles({
   const [fileData, setFileData] = useState<ContainerFileContent | null>(null)
   const [fileError, setFileError] = useState('')
   const [fileLoading, setFileLoading] = useState(false)
+  const viewerRef = useRef<HTMLDivElement>(null)
 
   const { value, error } = useData<{ path: string; entries: ContainerEntry[] }>(
     running ? base + 'files?path=' + encodeURIComponent(dirPath) : '',
     refresh + listTick,
     true,
   )
+
+  useEffect(() => {
+    if (selectedPath || fileData || fileError) {
+      viewerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [selectedPath, fileData, fileError])
 
   const openDir = (nextPath: string) => {
     setDirPath(nextPath || '/')
@@ -170,8 +177,13 @@ function ContainerFiles({
       )
       setFileData(res)
     } catch (e) {
+      const msg = e instanceof Error ? e.message : uiText('读取文件失败')
+      if (entry.type === 'link' && msg.includes('目录')) {
+        openDir(targetPath)
+        return
+      }
       setFileData(null)
-      setFileError(e instanceof Error ? e.message : uiText('读取文件失败'))
+      setFileError(msg)
     } finally {
       setFileLoading(false)
     }
@@ -311,7 +323,7 @@ function ContainerFiles({
           </div>
 
           {(selectedPath || fileLoading || fileError) && (
-            <div className="container-file-viewer">
+            <div className="container-file-viewer" ref={viewerRef}>
               <div className="container-file-viewer__head">
                 <strong title={selectedPath}>{selectedPath}</strong>
                 <div className="container-file-viewer__actions">

@@ -387,23 +387,37 @@ export async function dockerDetail(socket, id, kind, opts = {}) {
     return { path: dirPath, entries: parseLsOutput(text) }
   }
   if (kind === 'file') {
-    const filePath = normalizeContainerPath(typeof opts === 'object' ? opts.path : '')
+    let filePath = normalizeContainerPath(typeof opts === 'object' ? opts.path : '')
     if (!filePath || filePath === '/') throw new Fault('请指定具体文件路径', 400)
-    const encoded = encodeURIComponent(filePath)
-    const head = await dockerRequest(socket, basePath + '/archive?path=' + encoded, 'HEAD', true, null, true)
-    const statRaw = head?.headers?.['x-docker-container-path-stat']
+    let tar = null
     let stat = null
-    if (statRaw) {
-      try {
-        stat = JSON.parse(Buffer.from(statRaw, 'base64').toString('utf8'))
-      } catch {}
+    for (let hop = 0; hop < 4; hop++) {
+      const encoded = encodeURIComponent(filePath)
+      const head = await dockerRequest(socket, basePath + '/archive?path=' + encoded, 'HEAD', true, null, true)
+      const statRaw = head?.headers?.['x-docker-container-path-stat']
+      stat = null
+      if (statRaw) {
+        try {
+          stat = JSON.parse(Buffer.from(statRaw, 'base64').toString('utf8'))
+        } catch {}
+      }
+      if (stat && (stat.mode >>> 31) === 1) throw new Fault('目标是目录，请选择具体文件', 400)
+      if (stat && stat.size > 512 * 1024) throw new Fault('文件超过 512 KB，暂不支持在线预览', 413)
+      tar = await dockerRequest(socket, basePath + '/archive?path=' + encoded, 'GET', true)
+      if (!Buffer.isBuffer(tar) || tar.length < 512) throw new Fault('读取容器文件失败', 502)
+      const typeflag = String.fromCharCode(tar[156])
+      if (typeflag === '5') throw new Fault('目标是目录，请选择具体文件', 400)
+      if (typeflag === '2') {
+        const linkTarget = tar.subarray(157, 257).toString('utf8').replace(/\0.*$/, '').trim()
+        if (!linkTarget) throw new Fault('无效的符号链接', 400)
+        filePath = linkTarget.startsWith('/')
+          ? normalizeContainerPath(linkTarget)
+          : normalizeContainerPath(path.posix.join(path.posix.dirname(filePath), linkTarget))
+        continue
+      }
+      break
     }
-    if (stat && (stat.mode >>> 31) === 1) throw new Fault('目标是目录，请选择具体文件', 400)
-    if (stat && stat.size > 512 * 1024) throw new Fault('文件超过 512 KB，暂不支持在线预览', 413)
-    const tar = await dockerRequest(socket, basePath + '/archive?path=' + encoded, 'GET', true)
-    if (!Buffer.isBuffer(tar) || tar.length < 512) throw new Fault('读取容器文件失败', 502)
-    const typeflag = String.fromCharCode(tar[156])
-    if (typeflag === '5') throw new Fault('目标是目录，请选择具体文件', 400)
+    if (!tar || tar.length < 512) throw new Fault('读取容器文件失败', 502)
     const oct = tar.subarray(124, 136).toString('ascii').replace(/\0.*$/, '').trim()
     const size = parseInt(oct || '0', 8) || 0
     const payload = tar.subarray(512, Math.min(tar.length, 512 + size))
