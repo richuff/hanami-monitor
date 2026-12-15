@@ -1,6 +1,17 @@
 import { uiText, fieldLabel, english } from './i18n'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronDown, LockKeyhole, RefreshCw } from 'lucide-react'
+import {
+  ArrowUp,
+  ArrowUpRight,
+  ChevronDown,
+  Copy,
+  FileText,
+  Folder,
+  Link2,
+  LockKeyhole,
+  RefreshCw,
+  X,
+} from 'lucide-react'
 import {
   useApp,
   Header,
@@ -22,8 +33,25 @@ type Stats = {
 type Inspect = {
   restartCount: number
   startedAt: string | null
+  workingDir?: string
   health: { status: string; exitCode?: number; output: string } | null
   mounts: { type: string; destination: string; rw: boolean }[]
+}
+type ContainerEntry = {
+  name: string
+  type: 'dir' | 'file' | 'link'
+  size: number
+  perms: string
+  mtime: string
+  target?: string
+}
+type ContainerFileContent = {
+  path: string
+  name: string
+  size: number
+  binary: boolean
+  truncated: boolean
+  content: string
 }
 function LogTail({ base, refresh }: { base: string; refresh: number }) {
   const [filter, search] = useState('')
@@ -77,6 +105,267 @@ function LogTail({ base, refresh }: { base: string; refresh: number }) {
             ? uiText('正在读取日志…')
             : text || (filter ? uiText('没有匹配的日志') : uiText('暂无日志'))}
         </pre>
+      )}
+    </div>
+  )
+}
+
+function joinContainerPath(dir: string, name: string) {
+  return dir === '/' ? '/' + name : dir + '/' + name
+}
+
+function parentContainerPath(dir: string) {
+  if (!dir || dir === '/') return '/'
+  const idx = dir.lastIndexOf('/')
+  return idx <= 0 ? '/' : dir.slice(0, idx)
+}
+
+function ContainerFiles({
+  base,
+  running,
+  info,
+  refresh,
+}: {
+  base: string
+  running: boolean
+  info?: Inspect
+  refresh: number
+}) {
+  const { notify } = useApp()
+  const [dirPath, setDirPath] = useState('/')
+  const [filter, setFilter] = useState('')
+  const [listTick, setListTick] = useState(0)
+  const [selectedPath, setSelectedPath] = useState('')
+  const [fileData, setFileData] = useState<ContainerFileContent | null>(null)
+  const [fileError, setFileError] = useState('')
+  const [fileLoading, setFileLoading] = useState(false)
+
+  const { value, error } = useData<{ path: string; entries: ContainerEntry[] }>(
+    running ? base + 'files?path=' + encodeURIComponent(dirPath) : '',
+    refresh + listTick,
+    true,
+  )
+
+  const openDir = (nextPath: string) => {
+    setDirPath(nextPath || '/')
+    setFilter('')
+    setSelectedPath('')
+    setFileData(null)
+    setFileError('')
+  }
+
+  const openFile = async (entry: ContainerEntry) => {
+    const targetPath =
+      entry.type === 'link' && entry.target
+        ? entry.target.startsWith('/')
+          ? entry.target
+          : joinContainerPath(dirPath, entry.target)
+        : joinContainerPath(dirPath, entry.name)
+    setSelectedPath(targetPath)
+    setFileLoading(true)
+    setFileError('')
+    try {
+      const res = await request<ContainerFileContent>(
+        base + 'file?path=' + encodeURIComponent(targetPath),
+      )
+      setFileData(res)
+    } catch (e) {
+      setFileData(null)
+      setFileError(e instanceof Error ? e.message : uiText('读取文件失败'))
+    } finally {
+      setFileLoading(false)
+    }
+  }
+
+  const quickPaths = Array.from(
+    new Set([
+      '/',
+      ...(info?.workingDir && info.workingDir !== '/' ? [info.workingDir] : []),
+      ...(info?.mounts?.map((m) => m.destination).filter(Boolean).slice(0, 4) || []),
+    ]),
+  )
+
+  const segments = dirPath === '/' ? [] : dirPath.split('/').filter(Boolean)
+  const entries = (value?.entries || []).filter((entry) =>
+    !filter.trim() ? true : entry.name.toLowerCase().includes(filter.trim().toLowerCase()),
+  )
+
+  return (
+    <div className="stack container-files">
+      <div className="container-files__head">
+        <div>
+          <h2>{uiText('容器文件')}</h2>
+          <small>{uiText('浏览容器内部目录并查看文本文件内容（上限 512 KB）。')}</small>
+        </div>
+        {running && (
+          <div className="container-files__tools">
+            <button
+              type="button"
+              className="btn compact"
+              disabled={dirPath === '/'}
+              onClick={() => openDir(parentContainerPath(dirPath))}
+            >
+              <ArrowUp size={14} />
+              <span>{uiText('上级')}</span>
+            </button>
+            <button
+              type="button"
+              className="btn compact"
+              onClick={() => setListTick((n) => n + 1)}
+            >
+              <RefreshCw size={14} />
+              <span>{uiText('刷新目录')}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {!running ? (
+        <Empty>{uiText('容器未运行，启动后可浏览容器内部文件')}</Empty>
+      ) : (
+        <>
+          <div className="container-files__shortcuts">
+            {quickPaths.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={'container-path-pill' + (dirPath === p ? ' is-active' : '')}
+                onClick={() => openDir(p)}
+              >
+                {p === '/' ? uiText('根目录 /') : p}
+              </button>
+            ))}
+          </div>
+
+          <div className="container-files__nav">
+            <div className="container-breadcrumb" aria-label={uiText('当前目录')}>
+              <button type="button" onClick={() => openDir('/')}>
+                /
+              </button>
+              {segments.map((seg, i) => {
+                const segPath = '/' + segments.slice(0, i + 1).join('/')
+                return (
+                  <span key={segPath} className="container-breadcrumb__seg">
+                    <i>/</i>
+                    <button type="button" onClick={() => openDir(segPath)}>
+                      {seg}
+                    </button>
+                  </span>
+                )
+              })}
+            </div>
+            <input
+              type="search"
+              className="container-files__search"
+              value={filter}
+              placeholder={uiText('筛选当前目录文件…')}
+              aria-label={uiText('筛选当前目录文件')}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+
+          <SaveError msg={error || ''} />
+
+          <div className="container-files__list">
+            {!value && !error ? (
+              <div className="container-files__empty">{uiText('正在读取目录…')}</div>
+            ) : entries.length ? (
+              entries.map((entry) => {
+                const full = joinContainerPath(dirPath, entry.name)
+                const isActive = selectedPath === full
+                return (
+                  <button
+                    key={entry.name}
+                    type="button"
+                    className={'container-file-row' + (isActive ? ' is-active' : '')}
+                    onClick={() => {
+                      if (entry.type === 'dir') openDir(full)
+                      else void openFile(entry)
+                    }}
+                  >
+                    <span className={'container-file-row__icon is-' + entry.type}>
+                      {entry.type === 'dir' ? (
+                        <Folder size={15} />
+                      ) : entry.type === 'link' ? (
+                        <Link2 size={15} />
+                      ) : (
+                        <FileText size={15} />
+                      )}
+                    </span>
+                    <span className="container-file-row__name">
+                      <strong>{entry.name}</strong>
+                      {entry.target ? <small>→ {entry.target}</small> : null}
+                    </span>
+                    <span className="container-file-row__meta">
+                      <span>{entry.type === 'dir' ? uiText('目录') : bytes(entry.size)}</span>
+                      <span className="container-file-row__perms">{entry.perms}</span>
+                    </span>
+                  </button>
+                )
+              })
+            ) : (
+              <div className="container-files__empty">
+                {filter ? uiText('没有匹配的文件或目录') : uiText('当前目录为空')}
+              </div>
+            )}
+          </div>
+
+          {(selectedPath || fileLoading || fileError) && (
+            <div className="container-file-viewer">
+              <div className="container-file-viewer__head">
+                <strong title={selectedPath}>{selectedPath}</strong>
+                <div className="container-file-viewer__actions">
+                  {fileData && !fileData.binary && (
+                    <button
+                      type="button"
+                      className="btn compact"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(fileData.content)
+                        notify(uiText('已复制文件内容'))
+                      }}
+                    >
+                      <Copy size={13} />
+                      <span>{uiText('复制')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label={uiText('关闭文件预览')}
+                    onClick={() => {
+                      setSelectedPath('')
+                      setFileData(null)
+                      setFileError('')
+                    }}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              </div>
+              {fileLoading ? (
+                <div className="container-files__empty">{uiText('正在读取文件内容…')}</div>
+              ) : fileError ? (
+                <SaveError msg={fileError} />
+              ) : fileData?.binary ? (
+                <div className="container-files__empty">
+                  {uiText('二进制文件（')}
+                  {bytes(fileData.size)}
+                  {uiText('），暂不支持文本预览')}
+                </div>
+              ) : fileData ? (
+                <>
+                  <div className="container-file-viewer__info">
+                    <span>
+                      {bytes(fileData.size)}
+                      {fileData.truncated ? uiText(' · 已截断前 256 KB') : ''}
+                    </span>
+                  </div>
+                  <pre className="container-file-viewer__pre">{fileData.content || uiText('（空文件）')}</pre>
+                </>
+              ) : null}
+            </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -162,6 +451,7 @@ export function ContainerDrawer({ c }: { c: Container }) {
           <small>{uiText('仅在此处读取，日志与健康检查输出可能含有敏感信息。')}</small>
         </div>
         <LogTail base={base} refresh={refresh} />
+        <ContainerFiles base={base} running={running} info={info} refresh={refresh} />
       </div>
     </Dialog>
   )

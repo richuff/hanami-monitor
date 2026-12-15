@@ -1,6 +1,7 @@
 import os from 'node:os'
 import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { Fault } from './protocol.js'
 
@@ -196,10 +197,14 @@ export function nodeReport() {
 }
 
 // Socket paths are built from fixed routes and validated IDs, never caller-provided paths.
-export function dockerRequest(socketPath, path, method = 'GET', binary = false) {
+export function dockerRequest(socketPath, reqPath, method = 'GET', binary = false, body = null, withHeaders = false) {
   return new Promise((resolve, reject) => {
     const fail = () => reject(new Error('无法连接 Docker，请检查本机套接字和访问权限'))
-    const req = http.request({ socketPath, path, method, agent: false }, (res) => {
+    const payload = body === null ? null : Buffer.from(JSON.stringify(body), 'utf8')
+    const headers = payload
+      ? { 'Content-Type': 'application/json', 'Content-Length': payload.length }
+      : undefined
+    const req = http.request({ socketPath, path: reqPath, method, headers, agent: false }, (res) => {
       let size = 0
       const chunks = []
       res.on('data', (chunk) => {
@@ -213,18 +218,20 @@ export function dockerRequest(socketPath, path, method = 'GET', binary = false) 
       res.on('end', () => {
         if (res.statusCode < 200 || res.statusCode >= 300)
           return reject(new Fault('Docker 返回 HTTP ' + res.statusCode, res.statusCode === 404 ? 404 : 502))
-        const body = Buffer.concat(chunks)
-        if (binary) return resolve(body)
+        if (withHeaders) return resolve({ headers: res.headers, body: Buffer.concat(chunks) })
+        const raw = Buffer.concat(chunks)
+        if (binary) return resolve(raw)
         try {
-          resolve(size ? JSON.parse(body.toString()) : null)
+          resolve(size ? JSON.parse(raw.toString()) : null)
         } catch {
           fail()
         }
       })
     })
-    const deadline = setTimeout(() => req.destroy(new Error('timeout')), method === 'POST' ? 18000 : 4500)
+    const deadline = setTimeout(() => req.destroy(new Error('timeout')), method === 'POST' ? 18000 : 6000)
     req.on('close', () => clearTimeout(deadline))
     req.on('error', fail)
+    if (payload) req.write(payload)
     req.end()
   })
 }
@@ -295,30 +302,123 @@ function decodeLogs(buffer) {
   return buffer.toString('utf8', 0, written)
 }
 
-export async function dockerDetail(socket, id, kind, tail = '200') {
+function normalizeContainerPath(raw = '/') {
+  const input = String(raw || '/').trim()
+  if (input.includes('\0')) throw new Fault('路径包含非法字符', 400)
+  const prefixed = input.startsWith('/') ? input : '/' + input
+  const norm = path.posix.normalize(prefixed)
+  return norm.length > 1 && norm.endsWith('/') ? norm.slice(0, -1) : norm
+}
+
+function parseLsOutput(output) {
+  const entries = []
+  for (const line of String(output || '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('total ')) continue
+    const m = /^([bcdlps-][rwxsStT-]{9}[.+@]?)\s+\d+\s+\S+\s+\S+\s+(\d+)\s+([A-Za-z]+\s+\d+\s+[\d:]+|\d{4}-\d{2}-\d{2}\s+[\d:]+)\s+(.+)$/.exec(
+      trimmed,
+    )
+    if (!m) continue
+    const [, perms, sizeStr, mtime, rawName] = m
+    if (rawName === '.' || rawName === '..') continue
+    const type = perms[0] === 'd' ? 'dir' : perms[0] === 'l' ? 'link' : 'file'
+    let name = rawName
+    let target = ''
+    if (type === 'link') {
+      const arrow = rawName.indexOf(' -> ')
+      if (arrow !== -1) {
+        name = rawName.slice(0, arrow)
+        target = rawName.slice(arrow + 4)
+      }
+    }
+    if (name === '.' || name === '..') continue
+    entries.push({ name, type, size: Number(sizeStr) || 0, perms, mtime, target })
+  }
+  const order = { dir: 0, link: 1, file: 2 }
+  return entries.sort((a, b) => order[a.type] - order[b.type] || a.name.localeCompare(b.name))
+}
+
+export async function dockerDetail(socket, id, kind, opts = {}) {
   if (!/^[0-9a-f]{64}$/.test(id)) throw new Fault('无效的容器 ID')
-  const path = '/containers/' + id
+  const tail = typeof opts === 'string' ? opts : String(opts?.tail || '200')
+  const basePath = '/containers/' + id
   if (kind === 'logs') {
     if (!/^\d{1,4}$/.test(tail) || +tail < 1 || +tail > 1000) throw new Fault('日志行数须为 1–1000')
     const logs = await dockerRequest(
       socket,
-      path + '/logs?stdout=1&stderr=1&tail=' + Number(tail),
+      basePath + '/logs?stdout=1&stderr=1&tail=' + Number(tail),
       'GET',
       true,
     )
     return { logs: decodeLogs(logs) }
   }
   if (kind === 'inspect') {
-    const { RestartCount, State, Mounts } = await dockerRequest(socket, path + '/json')
+    const { RestartCount, State, Mounts, Config } = await dockerRequest(socket, basePath + '/json')
     const health = State?.Health
     const last = health?.Log?.at(-1)
     return {
       restartCount: RestartCount ?? 0,
       startedAt: State?.StartedAt || null,
+      workingDir: Config?.WorkingDir || '/',
       health: health
         ? { status: health.Status, exitCode: last?.ExitCode, output: last?.Output?.slice(-4096) || '' }
         : null,
       mounts: (Mounts || []).map((m) => ({ type: m.Type, destination: m.Destination, rw: !!m.RW })),
+    }
+  }
+  if (kind === 'files') {
+    const dirPath = normalizeContainerPath(typeof opts === 'object' ? opts.path : '/')
+    const created = await dockerRequest(socket, basePath + '/exec', 'POST', false, {
+      AttachStdout: true,
+      AttachStderr: true,
+      Tty: false,
+      Cmd: ['ls', '-la', dirPath],
+    })
+    if (!created?.Id) throw new Fault('无法创建容器目录读取任务', 502)
+    const raw = await dockerRequest(socket, '/exec/' + created.Id + '/start', 'POST', true, {
+      Detach: false,
+      Tty: false,
+    })
+    const status = await dockerRequest(socket, '/exec/' + created.Id + '/json')
+    const text = decodeLogs(raw)
+    if (status?.ExitCode && status.ExitCode !== 0) {
+      throw new Fault(text.trim() || '无法读取容器目录（请确认容器正在运行且路径存在）', 400)
+    }
+    return { path: dirPath, entries: parseLsOutput(text) }
+  }
+  if (kind === 'file') {
+    const filePath = normalizeContainerPath(typeof opts === 'object' ? opts.path : '')
+    if (!filePath || filePath === '/') throw new Fault('请指定具体文件路径', 400)
+    const encoded = encodeURIComponent(filePath)
+    const head = await dockerRequest(socket, basePath + '/archive?path=' + encoded, 'HEAD', true, null, true)
+    const statRaw = head?.headers?.['x-docker-container-path-stat']
+    let stat = null
+    if (statRaw) {
+      try {
+        stat = JSON.parse(Buffer.from(statRaw, 'base64').toString('utf8'))
+      } catch {}
+    }
+    if (stat && (stat.mode >>> 31) === 1) throw new Fault('目标是目录，请选择具体文件', 400)
+    if (stat && stat.size > 512 * 1024) throw new Fault('文件超过 512 KB，暂不支持在线预览', 413)
+    const tar = await dockerRequest(socket, basePath + '/archive?path=' + encoded, 'GET', true)
+    if (!Buffer.isBuffer(tar) || tar.length < 512) throw new Fault('读取容器文件失败', 502)
+    const typeflag = String.fromCharCode(tar[156])
+    if (typeflag === '5') throw new Fault('目标是目录，请选择具体文件', 400)
+    const oct = tar.subarray(124, 136).toString('ascii').replace(/\0.*$/, '').trim()
+    const size = parseInt(oct || '0', 8) || 0
+    const payload = tar.subarray(512, Math.min(tar.length, 512 + size))
+    const isBinary = payload.subarray(0, 4096).includes(0)
+    const name = stat?.name || path.posix.basename(filePath)
+    if (isBinary) return { path: filePath, name, size, binary: true, truncated: false, content: '' }
+    const limit = 256 * 1024
+    const truncated = payload.length > limit
+    return {
+      path: filePath,
+      name,
+      size,
+      binary: false,
+      truncated,
+      content: payload.subarray(0, limit).toString('utf8'),
     }
   }
   if (kind !== 'stats') throw new Fault('未知容器查询')
@@ -326,7 +426,7 @@ export async function dockerDetail(socket, id, kind, tail = '200') {
     cpu_stats: cpu,
     precpu_stats: prev,
     memory_stats: mem,
-  } = await dockerRequest(socket, path + '/stats?stream=false')
+  } = await dockerRequest(socket, basePath + '/stats?stream=false')
   const diff = cpu?.cpu_usage?.total_usage - prev?.cpu_usage?.total_usage
   const system = cpu?.system_cpu_usage - prev?.system_cpu_usage
   const cores = cpu?.online_cpus || cpu?.cpu_usage?.percpu_usage?.length || 1

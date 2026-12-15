@@ -694,9 +694,9 @@ export function createMonitor({
       for (const key of locked) controlling.delete(key)
     }
   }
-  async function inspect(id, kind, tail) {
+  async function inspect(id, kind, opts) {
     try {
-      return await dockerDetail(socket, id, kind, tail)
+      return await dockerDetail(socket, id, kind, opts)
     } catch (err) {
       throw err instanceof Fault ? err : new Fault('Docker 查询失败，请检查本机套接字和访问权限', 502)
     }
