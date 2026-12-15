@@ -56,7 +56,7 @@ export function renderBotViews(_ctx, _cache) {
               ])
             ]),
             _createCommentVNode(" Primary & Secondary CTAs (Clear Visual Hierarchy) "),
-            _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 shrink-0" }, [
+            _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 shrink-0 bot-hero-actions" }, [
               _createElementVNode("button", {
                 type: "button",
                 onClick: $event => (_ctx.navigateToTab('sessions_metrics')),
@@ -84,7 +84,7 @@ export function renderBotViews(_ctx, _cache) {
               (!_ctx.overview.bot.connected)
                 ? (_openBlock(), _createElementBlock("div", {
                     key: 0,
-                    class: "flex flex-wrap items-center gap-2"
+                    class: "flex flex-wrap items-center gap-2 bot-hero-login-pair"
                   }, [
                     _createElementVNode("a", {
                       href: "http://"+location.hostname+":8000/napcat",
@@ -109,7 +109,7 @@ export function renderBotViews(_ctx, _cache) {
                     key: 1,
                     type: "button",
                     onClick: $event => (_ctx.navigateToTab('memories')),
-                    class: "h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-2 cursor-pointer"
+                    class: "h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-2 cursor-pointer bot-hero-primary"
                   }, [
                     _createElementVNode("i", { class: "lucide-sparkles text-sm" }),
                     _createElementVNode("span", null, uiText("检索长期记忆"))
@@ -117,7 +117,7 @@ export function renderBotViews(_ctx, _cache) {
             ])
           ]),
           _createCommentVNode(" 4 Hardware & Memory KPI Cards (With Initial Skeleton State & Tabular Nums) "),
-          _createElementVNode("div", { class: "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5" }, [
+          _createElementVNode("div", { class: "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 bot-kpi-grid" }, [
             _createCommentVNode(" CPU "),
             _createElementVNode("div", { class: "glass-card kpi-card rounded-2xl p-6 flex flex-col justify-between" }, [
               _createElementVNode("div", { class: "flex items-center justify-between mb-3" }, [
@@ -257,7 +257,7 @@ export function renderBotViews(_ctx, _cache) {
                       }, _toDisplayString(_ctx.jmProgress.active.length) + uiText(" 个进行中"), 1 /* TEXT */))
                     : _createCommentVNode("v-if", true)
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText("实时展示本子图片抓取、流式 PDF 合成与 QQ 群文件上传状态（#jm进度 也可在群内查询）"))
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, uiText("实时展示本子图片抓取、流式 PDF 合成与 QQ 群文件上传状态（#jm进度 也可在群内查询）"))
               ]),
               _createElementVNode("button", {
                 type: "button",
@@ -339,9 +339,9 @@ export function renderBotViews(_ctx, _cache) {
                 _createElementVNode("h3", { class: "text-base font-bold text-slate-800 flex items-center space-x-2" }, [
                   _createElementVNode("i", { class: "fa-solid fa-server text-teal-600" }),
                   _createElementVNode("span", null, uiText("核心基础设施与存储引擎状态")),
-                  _createElementVNode("span", { class: "text-xs px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 font-medium" }, "PostgreSQL · pgvector · Ollama")
+                  _createElementVNode("span", { class: "text-xs px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 font-medium bot-mobile-hide" }, "PostgreSQL · pgvector · Ollama")
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText(" 为 AI 智能体提供可靠的关系型存储、1024 维 HNSW 高维向量索引与本地快速嵌入模型服务 "))
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, uiText(" 为 AI 智能体提供可靠的关系型存储、1024 维 HNSW 高维向量索引与本地快速嵌入模型服务 "))
               ]),
               _createElementVNode("div", { class: "flex items-center space-x-2" }, [
                 _createElementVNode("button", {

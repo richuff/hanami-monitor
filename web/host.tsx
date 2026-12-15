@@ -82,7 +82,7 @@ function Processes({ list, pid }: { list: ProcRow[]; pid: number }) {
   )
 }
 function Runtime({ source: s }: { source: Source }) {
-  const { state, open } = useApp()
+  const { state, open, mobile } = useApp()
   const { value, error } = useData<Detail>('records/' + s.last, undefined, true)
   const p = value?.payload,
     data = p?.data || {},
@@ -154,66 +154,103 @@ function Runtime({ source: s }: { source: Source }) {
           <Facts
             rows={
               isHost
-                ? {
-                    主机名: val('hostname'),
-                    系统版本: val('distribution'),
-                    内核版本: val('release'),
-                    架构: val('arch'),
-                    处理器: val('cpuModel'),
-                    运行时间: duration(m.uptime),
-                    '系统负载 (1 / 5 / 15 分钟)': (data.load as number[]).join(' / '),
-                    内存口径:
-                      (r.memory.limited ? uiText('cgroup 工作集') : uiText('系统已用内存')) +
-                      ' · ' +
-                      bytes(r.memory.used) +
-                      ' / ' +
-                      bytes(r.memory.total) +
-                      ' · ' +
-                      format(r.memory.percent) +
-                      '%',
-                    磁盘口径:
-                      uiText('项目所在文件系统') +
-                      ' · ' +
-                      bytes(r.disk.used) +
-                      ' / ' +
-                      bytes(r.disk.total) +
-                      ' · ' +
-                      format(r.disk.percent) +
-                      '%',
-                    'Swap 使用量': r.swap
-                      ? bytes(r.swap.used) +
-                        ' / ' +
-                        bytes(r.swap.total) +
-                        ' · ' +
-                        format(r.swap.percent) +
-                        '%'
-                      : uiText('未启用或不可用'),
-                    磁盘读取: r.diskIO.read == null ? '—' : bytes(r.diskIO.read) + '/s',
-                    磁盘写入: r.diskIO.write == null ? '—' : bytes(r.diskIO.write) + '/s',
-                  }
-                : docker
+                ? mobile
                   ? {
-                      'Docker Engine': val('version'),
-                      'API 版本': val('api'),
-                      平台: val('os') + ' / ' + val('arch'),
-                      容器数量: m.total,
-                      运行中: m.running,
-                      异常容器: m.unhealthy,
+                      主机名: val('hostname'),
+                      运行时间: duration(m.uptime),
+                      系统负载: (data.load as number[]).join(' / '),
+                      内存:
+                        bytes(r.memory.used) +
+                        ' / ' +
+                        bytes(r.memory.total) +
+                        ' (' +
+                        format(r.memory.percent) +
+                        '%)',
+                      磁盘:
+                        bytes(r.disk.used) +
+                        ' / ' +
+                        bytes(r.disk.total) +
+                        ' (' +
+                        format(r.disk.percent) +
+                        '%)',
+                      Swap: r.swap
+                        ? bytes(r.swap.used) + ' / ' + bytes(r.swap.total) + ' (' + format(r.swap.percent) + '%)'
+                        : uiText('未启用'),
                     }
                   : {
-                      'Node.js': val('version'),
-                      '进程 ID': val('pid'),
-                      进程运行时间: duration(m.uptime),
-                      '常驻内存 RSS': bytes(m.rss),
-                      'V8 堆已用 / 总量': bytes(m.heapUsed) + ' / ' + bytes(m.heapTotal),
-                      外部内存: bytes(m.external),
-                      V8: val('v8'),
-                      OpenSSL: val('openssl'),
-                      libuv: val('uv'),
-                      SQLite: val('sqlite'),
+                      主机名: val('hostname'),
+                      系统版本: val('distribution'),
+                      内核版本: val('release'),
                       架构: val('arch'),
-                      运行环境: val('env'),
+                      处理器: val('cpuModel'),
+                      运行时间: duration(m.uptime),
+                      '系统负载 (1 / 5 / 15 分钟)': (data.load as number[]).join(' / '),
+                      内存口径:
+                        (r.memory.limited ? uiText('cgroup 工作集') : uiText('系统已用内存')) +
+                        ' · ' +
+                        bytes(r.memory.used) +
+                        ' / ' +
+                        bytes(r.memory.total) +
+                        ' · ' +
+                        format(r.memory.percent) +
+                        '%',
+                      磁盘口径:
+                        uiText('项目所在文件系统') +
+                        ' · ' +
+                        bytes(r.disk.used) +
+                        ' / ' +
+                        bytes(r.disk.total) +
+                        ' · ' +
+                        format(r.disk.percent) +
+                        '%',
+                      'Swap 使用量': r.swap
+                        ? bytes(r.swap.used) +
+                          ' / ' +
+                          bytes(r.swap.total) +
+                          ' · ' +
+                          format(r.swap.percent) +
+                          '%'
+                        : uiText('未启用或不可用'),
+                      磁盘读取: r.diskIO.read == null ? '—' : bytes(r.diskIO.read) + '/s',
+                      磁盘写入: r.diskIO.write == null ? '—' : bytes(r.diskIO.write) + '/s',
                     }
+                : docker
+                  ? mobile
+                    ? {
+                        'Docker Engine': val('version'),
+                        容器数量: m.total,
+                        运行中: m.running,
+                        异常容器: m.unhealthy,
+                      }
+                    : {
+                        'Docker Engine': val('version'),
+                        'API 版本': val('api'),
+                        平台: val('os') + ' / ' + val('arch'),
+                        容器数量: m.total,
+                        运行中: m.running,
+                        异常容器: m.unhealthy,
+                      }
+                  : mobile
+                    ? {
+                        'Node.js': val('version'),
+                        进程运行时间: duration(m.uptime),
+                        '常驻内存 RSS': bytes(m.rss),
+                        'V8 堆': bytes(m.heapUsed) + ' / ' + bytes(m.heapTotal),
+                      }
+                    : {
+                        'Node.js': val('version'),
+                        '进程 ID': val('pid'),
+                        进程运行时间: duration(m.uptime),
+                        '常驻内存 RSS': bytes(m.rss),
+                        'V8 堆已用 / 总量': bytes(m.heapUsed) + ' / ' + bytes(m.heapTotal),
+                        外部内存: bytes(m.external),
+                        V8: val('v8'),
+                        OpenSSL: val('openssl'),
+                        libuv: val('uv'),
+                        SQLite: val('sqlite'),
+                        架构: val('arch'),
+                        运行环境: val('env'),
+                      }
             }
           />
         )}

@@ -208,8 +208,11 @@ export function Files() {
                         <span className="file-row__info">
                           <strong title={file.name}>{file.name}</strong>
                           <small>
-                            {bytes(file.size)} · {time(file.time)} ·{' '}
-                            {file.type || uiText('未知类型')}
+                            {bytes(file.size)} · {time(file.time)}
+                            <span className="mobile-hide">
+                              {' · '}
+                              {file.type || uiText('未知类型')}
+                            </span>
                           </small>
                         </span>
                         <span className="file-row__actions">

@@ -303,15 +303,14 @@
     padding-right: 10px;
   }
   .bot-tools .bot-actions {
-    grid-template-columns: 0.8fr 1fr 1.35fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
   }
   .bot-actions .rui-btn {
     height: auto;
-    min-height: 40px;
-    white-space: normal;
-    line-height: 1.35;
-  }
-  .bot-actions .rui-btn {
+    min-height: 38px;
+    white-space: nowrap;
+    line-height: 1.3;
     font-size: 12px;
   }
 }
@@ -548,6 +547,71 @@
 :is(.bot-body, .rui-modal-backdrop) .space-x-2\.5 > :not(:first-child) { margin-left: 0.625rem; }
 :is(.bot-body, .rui-modal-backdrop) .space-y-2\.5 > :not(:first-child) { margin-top: 0.625rem; }
 :is(.bot-body, .rui-modal-backdrop) .p-2\.5 { padding: 0.625rem; }
+
+/* Mobile Bot Workspace Refinement (<= 640px container width) */
+@container botworkspace (max-width: 640px) {
+  .bot-body .bot-mobile-hide {
+    display: none !important;
+  }
+  .bot-body section.glass-card.p-6 {
+    padding: 14px;
+    gap: 14px;
+  }
+  .bot-body .bot-hero-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    width: 100%;
+  }
+  .bot-body .bot-hero-actions > button {
+    width: 100%;
+    justify-content: center;
+    padding-inline: 8px;
+    white-space: nowrap;
+    min-height: 36px;
+  }
+  .bot-body .bot-hero-login-pair {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .bot-body .bot-hero-login-pair > a {
+    width: 100%;
+    justify-content: center;
+    padding-inline: 10px;
+    white-space: nowrap;
+    min-height: 38px;
+  }
+  .bot-body .bot-hero-primary {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+    min-height: 38px;
+  }
+  .bot-body .bot-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .bot-body .bot-kpi-grid .kpi-card {
+    padding: 13px 12px;
+    border-radius: 14px;
+  }
+  .bot-body .bot-kpi-grid .kpi-card .text-3xl {
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+  .bot-body .bot-kpi-grid .kpi-card .w-9.h-9 {
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 0.6rem;
+  }
+  .bot-body .bot-kpi-grid .kpi-card p.truncate {
+    font-size: 11px;
+    margin-top: 7px;
+  }
+}
 :is(.bot-body, .rui-modal-backdrop) .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
 :is(.bot-body, .rui-modal-backdrop) .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
 :is(.bot-body, .rui-modal-backdrop) .mb-1\.5 { margin-bottom: 0.375rem; }

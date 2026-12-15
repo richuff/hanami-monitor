@@ -493,6 +493,7 @@ function App() {
                   key={page}
                   className="account-menu"
                   items={[
+                    { key: 'petals', label: petals ? uiText('关闭落花') : uiText('开启落花'), icon: 'sparkles' },
                     { key: 'language', label: switchLabel, icon: 'globe' },
                     { key: 'collection', label: pages.collection, icon: 'clock' },
                     { key: 'events', label: pages.events, icon: 'activity' },
@@ -510,7 +511,8 @@ function App() {
                       : []),
                   ]}
                   onSelect={(key) => {
-                    if (key === 'language') switchLanguage()
+                    if (key === 'petals') setPetals(!petals)
+                    else if (key === 'language') switchLanguage()
                     else if (key === 'logout') void logout()
                     else if (key === 'collection' || key === 'events' || key === 'settings')
                       go(key)

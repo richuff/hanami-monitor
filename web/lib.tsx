@@ -543,7 +543,7 @@ export function Table({
   onToggleId?: (id: number) => void
   onToggleAll?: (checked: boolean) => void
 }) {
-  const { open } = useApp()
+  const { open, mobile } = useApp()
   if (!rows.length) return <Empty>{uiText('暂无匹配的采集记录')}</Empty>
   const columns: SortableColumn<Entry>[] = [
     {
@@ -561,13 +561,17 @@ export function Table({
         </span>
       ),
     },
-    {
-      key: 'trigger',
-      title: uiText('采集方式'),
-      sortable: true,
-      sortValue: (r) => triggers[r.trigger] || r.trigger,
-      render: (r) => triggers[r.trigger] || r.trigger,
-    },
+    ...(!mobile
+      ? [
+          {
+            key: 'trigger',
+            title: uiText('采集方式'),
+            sortable: true,
+            sortValue: (r: Entry) => triggers[r.trigger] || r.trigger,
+            render: (r: Entry) => triggers[r.trigger] || r.trigger,
+          },
+        ]
+      : []),
     {
       key: 'status',
       title: uiText('状态'),
@@ -575,14 +579,18 @@ export function Table({
       sortValue: (r) => r.status,
       render: (r) => <Badge status={r.status} />,
     },
-    {
-      key: 'elapsed',
-      title: uiText('耗时'),
-      align: 'right',
-      sortable: true,
-      sortValue: (r) => r.elapsed,
-      render: (r) => <span className="mono-cell">{r.trigger === 'push' ? '—' : ms(r.elapsed)}</span>,
-    },
+    ...(!mobile
+      ? [
+          {
+            key: 'elapsed',
+            title: uiText('耗时'),
+            align: 'right' as const,
+            sortable: true,
+            sortValue: (r: Entry) => r.elapsed,
+            render: (r: Entry) => <span className="mono-cell">{r.trigger === 'push' ? '—' : ms(r.elapsed)}</span>,
+          },
+        ]
+      : []),
     {
       key: 'time',
       title: uiText('采集时间'),
