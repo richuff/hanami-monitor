@@ -87,7 +87,7 @@ export function renderBotViews(_ctx, _cache) {
                     class: "flex flex-wrap items-center gap-2"
                   }, [
                     _createElementVNode("a", {
-                      href: location.protocol+"//"+location.hostname+":8000/napcat",
+                      href: "http://"+location.hostname+":8000/napcat",
                       target: "_blank",
                       rel: "noopener noreferrer",
                       class: "h-9 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-1.5"
@@ -96,7 +96,7 @@ export function renderBotViews(_ctx, _cache) {
                       _createElementVNode("span", null, uiText("NapCat 扫码"))
                     ]),
                     _createElementVNode("a", {
-                      href: location.protocol+"//"+location.hostname+":8000/snowluma",
+                      href: "http://"+location.hostname+":8000/snowluma",
                       target: "_blank",
                       rel: "noopener noreferrer",
                       class: "h-9 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-1.5"
@@ -699,7 +699,7 @@ export function renderBotViews(_ctx, _cache) {
                       _createElementVNode("p", null, uiText("正在等待 OneBot 服务连接 (ws://127.0.0.1:3001)...")),
                       _createElementVNode("div", { class: "pt-2 flex flex-wrap justify-center gap-2" }, [
                         _createElementVNode("a", {
-                          href: location.protocol+"//"+location.hostname+":8000/snowluma",
+                          href: "http://"+location.hostname+":8000/snowluma",
                           target: "_blank",
                           class: "inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-medium shadow-xs transition-all"
                         }, [
@@ -707,7 +707,7 @@ export function renderBotViews(_ctx, _cache) {
                           _createElementVNode("span", null, uiText("进入 SnowLuma 扫码登录"))
                         ]),
                         _createElementVNode("a", {
-                          href: location.protocol+"//"+location.hostname+":8000/napcat",
+                          href: "http://"+location.hostname+":8000/napcat",
                           target: "_blank",
                           class: "inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white font-medium shadow-xs transition-all"
                         }, [
