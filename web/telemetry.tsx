@@ -203,7 +203,10 @@ function ClashTelemetryView({
   sampleLimit?: number
   onSampleLimitChange?: (n: number) => void
 }) {
+  const { mobile } = useApp()
   const [chartTab, setChartTab] = useState<'rate' | 'today' | 'conns'>('rate')
+  const [detailTab, setDetailTab] = useState<'hosts' | 'procs' | 'proxies'>('hosts')
+  const [showAllRows, setShowAllRows] = useState(false)
   const m = payload.metrics || {}
   const d = payload.data || {}
   const downRate = asNum(m.proxy_down_rate_bps)
@@ -417,23 +420,54 @@ function ClashTelemetryView({
     },
   ]
 
+  const mobileDetailItems = useMemo(() => {
+    if (detailTab === 'procs') {
+      return procs.map((r) => ({
+        key: r.proc,
+        name: r.proc,
+        value: bytes(r.total),
+        pct: procSum > 0 ? (r.total / procSum) * 100 : 0,
+        meta: `${r.hits.toLocaleString()} ${uiText('次连接')}`,
+      }))
+    }
+    if (detailTab === 'proxies') {
+      return proxies.map((r) => ({
+        key: r.name,
+        name: r.name,
+        value: bytes(r.total),
+        pct: proxySum > 0 ? (r.total / proxySum) * 100 : 0,
+        meta: `↓ ${bytes(r.down)} · ↑ ${bytes(r.up)}`,
+      }))
+    }
+    return hosts.map((r) => ({
+      key: r.host,
+      name: r.host,
+      value: bytes(r.total),
+      pct: hostSum > 0 ? (r.total / hostSum) * 100 : 0,
+      meta: `↓ ${bytes(r.down)} · ↑ ${bytes(r.up)}`,
+    }))
+  }, [detailTab, hosts, procs, proxies, hostSum, procSum, proxySum])
+
+  const visibleMobileDetail = showAllRows ? mobileDetailItems : mobileDetailItems.slice(0, 5)
+
   return (
     <div className="telemetry">
       <div className="telemetry-banner">
         <div className="telemetry-banner__meta">
           <RuiBadge variant={online ? 'success' : 'warning'}>
-            {online ? uiText('Clash 内核在线') : uiText('内核离线')}
+            {online ? (mobile ? uiText('Clash 在线') : uiText('Clash 内核在线')) : uiText('内核离线')}
           </RuiBadge>
           <RuiBadge variant="brand">
             {uiText('节点 ·')} {curNode}
           </RuiBadge>
-          {todayLabel && (
+          {!mobile && todayLabel && (
             <span>
               {uiText('统计日')} {todayLabel}
             </span>
           )}
+          {mobile && reportedAgo && <span>{reportedAgo}</span>}
         </div>
-        {reportedAt && (
+        {!mobile && reportedAt && (
           <small>
             {uiText('上报时间')} {reportedAt}
             {reportedAgo ? ` (${reportedAgo})` : ''}
@@ -441,60 +475,97 @@ function ClashTelemetryView({
         )}
       </div>
 
-      <div className="telemetry-kpis">
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <ArrowDown size={14} />
-            {uiText('实时下行速率')}
-          </span>
-          <strong className="telemetry-kpi__value">{bytes(downRate)}/s</strong>
-          <span className="telemetry-kpi__sub">{uiText('代理实时接收带宽')}</span>
+      {mobile ? (
+        <div className="telemetry-kpis">
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <ArrowDown size={13} />
+              {uiText('实时速率')}
+            </span>
+            <strong className="telemetry-kpi__value">↓ {bytes(downRate)}/s</strong>
+            <span className="telemetry-kpi__sub">↑ {bytes(upRate)}/s</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Activity size={13} />
+              {uiText('今日代理')}
+            </span>
+            <strong className="telemetry-kpi__value">{bytes(todayBytes)}</strong>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Calendar size={13} />
+              {uiText('本月累计')}
+            </span>
+            <strong className="telemetry-kpi__value">{bytes(monthBytes)}</strong>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Network size={13} />
+              {uiText('活跃连接')}
+            </span>
+            <strong className="telemetry-kpi__value">{activeConns}</strong>
+            <span className="telemetry-kpi__sub">
+              {proxies.length} {uiText('个出口')}
+            </span>
+          </div>
         </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <ArrowUp size={14} />
-            {uiText('实时上行速率')}
-          </span>
-          <strong className="telemetry-kpi__value">{bytes(upRate)}/s</strong>
-          <span className="telemetry-kpi__sub">{uiText('代理实时发送带宽')}</span>
+      ) : (
+        <div className="telemetry-kpis">
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <ArrowDown size={14} />
+              {uiText('实时下行速率')}
+            </span>
+            <strong className="telemetry-kpi__value">{bytes(downRate)}/s</strong>
+            <span className="telemetry-kpi__sub">{uiText('代理实时接收带宽')}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <ArrowUp size={14} />
+              {uiText('实时上行速率')}
+            </span>
+            <strong className="telemetry-kpi__value">{bytes(upRate)}/s</strong>
+            <span className="telemetry-kpi__sub">{uiText('代理实时发送带宽')}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Activity size={14} />
+              {uiText('今日代理总量')}
+            </span>
+            <strong className="telemetry-kpi__value">{bytes(todayBytes)}</strong>
+            <span className="telemetry-kpi__sub">{uiText('仅统计代理出口流量')}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Calendar size={14} />
+              {uiText('本月累计代理')}
+            </span>
+            <strong className="telemetry-kpi__value">{bytes(monthBytes)}</strong>
+            <span className="telemetry-kpi__sub">{uiText('当月订阅累计消耗')}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Network size={14} />
+              {uiText('活跃代理连接')}
+            </span>
+            <strong className="telemetry-kpi__value">{activeConns}</strong>
+            <span className="telemetry-kpi__sub">{uiText('当前转发中的会话数')}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Globe2 size={14} />
+              {uiText('当前出口节点')}
+            </span>
+            <strong className="telemetry-kpi__value" title={curNode}>
+              {curNode}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {proxies.length} {uiText('个今日活跃出口')}
+            </span>
+          </div>
         </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Activity size={14} />
-            {uiText('今日代理总量')}
-          </span>
-          <strong className="telemetry-kpi__value">{bytes(todayBytes)}</strong>
-          <span className="telemetry-kpi__sub">{uiText('仅统计代理出口流量')}</span>
-        </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Calendar size={14} />
-            {uiText('本月累计代理')}
-          </span>
-          <strong className="telemetry-kpi__value">{bytes(monthBytes)}</strong>
-          <span className="telemetry-kpi__sub">{uiText('当月订阅累计消耗')}</span>
-        </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Network size={14} />
-            {uiText('活跃代理连接')}
-          </span>
-          <strong className="telemetry-kpi__value">{activeConns}</strong>
-          <span className="telemetry-kpi__sub">{uiText('当前转发中的会话数')}</span>
-        </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Globe2 size={14} />
-            {uiText('当前出口节点')}
-          </span>
-          <strong className="telemetry-kpi__value" title={curNode}>
-            {curNode}
-          </strong>
-          <span className="telemetry-kpi__sub">
-            {proxies.length} {uiText('个今日活跃出口')}
-          </span>
-        </div>
-      </div>
+      )}
 
       {budget && (
         <div className="telemetry-budgets">
@@ -516,14 +587,14 @@ function ClashTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Gauge size={15} />
-              {uiText('代理流量趋势分析')}
+              {mobile ? uiText('流量趋势') : uiText('代理流量趋势分析')}
             </h3>
             <div className="telemetry-tabs mobile-trio">
               {(
                 [
-                  ['rate', uiText('上下行速率')],
-                  ['today', uiText('今日累计')],
-                  ['conns', uiText('活跃连接')],
+                  ['rate', mobile ? uiText('速率') : uiText('上下行速率')],
+                  ['today', mobile ? uiText('今日') : uiText('今日累计')],
+                  ['conns', mobile ? uiText('连接') : uiText('活跃连接')],
                 ] as const
               ).map(([k, label]) => (
                 <button
@@ -535,7 +606,7 @@ function ClashTelemetryView({
                   {label}
                 </button>
               ))}
-              {onSampleLimitChange && sampleLimit && (
+              {!mobile && onSampleLimitChange && sampleLimit && (
                 <>
                   {[60, 120, 240].map((n) => (
                     <button
@@ -552,74 +623,144 @@ function ClashTelemetryView({
             </div>
           </div>
           {chartData.kind === 'line' ? (
-            <SakuraLineChart labels={chartData.labels} series={chartData.series} height={175} />
+            <SakuraLineChart labels={chartData.labels} series={chartData.series} height={mobile ? 145 : 175} />
           ) : (
-            <SakuraBarChart labels={chartData.labels} series={chartData.series} height={165} />
+            <SakuraBarChart labels={chartData.labels} series={chartData.series} height={mobile ? 140 : 165} />
           )}
         </div>
       )}
 
-      {proxies.length > 0 && (
-        <div className="telemetry-card">
-          <div className="telemetry-card__head">
-            <h3>
-              <Radio size={15} />
-              {uiText('出口节点流量分布')}
-            </h3>
-            <small>
-              {uiText('合计')} {bytes(proxySum)}
-            </small>
+      {mobile ? (
+        (hosts.length > 0 || procs.length > 0 || proxies.length > 0) && (
+          <div className="telemetry-card">
+            <div className="telemetry-card__head">
+              <h3>
+                <Radio size={15} />
+                {uiText('流量排行 Top')}
+              </h3>
+              <div className="telemetry-tabs mobile-trio">
+                {(
+                  [
+                    ['hosts', uiText('域名')],
+                    ['procs', uiText('进程')],
+                    ['proxies', uiText('节点')],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    type="button"
+                    key={k}
+                    className={'telemetry-tab' + (detailTab === k ? ' is-active' : '')}
+                    onClick={() => {
+                      setDetailTab(k)
+                      setShowAllRows(false)
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {visibleMobileDetail.length ? (
+              <div className="telemetry-mobile-list">
+                {visibleMobileDetail.map((item) => (
+                  <div className="telemetry-mobile-row" key={item.key}>
+                    <div className="telemetry-mobile-row__top">
+                      <span className="telemetry-mobile-row__name" title={item.name}>
+                        {item.name}
+                      </span>
+                      <span className="telemetry-mobile-row__val">{item.value}</span>
+                    </div>
+                    <div className="telemetry-mobile-row__bar">
+                      <i style={{ width: `${Math.min(100, Math.max(2, item.pct))}%` }} />
+                    </div>
+                    <div className="telemetry-mobile-row__sub">
+                      <span>{item.meta}</span>
+                      <span>{item.pct.toFixed(1)}%</span>
+                    </div>
+                  </div>
+                ))}
+                {mobileDetailItems.length > 5 && (
+                  <button
+                    type="button"
+                    className="btn compact telemetry-mobile-more"
+                    onClick={() => setShowAllRows((v) => !v)}
+                  >
+                    {showAllRows
+                      ? uiText('收起')
+                      : `${uiText('展开全部')} (${mobileDetailItems.length})`}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <Empty>{uiText('暂无流量记录')}</Empty>
+            )}
           </div>
-          <div className="telemetry-split">
-            <SakuraPieChart
-              data={proxyPie}
-              height={148}
-              centerLabel={uiText('节点合计')}
-              centerValue={bytes(proxySum)}
-              ariaLabel={uiText('出口节点流量占比')}
-            />
-            <RichSortableTable
-              columns={proxyCols}
-              rows={proxies}
-              rowKey={(r) => r.name}
-              defaultSort={{ key: 'total', dir: 'desc' }}
-              striped
-            />
-          </div>
-        </div>
-      )}
+        )
+      ) : (
+        <>
+          {proxies.length > 0 && (
+            <div className="telemetry-card">
+              <div className="telemetry-card__head">
+                <h3>
+                  <Radio size={15} />
+                  {uiText('出口节点流量分布')}
+                </h3>
+                <small>
+                  {uiText('合计')} {bytes(proxySum)}
+                </small>
+              </div>
+              <div className="telemetry-split">
+                <SakuraPieChart
+                  data={proxyPie}
+                  height={148}
+                  centerLabel={uiText('节点合计')}
+                  centerValue={bytes(proxySum)}
+                  ariaLabel={uiText('出口节点流量占比')}
+                />
+                <RichSortableTable
+                  columns={proxyCols}
+                  rows={proxies}
+                  rowKey={(r) => r.name}
+                  defaultSort={{ key: 'total', dir: 'desc' }}
+                  striped
+                />
+              </div>
+            </div>
+          )}
 
-      {(hosts.length > 0 || procs.length > 0) && (
-        <div className="telemetry-tables">
-          <div className="telemetry-card">
-            <div className="telemetry-card__head">
-              <h3>{uiText('Top 代理域名')}</h3>
-              <small>{uiText('点击表头可排序')}</small>
+          {(hosts.length > 0 || procs.length > 0) && (
+            <div className="telemetry-tables">
+              <div className="telemetry-card">
+                <div className="telemetry-card__head">
+                  <h3>{uiText('Top 代理域名')}</h3>
+                  <small>{uiText('点击表头可排序')}</small>
+                </div>
+                <RichSortableTable
+                  columns={hostCols}
+                  rows={hosts}
+                  rowKey={(r) => r.host}
+                  defaultSort={{ key: 'total', dir: 'desc' }}
+                  emptyText={uiText('暂无域名排行')}
+                  striped
+                />
+              </div>
+              <div className="telemetry-card">
+                <div className="telemetry-card__head">
+                  <h3>{uiText('Top 代理进程')}</h3>
+                  <small>{uiText('点击表头可排序')}</small>
+                </div>
+                <RichSortableTable
+                  columns={procCols}
+                  rows={procs}
+                  rowKey={(r) => r.proc}
+                  defaultSort={{ key: 'total', dir: 'desc' }}
+                  emptyText={uiText('暂无进程排行')}
+                  striped
+                />
+              </div>
             </div>
-            <RichSortableTable
-              columns={hostCols}
-              rows={hosts}
-              rowKey={(r) => r.host}
-              defaultSort={{ key: 'total', dir: 'desc' }}
-              emptyText={uiText('暂无域名排行')}
-              striped
-            />
-          </div>
-          <div className="telemetry-card">
-            <div className="telemetry-card__head">
-              <h3>{uiText('Top 代理进程')}</h3>
-              <small>{uiText('点击表头可排序')}</small>
-            </div>
-            <RichSortableTable
-              columns={procCols}
-              rows={procs}
-              rowKey={(r) => r.proc}
-              defaultSort={{ key: 'total', dir: 'desc' }}
-              emptyText={uiText('暂无进程排行')}
-              striped
-            />
-          </div>
-        </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -856,7 +997,9 @@ function AiBotTelemetryView({
   sampleLimit?: number
   onSampleLimitChange?: (n: number) => void
 }) {
+  const { mobile } = useApp()
   const [chartTab, setChartTab] = useState<'tokens' | 'reqs' | 'msgs'>('tokens')
+  const [showAllModels, setShowAllModels] = useState(false)
   const m = payload.metrics || {}
   const d = payload.data || {}
   const botInfo = isRecord(d.bot) ? d.bot : {}
@@ -978,22 +1121,35 @@ function AiBotTelemetryView({
     },
   ]
 
+  const rankedModels = useMemo(
+    () => [...models].sort((a, b) => b.totalTokens - a.totalTokens),
+    [models],
+  )
+  const totalModelTokens = useMemo(
+    () => rankedModels.reduce((sum, r) => sum + r.totalTokens, 0),
+    [rankedModels],
+  )
+  const visibleMobileModels = showAllModels ? rankedModels : rankedModels.slice(0, 5)
+  const botErrors = Math.round(asNum(m.bot_today_errors))
+
   return (
     <div className="telemetry">
       <div className="telemetry-banner">
         <div className="telemetry-banner__meta">
           <RuiBadge variant={connected ? 'success' : 'warning'}>
-            {connected ? uiText('QQ 机器人在线') : uiText('机器人离线')}
+            {connected ? (mobile ? uiText('QQ 在线') : uiText('QQ 机器人在线')) : uiText('机器人离线')}
           </RuiBadge>
           <RuiBadge variant="brand">
             {nickname}
-            {uin ? ` (${uin})` : ''}
+            {!mobile && uin ? ` (${uin})` : ''}
           </RuiBadge>
-          <span>
-            {uiText('桥接 ·')} {bridge}
-          </span>
-          <span>PostgreSQL · {fieldLabel(pgStatus)}</span>
-          {todayLabel && (
+          {!mobile && (
+            <span>
+              {uiText('桥接 ·')} {bridge}
+            </span>
+          )}
+          <span>{mobile ? `PG · ${fieldLabel(pgStatus)}` : `PostgreSQL · ${fieldLabel(pgStatus)}`}</span>
+          {!mobile && todayLabel && (
             <span>
               {uiText('统计日')} {todayLabel}
             </span>
@@ -1001,86 +1157,139 @@ function AiBotTelemetryView({
         </div>
       </div>
 
-      <div className="telemetry-kpis">
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Sparkles size={14} />
-            {uiText('今日 LLM 请求')}
-          </span>
-          <strong className="telemetry-kpi__value">
-            {Math.round(asNum(m.bot_today_requests)).toLocaleString()}
-          </strong>
-          <span className="telemetry-kpi__sub">
-            {uiText('平均延迟')} {ms(Math.round(asNum(m.bot_avg_latency_ms)))}
-          </span>
+      {mobile ? (
+        <div className="telemetry-kpis">
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Sparkles size={13} />
+              {uiText('今日请求')}
+            </span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_today_requests)).toLocaleString()}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('延迟')} {ms(Math.round(asNum(m.bot_avg_latency_ms)))}
+            </span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Cpu size={13} />
+              {uiText('今日 Token')}
+            </span>
+            <strong className="telemetry-kpi__value">{fmtCompact(asNum(m.bot_today_tokens))}</strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('缓存')} {asNum(m.bot_cache_hit_pct).toFixed(1)}%
+            </span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <MessageSquare size={13} />
+              {uiText('群聊 / 回复')}
+            </span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_today_messages))} / {Math.round(asNum(m.bot_today_replies))}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('活跃群')} {Math.round(asNum(m.bot_groups_enabled))}
+            </span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Bot size={13} />
+              {uiText('长期记忆')}
+            </span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_memories)).toLocaleString()}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {botErrors > 0
+                ? `${uiText('错误')} ${botErrors}`
+                : `${uiText('费用')} $${asNum(m.bot_today_cost).toFixed(4)}`}
+            </span>
+          </div>
         </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Cpu size={14} />
-            {uiText('今日 Token 消耗')}
-          </span>
-          <strong className="telemetry-kpi__value">{fmtCompact(asNum(m.bot_today_tokens))}</strong>
-          <span className="telemetry-kpi__sub">
-            {uiText('累计全量')} {fmtCompact(asNum(m.bot_total_tokens))}
-          </span>
+      ) : (
+        <div className="telemetry-kpis">
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Sparkles size={14} />
+              {uiText('今日 LLM 请求')}
+            </span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_today_requests)).toLocaleString()}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('平均延迟')} {ms(Math.round(asNum(m.bot_avg_latency_ms)))}
+            </span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Cpu size={14} />
+              {uiText('今日 Token 消耗')}
+            </span>
+            <strong className="telemetry-kpi__value">{fmtCompact(asNum(m.bot_today_tokens))}</strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('累计全量')} {fmtCompact(asNum(m.bot_total_tokens))}
+            </span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Gauge size={14} />
+              {uiText('缓存命中率')}
+            </span>
+            <strong className="telemetry-kpi__value">{asNum(m.bot_cache_hit_pct).toFixed(1)}%</strong>
+            <span className="telemetry-kpi__sub">{uiText('有效降低推理成本与耗时')}</span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Activity size={14} />
+              {uiText('今日估算成本')}
+            </span>
+            <strong className="telemetry-kpi__value">${asNum(m.bot_today_cost).toFixed(4)}</strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('错误数')} {botErrors}
+            </span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <MessageSquare size={14} />
+              {uiText('今日群聊 / 回复')}
+            </span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_today_messages))} / {Math.round(asNum(m.bot_today_replies))}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('活跃群')} {Math.round(asNum(m.bot_groups_enabled))} {uiText('个')}
+            </span>
+          </div>
+          <div className="telemetry-kpi">
+            <span className="telemetry-kpi__label">
+              <Bot size={14} />
+              {uiText('长期记忆库')}
+            </span>
+            <strong className="telemetry-kpi__value">
+              {Math.round(asNum(m.bot_memories)).toLocaleString()}
+            </strong>
+            <span className="telemetry-kpi__sub">
+              {uiText('已加载插件')} {Math.round(asNum(m.bot_plugins))} {uiText('个')}
+            </span>
+          </div>
         </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Gauge size={14} />
-            {uiText('缓存命中率')}
-          </span>
-          <strong className="telemetry-kpi__value">{asNum(m.bot_cache_hit_pct).toFixed(1)}%</strong>
-          <span className="telemetry-kpi__sub">{uiText('有效降低推理成本与耗时')}</span>
-        </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Activity size={14} />
-            {uiText('今日估算成本')}
-          </span>
-          <strong className="telemetry-kpi__value">${asNum(m.bot_today_cost).toFixed(4)}</strong>
-          <span className="telemetry-kpi__sub">
-            {uiText('错误数')} {Math.round(asNum(m.bot_today_errors))}
-          </span>
-        </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <MessageSquare size={14} />
-            {uiText('今日群聊 / 回复')}
-          </span>
-          <strong className="telemetry-kpi__value">
-            {Math.round(asNum(m.bot_today_messages))} / {Math.round(asNum(m.bot_today_replies))}
-          </strong>
-          <span className="telemetry-kpi__sub">
-            {uiText('活跃群')} {Math.round(asNum(m.bot_groups_enabled))} {uiText('个')}
-          </span>
-        </div>
-        <div className="telemetry-kpi">
-          <span className="telemetry-kpi__label">
-            <Bot size={14} />
-            {uiText('长期记忆库')}
-          </span>
-          <strong className="telemetry-kpi__value">
-            {Math.round(asNum(m.bot_memories)).toLocaleString()}
-          </strong>
-          <span className="telemetry-kpi__sub">
-            {uiText('已加载插件')} {Math.round(asNum(m.bot_plugins))} {uiText('个')}
-          </span>
-        </div>
-      </div>
+      )}
 
       {chartData && (
         <div className="telemetry-card">
           <div className="telemetry-card__head">
             <h3>
               <Gauge size={15} />
-              {uiText('AI Bot 运行趋势')}
+              {mobile ? uiText('运行趋势') : uiText('AI Bot 运行趋势')}
             </h3>
             <div className="telemetry-tabs mobile-trio">
               {(
                 [
-                  ['tokens', uiText('Token 消耗')],
-                  ['reqs', uiText('请求与延迟')],
-                  ['msgs', uiText('消息与回复')],
+                  ['tokens', mobile ? uiText('Token') : uiText('Token 消耗')],
+                  ['reqs', mobile ? uiText('请求') : uiText('请求与延迟')],
+                  ['msgs', mobile ? uiText('消息') : uiText('消息与回复')],
                 ] as const
               ).map(([k, label]) => (
                 <button
@@ -1092,7 +1301,7 @@ function AiBotTelemetryView({
                   {label}
                 </button>
               ))}
-              {onSampleLimitChange && sampleLimit && (
+              {!mobile && onSampleLimitChange && sampleLimit && (
                 <>
                   {[60, 120, 240].map((n) => (
                     <button
@@ -1109,9 +1318,9 @@ function AiBotTelemetryView({
             </div>
           </div>
           {chartData.kind === 'line' ? (
-            <SakuraLineChart labels={chartData.labels} series={chartData.series} height={175} />
+            <SakuraLineChart labels={chartData.labels} series={chartData.series} height={mobile ? 145 : 175} />
           ) : (
-            <SakuraBarChart labels={chartData.labels} series={chartData.series} height={165} />
+            <SakuraBarChart labels={chartData.labels} series={chartData.series} height={mobile ? 140 : 165} />
           )}
         </div>
       )}
@@ -1121,28 +1330,68 @@ function AiBotTelemetryView({
           <div className="telemetry-card__head">
             <h3>
               <Sparkles size={15} />
-              {uiText('模型调用分布与明细')}
+              {mobile ? uiText('模型调用 Top') : uiText('模型调用分布与明细')}
             </h3>
-            <small>
-              {uiText('共')} {models.length} {uiText('个模型 · 点击表头排序')}
-            </small>
+            {!mobile && (
+              <small>
+                {uiText('共')} {models.length} {uiText('个模型 · 点击表头排序')}
+              </small>
+            )}
           </div>
-          <div className="telemetry-split">
-            <SakuraPieChart
-              data={modelPie}
-              height={148}
-              centerLabel={uiText('模型 Token')}
-              centerValue={fmtCompact(modelPie.reduce((sum, item) => sum + item.value, 0))}
-              ariaLabel={uiText('模型 Token 占比')}
-            />
-            <RichSortableTable
-              columns={modelCols}
-              rows={models}
-              rowKey={(r) => r.model}
-              defaultSort={{ key: 'totalTokens', dir: 'desc' }}
-              striped
-            />
-          </div>
+          {mobile ? (
+            <div className="telemetry-mobile-list">
+              {visibleMobileModels.map((r) => {
+                const pct = totalModelTokens > 0 ? (r.totalTokens / totalModelTokens) * 100 : 0
+                return (
+                  <div className="telemetry-mobile-row" key={r.model}>
+                    <div className="telemetry-mobile-row__top">
+                      <span className="telemetry-mobile-row__name" title={r.model}>
+                        {r.model}
+                      </span>
+                      <span className="telemetry-mobile-row__val">{fmtCompact(r.totalTokens)}</span>
+                    </div>
+                    <div className="telemetry-mobile-row__bar">
+                      <i style={{ width: `${Math.min(100, Math.max(2, pct))}%` }} />
+                    </div>
+                    <div className="telemetry-mobile-row__sub">
+                      <span>
+                        {r.requests.toLocaleString()} {uiText('次')} · {uiText('缓存')} {r.cacheHitPct.toFixed(0)}%
+                      </span>
+                      <span>${r.cost.toFixed(4)}</span>
+                    </div>
+                  </div>
+                )
+              })}
+              {rankedModels.length > 5 && (
+                <button
+                  type="button"
+                  className="btn compact telemetry-mobile-more"
+                  onClick={() => setShowAllModels((v) => !v)}
+                >
+                  {showAllModels
+                    ? uiText('收起')
+                    : `${uiText('展开全部')} (${rankedModels.length})`}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="telemetry-split">
+              <SakuraPieChart
+                data={modelPie}
+                height={148}
+                centerLabel={uiText('模型 Token')}
+                centerValue={fmtCompact(modelPie.reduce((sum, item) => sum + item.value, 0))}
+                ariaLabel={uiText('模型 Token 占比')}
+              />
+              <RichSortableTable
+                columns={modelCols}
+                rows={models}
+                rowKey={(r) => r.model}
+                defaultSort={{ key: 'totalTokens', dir: 'desc' }}
+                striped
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

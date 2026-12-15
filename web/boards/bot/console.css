@@ -611,6 +611,67 @@
     font-size: 11px;
     margin-top: 7px;
   }
+  /* Streamlined mobile Infrastructure cards (keep core status & latency, hide deep technical tables) */
+  .bot-body .bot-infra-section {
+    padding: 13px;
+  }
+  .bot-body .bot-infra-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .bot-body .bot-infra-actions > :not(:first-child) {
+    margin-left: 0;
+  }
+  .bot-body .bot-infra-actions > button {
+    width: 100%;
+    justify-content: center;
+    min-height: 36px;
+  }
+  .bot-body .bot-infra-grid {
+    gap: 10px;
+  }
+  .bot-body .bot-infra-card {
+    padding: 12px;
+  }
+  .bot-body .bot-infra-kv {
+    margin-top: 8px;
+    gap: 2px;
+  }
+  .bot-body .bot-infra-row-secondary,
+  .bot-body .bot-infra-sublist,
+  .bot-body .bot-infra-path {
+    display: none !important;
+  }
+  .bot-body .bot-infra-foot {
+    margin-top: 8px;
+    padding-top: 8px;
+    justify-content: flex-end;
+  }
+  /* Clamp JM recent & top active scopes to top 3 on mobile */
+  .bot-body .bot-jm-recent-item:nth-child(n + 4),
+  .bot-body .bot-top-scope:nth-child(n + 4) {
+    display: none;
+  }
+  .bot-body .bot-memory-card {
+    padding: 13px;
+  }
+  .bot-body .bot-memory-card .grid {
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .bot-body .bot-memory-card .grid > div {
+    padding: 10px;
+  }
+  /* Compact subpage KPI grids & hide verbose header subtitles */
+  .bot-body h2 + p.text-xs.text-slate-500 {
+    display: none;
+  }
+  .bot-body .grid.grid-cols-1.sm\:grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
 }
 :is(.bot-body, .rui-modal-backdrop) .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
 :is(.bot-body, .rui-modal-backdrop) .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }

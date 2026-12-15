@@ -146,7 +146,7 @@ export function renderBotViews(_ctx, _cache) {
                         style: _normalizeStyle({ width: _ctx.overview.hardware.cpu_percent + '%' })
                       }, null, 4 /* STYLE */)
                     ]),
-                    _createElementVNode("p", { class: "text-xs text-slate-500 mt-3 truncate" }, _toDisplayString(_ctx.overview.hardware.platform || uiText("正在读取主机信息")), 1 /* TEXT */)
+                    _createElementVNode("p", { class: "text-xs text-slate-500 mt-3 truncate bot-mobile-hide" }, _toDisplayString(_ctx.overview.hardware.platform || uiText("正在读取主机信息")), 1 /* TEXT */)
                   ]))
             ]),
             _createCommentVNode(" Memory "),
@@ -234,12 +234,12 @@ export function renderBotViews(_ctx, _cache) {
                       _createElementVNode("span", { class: "text-3xl font-bold font-mono tracking-tight text-slate-900" }, _toDisplayString(_ctx.overview.counts.memories), 1 /* TEXT */),
                       _createElementVNode("span", { class: "text-sm font-medium text-slate-400" }, uiText("条"))
                     ]),
-                    _createElementVNode("div", { class: "flex flex-wrap items-center gap-1.5 mt-3.5 text-[11px]" }, [
+                    _createElementVNode("div", { class: "flex flex-wrap items-center gap-1.5 mt-3.5 text-[11px] bot-mobile-hide" }, [
                       _createElementVNode("span", { class: "px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono" }, "bge-m3"),
                       _createElementVNode("span", { class: "px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono" }, "1024D"),
                       _createElementVNode("span", { class: "px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-medium" }, "HNSW")
                     ]),
-                    _createElementVNode("p", { class: "text-xs text-slate-500 mt-2.5" }, uiText("支持语义检索与小本本动态同步"))
+                    _createElementVNode("p", { class: "text-xs text-slate-500 mt-2.5 bot-mobile-hide" }, uiText("支持语义检索与小本本动态同步"))
                   ]))
             ])
           ]),
@@ -311,7 +311,7 @@ export function renderBotViews(_ctx, _cache) {
                   (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.jmProgress.recent.slice(0, 5), (item) => {
                     return (_openBlock(), _createElementBlock("div", {
                       key: "rec-" + item.jm_id + "-" + (item.finished_at || 0),
-                      class: "flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs"
+                      class: "flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs bot-jm-recent-item"
                     }, [
                       _createElementVNode("div", { class: "flex items-center gap-2 min-w-0" }, [
                         _createElementVNode("span", { class: "px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-mono" }, "#" + _toDisplayString(item.jm_id), 1 /* TEXT */),
@@ -333,7 +333,7 @@ export function renderBotViews(_ctx, _cache) {
           _createCommentVNode(" ====================================================================== "),
           _createCommentVNode(" 底层核心服务状态 (PostgreSQL / pgvector / Ollama) "),
           _createCommentVNode(" ====================================================================== "),
-          _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-4" }, [
+          _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-4 bot-infra-section" }, [
             _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/70 pb-4" }, [
               _createElementVNode("div", null, [
                 _createElementVNode("h3", { class: "text-base font-bold text-slate-800 flex items-center space-x-2" }, [
@@ -343,7 +343,7 @@ export function renderBotViews(_ctx, _cache) {
                 ]),
                 _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, uiText(" 为 AI 智能体提供可靠的关系型存储、1024 维 HNSW 高维向量索引与本地快速嵌入模型服务 "))
               ]),
-              _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+              _createElementVNode("div", { class: "flex items-center space-x-2 bot-infra-actions" }, [
                 _createElementVNode("button", {
                   onClick: $event => (_ctx.triggerInfraAction('ping')),
                   disabled: _ctx.infraLoading,
@@ -367,9 +367,9 @@ export function renderBotViews(_ctx, _cache) {
               ])
             ]),
             _createCommentVNode(" 3 Service Cards Grid "),
-            _createElementVNode("div", { class: "grid grid-cols-1 lg:grid-cols-3 gap-5" }, [
+            _createElementVNode("div", { class: "grid grid-cols-1 lg:grid-cols-3 gap-5 bot-infra-grid" }, [
               _createCommentVNode(" 1. PostgreSQL 关系型数据库 "),
-              _createElementVNode("div", { class: "soft-card rounded-xl p-5 flex flex-col justify-between border-slate-200/90 shadow-xs hover:border-sky-300 transition" }, [
+              _createElementVNode("div", { class: "soft-card rounded-xl p-5 flex flex-col justify-between border-slate-200/90 shadow-xs hover:border-sky-300 transition bot-infra-card" }, [
                 _createElementVNode("div", null, [
                   _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 mb-3" }, [
                     _createElementVNode("div", { class: "flex items-center space-x-2.5 min-w-0" }, [
@@ -400,12 +400,12 @@ export function renderBotViews(_ctx, _cache) {
                       ], 2 /* CLASS */)
                     ])
                   ]),
-                  _createElementVNode("div", { class: "space-y-2 text-xs text-slate-600 mt-4" }, [
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                  _createElementVNode("div", { class: "space-y-2 text-xs text-slate-600 mt-4 bot-infra-kv" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("引擎版本")),
                       _createElementVNode("span", { class: "font-mono font-medium text-slate-700" }, _toDisplayString(_ctx.infra.postgres.version || 'PostgreSQL 17'), 1 /* TEXT */)
                     ]),
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("数据库 / 用户")),
                       _createElementVNode("span", { class: "font-mono text-slate-700" }, _toDisplayString(_ctx.infra.postgres.database) + " / " + _toDisplayString(_ctx.infra.postgres.user), 1 /* TEXT */)
                     ]),
@@ -413,7 +413,7 @@ export function renderBotViews(_ctx, _cache) {
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("数据库体积")),
                       _createElementVNode("span", { class: "font-mono font-bold text-teal-700" }, _toDisplayString(_ctx.infra.postgres.db_size || '-'), 1 /* TEXT */)
                     ]),
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("当前活跃连接")),
                       _createElementVNode("span", { class: "font-mono text-slate-700" }, _toDisplayString(_ctx.infra.postgres.connections) + uiText(" 个连接"), 1 /* TEXT */)
                     ]),
@@ -423,15 +423,15 @@ export function renderBotViews(_ctx, _cache) {
                         class: _normalizeClass(["font-mono font-medium", _ctx.infra.postgres.latency_ms && _ctx.infra.postgres.latency_ms < 50 ? 'text-emerald-600' : 'text-amber-600'])
                       }, _toDisplayString(_ctx.infra.postgres.latency_ms !== null ? _ctx.infra.postgres.latency_ms + ' ms' : '-'), 3 /* TEXT, CLASS */)
                     ]),
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("启动时间")),
                       _createElementVNode("span", { class: "font-mono text-[11px] text-slate-500" }, _toDisplayString(_ctx.infra.postgres.uptime || '-'), 1 /* TEXT */)
                     ])
                   ])
                 ]),
-                _createElementVNode("div", { class: "pt-3 border-t border-slate-100 mt-3 flex items-center justify-between text-xs" }, [
+                _createElementVNode("div", { class: "pt-3 border-t border-slate-100 mt-3 flex items-center justify-between text-xs bot-infra-foot" }, [
                   _createElementVNode("span", {
-                    class: "text-[11px] text-slate-600 font-medium truncate max-w-[150px]",
+                    class: "text-[11px] text-slate-600 font-medium truncate max-w-[150px] bot-infra-path",
                     title: _ctx.infra.postgres.data_dir
                   }, _toDisplayString(_ctx.infra.postgres.data_dir ? _ctx.infra.postgres.data_dir.split('\\').slice(-2).join('\\') : 'pgsql\\data'), 9 /* TEXT, PROPS */, ["title"]),
                   (_ctx.infra.postgres.status !== 'running')
@@ -502,7 +502,7 @@ export function renderBotViews(_ctx, _cache) {
                   : _createCommentVNode("v-if", true)
               ]),
               _createCommentVNode(" 2. pgvector 向量扩展与索引 "),
-              _createElementVNode("div", { class: "soft-card rounded-xl p-5 flex flex-col justify-between border-slate-200/90 shadow-xs hover:border-indigo-300 transition" }, [
+              _createElementVNode("div", { class: "soft-card rounded-xl p-5 flex flex-col justify-between border-slate-200/90 shadow-xs hover:border-indigo-300 transition bot-infra-card" }, [
                 _createElementVNode("div", null, [
                   _createElementVNode("div", { class: "flex items-center justify-between mb-3" }, [
                     _createElementVNode("div", { class: "flex items-center space-x-2.5" }, [
@@ -523,16 +523,16 @@ export function renderBotViews(_ctx, _cache) {
                       _createElementVNode("span", null, _toDisplayString(_ctx.infra.pgvector.status === 'ready' ? uiText("扩展就绪") : uiText("未挂载")), 1 /* TEXT */)
                     ], 2 /* CLASS */)
                   ]),
-                  _createElementVNode("div", { class: "space-y-2 text-xs text-slate-600 mt-4" }, [
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                  _createElementVNode("div", { class: "space-y-2 text-xs text-slate-600 mt-4 bot-infra-kv" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("记忆向量表")),
                       _createElementVNode("span", { class: "font-mono font-medium text-slate-700" }, _toDisplayString(_ctx.infra.pgvector.table), 1 /* TEXT */)
                     ]),
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("向量维度")),
                       _createElementVNode("span", { class: "font-mono font-bold text-indigo-700" }, _toDisplayString(_ctx.infra.pgvector.dimension) + uiText(" 维 (Float4)"), 1 /* TEXT */)
                     ]),
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("相似度度量")),
                       _createElementVNode("span", { class: "font-mono text-slate-700 text-[11px]" }, _toDisplayString(_ctx.infra.pgvector.metric), 1 /* TEXT */)
                     ]),
@@ -546,7 +546,7 @@ export function renderBotViews(_ctx, _cache) {
                     ])
                   ]),
                   _createCommentVNode(" 索引列表 "),
-                  _createElementVNode("div", { class: "mt-3 p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] space-y-1" }, [
+                  _createElementVNode("div", { class: "mt-3 p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] space-y-1 bot-infra-sublist" }, [
                     (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.infra.pgvector.indexes, (idx) => {
                       return (_openBlock(), _createElementBlock("div", {
                         key: idx.name,
@@ -560,8 +560,8 @@ export function renderBotViews(_ctx, _cache) {
                     }), 128 /* KEYED_FRAGMENT */))
                   ])
                 ]),
-                _createElementVNode("div", { class: "pt-3 border-t border-slate-100 mt-3 flex items-center justify-between text-xs" }, [
-                  _createElementVNode("span", { class: "text-[11px] text-slate-600 font-medium" }, [
+                _createElementVNode("div", { class: "pt-3 border-t border-slate-100 mt-3 flex items-center justify-between text-xs bot-infra-foot" }, [
+                  _createElementVNode("span", { class: "text-[11px] text-slate-600 font-medium bot-infra-path" }, [
                     _createElementVNode("i", { class: "fa-solid fa-circle-check text-emerald-500 mr-1" }),
                     _createTextVNode(uiText("长期记忆检索生效中"))
                   ]),
@@ -572,7 +572,7 @@ export function renderBotViews(_ctx, _cache) {
                 ])
               ]),
               _createCommentVNode(" 3. Ollama 嵌入服务 "),
-              _createElementVNode("div", { class: "soft-card rounded-xl p-5 flex flex-col justify-between border-slate-200/90 shadow-xs hover:border-amber-300 transition" }, [
+              _createElementVNode("div", { class: "soft-card rounded-xl p-5 flex flex-col justify-between border-slate-200/90 shadow-xs hover:border-amber-300 transition bot-infra-card" }, [
                 _createElementVNode("div", null, [
                   _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 mb-3" }, [
                     _createElementVNode("div", { class: "flex items-center space-x-2.5 min-w-0" }, [
@@ -603,8 +603,8 @@ export function renderBotViews(_ctx, _cache) {
                       ], 2 /* CLASS */)
                     ])
                   ]),
-                  _createElementVNode("div", { class: "space-y-2 text-xs text-slate-600 mt-4" }, [
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                  _createElementVNode("div", { class: "space-y-2 text-xs text-slate-600 mt-4 bot-infra-kv" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("服务版本")),
                       _createElementVNode("span", { class: "font-mono text-slate-700" }, _toDisplayString((_ctx.infra.ollama.kind === 'openai' || _ctx.infra.ollama.kind === 'remote') ? (_ctx.infra.ollama.version || uiText("云端 API")) : ('v' + (_ctx.infra.ollama.version || '0.40'))), 1 /* TEXT */)
                     ]),
@@ -618,7 +618,7 @@ export function renderBotViews(_ctx, _cache) {
                         class: _normalizeClass(["font-mono font-medium", _ctx.infra.ollama.latency_ms && _ctx.infra.ollama.latency_ms < 50 ? 'text-emerald-600' : 'text-amber-600'])
                       }, _toDisplayString(_ctx.infra.ollama.latency_ms !== null ? _ctx.infra.ollama.latency_ms + ' ms' : '-'), 3 /* TEXT, CLASS */)
                     ]),
-                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100" }, [
+                    _createElementVNode("div", { class: "flex justify-between items-center py-1 border-b border-slate-100 bot-infra-row-secondary" }, [
                       _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("模型存储目录")),
                       _createElementVNode("span", {
                         class: "font-mono text-[11px] text-slate-600 truncate max-w-[150px]",
@@ -627,7 +627,7 @@ export function renderBotViews(_ctx, _cache) {
                     ])
                   ]),
                   _createCommentVNode(" 本地已安装模型列表 "),
-                  _createElementVNode("div", { class: "mt-3" }, [
+                  _createElementVNode("div", { class: "mt-3 bot-infra-sublist" }, [
                     _createElementVNode("div", { class: "flex items-center justify-between text-[11px] text-slate-500 mb-1.5" }, [
                       _createElementVNode("span", null, uiText("本地模型清单 (") + _toDisplayString(_ctx.infra.ollama.installed_models.length) + ")", 1 /* TEXT */),
                       _createElementVNode("span", { class: "text-[10px] text-slate-600 font-medium" }, uiText("自动拉起常驻"))
@@ -655,9 +655,9 @@ export function renderBotViews(_ctx, _cache) {
                     ])
                   ])
                 ]),
-                _createElementVNode("div", { class: "pt-3 border-t border-slate-100 mt-3 flex items-center justify-between text-xs" }, [
+                _createElementVNode("div", { class: "pt-3 border-t border-slate-100 mt-3 flex items-center justify-between text-xs bot-infra-foot" }, [
                   _createElementVNode("span", {
-                    class: "text-[11px] text-slate-600 font-medium truncate max-w-[140px]",
+                    class: "text-[11px] text-slate-600 font-medium truncate max-w-[140px] bot-infra-path",
                     title: _ctx.infra.ollama.binary_path
                   }, _toDisplayString(_ctx.infra.ollama.binary_path ? _ctx.infra.ollama.binary_path.split('\\').pop() : 'ollama.exe'), 9 /* TEXT, PROPS */, ["title"]),
                   (_ctx.infra.ollama.status !== 'running')
@@ -732,7 +732,7 @@ export function renderBotViews(_ctx, _cache) {
           _createCommentVNode(" Bot & Groups Status Grid "),
           _createElementVNode("div", { class: "grid grid-cols-1 lg:grid-cols-3 gap-6" }, [
             _createCommentVNode(" Bot Info Card "),
-            _createElementVNode("div", { class: "glass-card rounded-2xl p-6 flex flex-col justify-between" }, [
+            _createElementVNode("div", { class: "glass-card rounded-2xl p-6 flex flex-col justify-between bot-mobile-hide" }, [
               _createElementVNode("div", null, [
                 _createElementVNode("div", { class: "flex items-center justify-between mb-4" }, [
                   _createElementVNode("h3", { class: "text-sm font-bold text-slate-800 flex items-center space-x-2" }, [
@@ -813,7 +813,7 @@ export function renderBotViews(_ctx, _cache) {
               ])
             ]),
             _createCommentVNode(" Memory Stats Breakdown "),
-            _createElementVNode("div", { class: "glass-card rounded-2xl p-6 lg:col-span-2" }, [
+            _createElementVNode("div", { class: "glass-card rounded-2xl p-6 lg:col-span-2 bot-memory-card" }, [
               _createElementVNode("h3", { class: "text-sm font-bold text-slate-800 mb-4 flex items-center space-x-2" }, [
                 _createElementVNode("i", { class: "fa-solid fa-chart-pie text-indigo-500" }),
                 _createElementVNode("span", null, uiText("长期记忆库分布与构成"))
@@ -841,7 +841,7 @@ export function renderBotViews(_ctx, _cache) {
                 (_openBlock(true), _createElementBlock(_Fragment, null, _renderList((_ctx.memoryStats.top_scopes || []).slice(0, 5), (scope) => {
                   return (_openBlock(), _createElementBlock("div", {
                     key: scope.scope,
-                    class: "flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70 text-xs"
+                    class: "flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70 text-xs bot-top-scope"
                   }, [
                     _createElementVNode("span", { class: "font-mono text-slate-700 flex items-center space-x-2" }, [
                       _createElementVNode("i", { class: "fa-solid fa-comments text-slate-500" }),

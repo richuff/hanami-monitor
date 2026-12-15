@@ -2755,7 +2755,7 @@
 @media (max-width: 480px) {
 
   .tl-board .ribbon .readout-sub { display: none; }
-  .tl-board .table-scroll > .rui-table.is-compact { table-layout: auto; min-width: 460px; }
+  .tl-board .table-scroll > .rui-table.is-compact { table-layout: auto; min-width: 0; width: 100%; }
   .tl-board .clash-file-filter, .tl-board .clash-file-head-tools { width: 100%; }
   .tl-board .node-card-grid { grid-template-columns: minmax(0, 1fr); }
   .tl-board .search-field { flex: 1 1 100%; }
@@ -3103,6 +3103,98 @@
   .tl-board .rail {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Streamline verbose panel descriptions & legends on phones */
+  .tl-board .panel-desc,
+  .tl-board .flow-legend,
+  .tl-board .node-kind,
+  .tl-board .cover-note {
+    display: none;
+  }
+  .tl-board .panel-head {
+    padding: 12px 13px;
+    gap: 8px;
+  }
+  .tl-board .panel-body {
+    padding: 10px 12px 12px;
+  }
+  .tl-board .panel-head-tools {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tl-board .panel-head-tools .seg {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+  .tl-board .panel-head-tools .seg-btn {
+    justify-content: center;
+    text-align: center;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  /* Compact flow rows on mobile */
+  .tl-board .flow-stage {
+    padding: 8px;
+    gap: 8px;
+  }
+  .tl-board .flow-row {
+    padding: 8px;
+    gap: 6px;
+  }
+  .tl-board .node {
+    padding: 7px 9px;
+  }
+  /* Streamline secondary table columns on phones (desktop retains all columns) */
+  .tl-board #table-procs th:nth-child(4),
+  .tl-board #table-procs td:nth-child(4),
+  .tl-board #table-procs th:nth-child(5),
+  .tl-board #table-procs td:nth-child(5),
+  .tl-board #table-procs th:nth-child(6),
+  .tl-board #table-procs td:nth-child(6),
+  .tl-board #table-hosts th:nth-child(4),
+  .tl-board #table-hosts td:nth-child(4),
+  .tl-board #table-hosts th:nth-child(5),
+  .tl-board #table-hosts td:nth-child(5),
+  .tl-board #table-hosts th:nth-child(6),
+  .tl-board #table-hosts td:nth-child(6),
+  .tl-board #table-routes th:nth-child(2),
+  .tl-board #table-routes td:nth-child(2),
+  .tl-board #table-routes th:nth-child(6),
+  .tl-board #table-routes td:nth-child(6),
+  .tl-board #chain-detail-table th:nth-child(2),
+  .tl-board #chain-detail-table td:nth-child(2),
+  .tl-board #chain-detail-table th:nth-child(5),
+  .tl-board #chain-detail-table td:nth-child(5),
+  .tl-board #chain-detail-table th:nth-child(6),
+  .tl-board #chain-detail-table td:nth-child(6),
+  .tl-board #chain-detail-table th:nth-child(7),
+  .tl-board #chain-detail-table td:nth-child(7),
+  .tl-board #table-records th:nth-child(1),
+  .tl-board #table-records td:nth-child(1),
+  .tl-board #table-records th:nth-child(5),
+  .tl-board #table-records td:nth-child(5),
+  .tl-board #table-records th:nth-child(7),
+  .tl-board #table-records td:nth-child(7),
+  .tl-board #table-records th:nth-child(8),
+  .tl-board #table-records td:nth-child(8),
+  .tl-board #table-records th:nth-child(9),
+  .tl-board #table-records td:nth-child(9) {
+    display: none;
+  }
+  .tl-board #table-records .rui-table.is-compact,
+  .tl-board #chain-detail-table .rui-table.is-compact {
+    min-width: 0;
+    width: 100%;
+  }
+  /* Compact Rail diagnostics & clamp timeline to latest 5 events on phones */
+  .tl-board .rail .kv:nth-of-type(2),
+  .tl-board .rail .kv:nth-of-type(4) {
+    display: none;
+  }
+  .tl-board #events-host .rui-timeline__item:nth-child(n + 6) {
+    display: none;
+  }
   .tl-board .ribbon {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3143,13 +3235,11 @@
     min-width: 0;
     justify-content: center;
   }
-  .tl-board .panel-head-tools {
-    width: 100%;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
   .tl-board .bot-tools {
     gap: 6px;
+  }
+  .tl-board .bot-tools .bot-section {
+    min-width: 112px;
   }
   .tl-board .bot-tools .bot-section .rui-select__trigger {
     font-size: 13px;
@@ -3158,8 +3248,13 @@
   .tl-board .bot-tools .bot-section > svg {
     left: 9px;
   }
+  .tl-board .bot-tools .rui-badge {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
   .tl-board .bot-actions .rui-btn {
     padding: 0 8px;
-    gap: 5px;
+    gap: 4px;
+    font-size: 12.5px;
   }
 }

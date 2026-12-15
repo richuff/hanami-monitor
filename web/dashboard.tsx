@@ -1,6 +1,6 @@
 import { uiText } from './i18n'
 import { lazy, Suspense, useState } from 'react'
-import { History, Maximize2, Minimize2 } from 'lucide-react'
+import { ArrowUpRight, History, Maximize2, Minimize2 } from 'lucide-react'
 import { Apps } from './apps'
 import { Badge, Empty, SourceIcon, statusOf, time, useApp, useData, type Source, type Detail } from './lib'
 import { TelemetryDashboard, type HistoryReading } from './telemetry'
@@ -8,8 +8,8 @@ import { RuiSelect } from './rui'
 import './dashboard.css'
 
 const panels = [
-  { id: 'traffic-ledger', label: 'Clash', match: /clash|代理流量/i },
-  { id: 'ai-bot', label: 'AI Bot', match: /ai[ -]?bot|双子座星猫/i },
+  { id: 'traffic-ledger', consoleKey: 'traffic' as const, label: 'Clash', match: /clash|代理流量/i },
+  { id: 'ai-bot', consoleKey: 'bot' as const, label: 'AI Bot', match: /ai[ -]?bot|双子座星猫/i },
 ] as const
 const Traffic = lazy(() => import('./boards/Traffic.jsx'))
 const Bot = lazy(() => import('./boards/Bot.jsx'))
@@ -45,17 +45,19 @@ function Metrics({ source, limit }: { source: Source; limit: number }) {
 function Board({
   source,
   id,
+  consoleKey,
   limit,
   focused,
   toggle,
 }: {
   source: Source
   id: string
+  consoleKey?: 'traffic' | 'bot'
   limit: number
   focused: boolean
   toggle?: () => void
 }) {
-  const { state, go } = useApp()
+  const { state, go, mobile } = useApp()
   const status = statusOf(source, state.now)
   return (
     <section className="panel service-board" aria-label={source.name + uiText(' 看板')}>
@@ -67,17 +69,25 @@ function Board({
         </div>
         <Badge status={status} />
         <div className="row board-actions">
-          <>
+          {consoleKey && (
             <button
-              className="icon"
-              aria-label={source.name + uiText(' 历史记录')}
-              title={uiText('历史记录')}
-              onClick={() => go('records', source.id)}
+              className="btn compact board-open-btn"
+              title={uiText('进入控制台')}
+              onClick={() => go('apps', consoleKey)}
             >
-              <History size={16} />
+              <span>{mobile ? uiText('控制台') : uiText('进入控制台')}</span>
+              <ArrowUpRight size={14} />
             </button>
-          </>
-          {toggle && (
+          )}
+          <button
+            className="icon"
+            aria-label={source.name + uiText(' 历史记录')}
+            title={uiText('历史记录')}
+            onClick={() => go('records', source.id)}
+          >
+            <History size={16} />
+          </button>
+          {toggle && !mobile && (
             <button
               className="icon"
               title={focused ? uiText('恢复同屏') : uiText('单独查看')}
@@ -100,7 +110,7 @@ function Board({
 }
 
 export function Dashboard() {
-  const { state, filter, go } = useApp()
+  const { state, filter, go, mobile } = useApp()
   const [focus, setFocus] = useState('')
   const [limit, setLimit] = useState(60)
   const consoleView = filter === 'bot' || filter === 'traffic'
@@ -121,7 +131,7 @@ export function Dashboard() {
         <button className="link" onClick={() => go('apps', directory ? '' : 'directory')}>
           {directory ? uiText('返回看板') : uiText('服务导航')}
         </button>
-        {!consoleView && !directory && sources.length > 0 && (
+        {!mobile && !consoleView && !directory && sources.length > 0 && (
           <RuiSelect
             ariaLabel={uiText('看板趋势采样范围')}
             searchable={false}
@@ -161,12 +171,13 @@ export function Dashboard() {
         <>
           <div className={'board-grid' + (focused || sources.length === 1 ? ' single-board' : '')}>
             {sources.map(
-              ({ source, id }) =>
+              ({ source, id, consoleKey }) =>
                 source &&
                 (!focused || id === focus) && (
                   <Board
                     key={source.id}
                     id={id}
+                    consoleKey={consoleKey}
                     source={source}
                     limit={limit}
                     focused={focused}
