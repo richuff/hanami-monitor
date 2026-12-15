@@ -30,7 +30,13 @@ if (
   (!/^[\x21-\x7e]{24,256}$/.test(pushToken) || pushToken === password || pushToken === reportToken)
 )
   throw new Error('推送接收令牌须使用独立的 24–256 字符值')
-const origin = env.HANAMI_ORIGIN ? new URL(env.HANAMI_ORIGIN) : null
+const origins = (env.HANAMI_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean)
+  .map((o) => new URL(o))
+const origin = origins[0] || null
+const allowedSiteOrigins = new Set(origins.map((o) => o.origin))
 const local = ['127.0.0.1', 'localhost', '::1'].includes(host)
 if (password && password.length < 8) throw new Error('HANAMI_PASSWORD 请使用至少 8 个字符')
 if (!local && !password && !(env.HANAMI_TRUST_PROXY === '1' && origin?.protocol === 'https:'))
@@ -177,8 +183,18 @@ async function api(req, res, url) {
   )
     throw new Fault('请求来源不受信任', 403)
   const from = req.headers.origin
-  if (from && from !== origin?.origin && from !== 'http://' + req.headers.host)
+  const hostHeader = req.headers.host
+  const isSameHostOrigin = Boolean(
+    hostHeader && (from === 'http://' + hostHeader || from === 'https://' + hostHeader),
+  )
+  if (from && !allowedSiteOrigins.has(from) && !isSameHostOrigin && !allowed.has(from))
     throw new Fault('请求来源不匹配，请检查 HANAMI_ORIGIN', 403)
+  const reqProto = String(req.headers['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+  const reqSecure =
+    reqProto === 'https' || Boolean(req.socket.encrypted) || Boolean(from && from.startsWith('https://'))
   const token = req.headers.cookie?.match(/(?:^|;\s*)hanami_sid=([0-9a-f]+)/)?.[1]
   if (method === 'POST' && route === '/api/login' && password) {
     const body = await parse(req)
@@ -199,7 +215,7 @@ async function api(req, res, url) {
         sid +
         '; HttpOnly; SameSite=Strict; Path=/' +
         (remember ? '; Max-Age=' + Math.floor(ttlMs / 1000) : '') +
-        secure,
+        (reqSecure ? '; Secure' : ''),
     )
     return send(res, { ok: true })
   }
@@ -377,7 +393,7 @@ const server = http.createServer(async (req, res) => {
     const name = req.headers.host
     if (
       !password &&
-      name !== origin?.host &&
+      !origins.some((o) => o.host === name) &&
       !['localhost:' + port, '127.0.0.1:' + port, '[::1]:' + port].includes(name)
     )
       throw new Fault('请设置正确的 HANAMI_ORIGIN', 403)
