@@ -2139,6 +2139,7 @@ button.icon.language-switch {
 .container-file-viewer {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -2152,6 +2153,7 @@ button.icon.language-switch {
   padding: 8px 11px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
 .container-file-viewer__head strong {
   min-width: 0;
@@ -2172,11 +2174,14 @@ button.icon.language-switch {
   font-size: 11.5px;
   color: var(--dim);
   border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
 .container-file-viewer__pre {
   margin: 0;
-  padding: 10px 12px;
-  max-height: 360px;
+  padding: 12px 14px;
+  min-height: 280px;
+  max-height: 60vh;
+  flex-shrink: 0;
   overflow: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
