@@ -539,3 +539,17 @@
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+
+/* ProviderEditModal (portaled into .rui-modal-backdrop outside .bot-body) */
+.rui-modal:has(.bot-provider-modal) {
+  width: min(680px, 100%);
+}
+:is(.bot-body, .rui-modal-backdrop) .gap-1\.5 { gap: 0.375rem; }
+:is(.bot-body, .rui-modal-backdrop) .space-x-2\.5 > :not(:first-child) { margin-left: 0.625rem; }
+:is(.bot-body, .rui-modal-backdrop) .space-y-2\.5 > :not(:first-child) { margin-top: 0.625rem; }
+:is(.bot-body, .rui-modal-backdrop) .p-2\.5 { padding: 0.625rem; }
+:is(.bot-body, .rui-modal-backdrop) .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+:is(.bot-body, .rui-modal-backdrop) .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+:is(.bot-body, .rui-modal-backdrop) .mb-1\.5 { margin-bottom: 0.375rem; }
+:is(.bot-body, .rui-modal-backdrop) .pb-1\.5 { padding-bottom: 0.375rem; }
+

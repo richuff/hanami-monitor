@@ -343,7 +343,7 @@ export function ProviderEditModal({
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-4 bot-provider-modal">
         {/* Preset Quick-Fill Bar */}
         {!isEdit && presets.length > 0 && (
           <div className="p-3 rounded-xl bg-brand-50/70 border border-brand-200/70 space-y-2">
