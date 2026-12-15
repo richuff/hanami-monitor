@@ -1,5 +1,5 @@
 import { uiText } from './i18n'
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CloudUpload,
   Download,
@@ -20,7 +20,6 @@ import {
   request,
   time,
   useApp,
-  useData,
   type FileItem,
   type FilesInfo,
 } from './lib'
@@ -43,10 +42,35 @@ export function Files() {
   const [tick, setTick] = useState(0)
   const [progress, setProgress] = useState<{ name: string; pct: number } | null>(null)
   const [downloads, setDownloads] = useState<Record<string, { pct: number; indeterminate?: boolean }>>({})
+  const [refreshing, setRefreshing] = useState(false)
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const { value, error } = useData<FilesInfo>('files', tick, true)
+  const [value, setValue] = useState<FilesInfo | undefined>(undefined)
+  const [error, setError] = useState<string | undefined>(undefined)
   const uploading = !!progress
+
+  const loadFiles = useCallback(
+    async (feedback = false) => {
+      if (feedback) setRefreshing(true)
+      try {
+        const data = await request<FilesInfo>('files?_t=' + Date.now())
+        setValue(data)
+        setError(undefined)
+        if (feedback) notify(uiText('已刷新文件列表'))
+      } catch (e) {
+        const msg = errorText(e)
+        setError(msg)
+        if (feedback) notify(msg, true)
+      } finally {
+        if (feedback) setRefreshing(false)
+      }
+    },
+    [notify],
+  )
+
+  useEffect(() => {
+    void loadFiles(false)
+  }, [loadFiles, tick])
 
   async function upload(picked: FileList | File[] | null) {
     const list = picked ? Array.from(picked) : []
@@ -183,12 +207,13 @@ export function Files() {
         <section className="panel">
           <Header title={uiText('上传文件')}>
             <button
+              type="button"
               className="btn compact"
-              disabled={uploading}
-              onClick={() => setTick((n) => n + 1)}
+              disabled={uploading || refreshing}
+              onClick={() => void loadFiles(true)}
             >
-              <RefreshCw size={14} />
-              {uiText('刷新列表')}
+              <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
+              {refreshing ? uiText('刷新中…') : uiText('刷新列表')}
             </button>
           </Header>
           <label
