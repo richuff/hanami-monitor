@@ -383,6 +383,24 @@ export function createBotState(store) {
     groups: [],
   })
 
+  // JM Downloader live download/upload progress
+  const jmProgress = reactive({ active: [], recent: [], loading: false })
+  const fetchJmProgress = async () => {
+    jmProgress.loading = true
+    try {
+      const resp = await boardFetch('bot/api/jm/progress')
+      if (resp.ok) {
+        const data = await resp.json()
+        jmProgress.active = Array.isArray(data?.active) ? data.active : []
+        jmProgress.recent = Array.isArray(data?.recent) ? data.recent : []
+      }
+    } catch {
+      // Keep UI quiet if JM endpoint is unavailable
+    } finally {
+      jmProgress.loading = false
+    }
+  }
+
   // Toast
   const toast = reactive({ show: false, message: '', type: 'success' })
   let toastTimer = null
@@ -417,6 +435,7 @@ export function createBotState(store) {
   // Fetch Overview (when WS transitions from disconnected -> connected, silently refresh active view)
   let lastWsConnected = null
   const fetchOverview = async () => {
+    void fetchJmProgress()
     try {
       const data = await apiFetch('/api/overview')
       const nowConnected = Boolean(data.bot && data.bot.connected)
@@ -4234,5 +4253,7 @@ export function createBotState(store) {
     goHome,
     hasInitialLoaded,
     systemHealthSummary,
+    jmProgress,
+    fetchJmProgress,
   }
 }

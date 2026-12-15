@@ -80,5 +80,6 @@
   "/api/logs": ["GET"],
   "/api/logs/clear": ["POST"],
   "/api/backup/export": ["GET"],
-  "/api/backup/import": ["POST"]
+  "/api/backup/import": ["POST"],
+  "/api/jm/progress": ["GET"]
 }

@@ -243,6 +243,93 @@ export function renderBotViews(_ctx, _cache) {
                   ]))
             ])
           ]),
+          _createCommentVNode(" JM Download & Upload Progress "),
+          _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-4" }, [
+            _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5" }, [
+              _createElementVNode("div", null, [
+                _createElementVNode("h3", { class: "text-base font-bold text-slate-800 flex items-center space-x-2" }, [
+                  _createElementVNode("i", { class: "lucide-download text-brand-600" }),
+                  _createElementVNode("span", null, uiText("JM 下载与群文件上传进度")),
+                  (_ctx.jmProgress.active.length > 0)
+                    ? (_openBlock(), _createElementBlock("span", {
+                        key: 0,
+                        class: "text-xs px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200 font-semibold"
+                      }, _toDisplayString(_ctx.jmProgress.active.length) + uiText(" 个进行中"), 1 /* TEXT */))
+                    : _createCommentVNode("v-if", true)
+                ]),
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText("实时展示本子图片抓取、流式 PDF 合成与 QQ 群文件上传状态（#jm进度 也可在群内查询）"))
+              ]),
+              _createElementVNode("button", {
+                type: "button",
+                onClick: _ctx.fetchJmProgress,
+                disabled: _ctx.jmProgress.loading,
+                class: "text-xs px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition flex items-center space-x-1.5 cursor-pointer"
+              }, [
+                _createElementVNode("i", {
+                  class: _normalizeClass(["lucide-refresh-cw text-xs", { 'animate-spin': _ctx.jmProgress.loading }])
+                }, null, 2 /* CLASS */),
+                _createElementVNode("span", null, uiText("刷新进度"))
+              ], 8 /* PROPS */, ["onClick", "disabled"])
+            ]),
+            (_ctx.jmProgress.active.length === 0 && _ctx.jmProgress.recent.length === 0)
+              ? (_openBlock(), _createElementBlock("div", {
+                  key: 0,
+                  class: "py-4 text-center text-xs text-slate-400"
+                }, uiText("暂无正在进行或近期的 JM 下载/上传任务")))
+              : (_openBlock(), _createElementBlock("div", {
+                  key: 1,
+                  class: "space-y-3"
+                }, [
+                  (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.jmProgress.active, (item) => {
+                    return (_openBlock(), _createElementBlock("div", {
+                      key: "act-" + item.jm_id,
+                      class: "p-3.5 rounded-xl bg-brand-50/50 border border-brand-200/70 space-y-2"
+                    }, [
+                      _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-2" }, [
+                        _createElementVNode("div", { class: "flex items-center gap-2 min-w-0" }, [
+                          _createElementVNode("span", { class: "px-2 py-0.5 rounded-md bg-brand-600 text-white text-xs font-mono font-semibold" }, "#" + _toDisplayString(item.jm_id), 1 /* TEXT */),
+                          _createElementVNode("span", { class: "text-xs font-semibold text-slate-800 truncate" }, _toDisplayString(item.title || uiText("正在获取本子信息...")), 1 /* TEXT */)
+                        ]),
+                        _createElementVNode("div", { class: "flex items-center gap-2 text-xs font-mono shrink-0" }, [
+                          _createElementVNode("span", { class: "px-2 py-0.5 rounded-full bg-white text-brand-700 border border-brand-200 font-semibold" }, _toDisplayString(item.stage_label || item.stage), 1 /* TEXT */),
+                          (item.total_images > 0)
+                            ? (_openBlock(), _createElementBlock("span", { key: 0, class: "text-slate-600" }, _toDisplayString(item.done_images) + "/" + _toDisplayString(item.total_images) + uiText(" 张"), 1 /* TEXT */))
+                            : (item.file_size > 0)
+                              ? (_openBlock(), _createElementBlock("span", { key: 1, class: "text-slate-600" }, _toDisplayString((item.file_size / 1048576).toFixed(1)) + " MB", 1 /* TEXT */))
+                              : _createCommentVNode("v-if", true),
+                          _createElementVNode("span", { class: "font-bold text-brand-700" }, _toDisplayString(item.percent || 0) + "%", 1 /* TEXT */)
+                        ])
+                      ]),
+                      _createElementVNode("div", { class: "w-full bg-white/80 h-2 rounded-full overflow-hidden border border-brand-100" }, [
+                        _createElementVNode("div", {
+                          class: "bg-brand-600 h-full rounded-full transition-all duration-300",
+                          style: _normalizeStyle({ width: (item.percent || 0) + '%' })
+                        }, null, 4 /* STYLE */)
+                      ])
+                    ]))
+                  }), 128 /* KEYED_FRAGMENT */)),
+                  (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.jmProgress.recent.slice(0, 5), (item) => {
+                    return (_openBlock(), _createElementBlock("div", {
+                      key: "rec-" + item.jm_id + "-" + (item.finished_at || 0),
+                      class: "flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs"
+                    }, [
+                      _createElementVNode("div", { class: "flex items-center gap-2 min-w-0" }, [
+                        _createElementVNode("span", { class: "px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-mono" }, "#" + _toDisplayString(item.jm_id), 1 /* TEXT */),
+                        _createElementVNode("span", { class: "text-slate-700 font-medium truncate" }, _toDisplayString(item.title || uiText("未命名本子")), 1 /* TEXT */)
+                      ]),
+                      _createElementVNode("div", { class: "flex items-center gap-2 font-mono shrink-0" }, [
+                        (item.file_size > 0)
+                          ? (_openBlock(), _createElementBlock("span", { key: 0, class: "text-slate-500" }, _toDisplayString((item.file_size / 1048576).toFixed(1)) + " MB", 1 /* TEXT */))
+                          : _createCommentVNode("v-if", true),
+                        _createElementVNode("span", { class: "text-slate-400" }, _toDisplayString(item.elapsed_sec || 0) + "s", 1 /* TEXT */),
+                        _createElementVNode("span", {
+                          class: _normalizeClass(["px-2 py-0.5 rounded-full font-semibold", item.stage === 'done' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'])
+                        }, _toDisplayString(item.stage_label || item.stage), 3 /* TEXT, CLASS */)
+                      ])
+                    ]))
+                  }), 128 /* KEYED_FRAGMENT */))
+                ]))
+          ]),
           _createCommentVNode(" ====================================================================== "),
           _createCommentVNode(" 底层核心服务状态 (PostgreSQL / pgvector / Ollama) "),
           _createCommentVNode(" ====================================================================== "),
