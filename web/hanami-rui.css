@@ -1851,6 +1851,13 @@ button.icon.language-switch {
   background: var(--line);
   color: var(--ink);
 }
+.clip-highlight {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--strong);
+  padding: 0 2px;
+  border-radius: 4px;
+  font-weight: 600;
+}
 .clip-filters {
   display: inline-flex;
   align-items: center;

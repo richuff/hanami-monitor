@@ -73,6 +73,31 @@ function countLines(text: string) {
   return text.split(/\r?\n/).length
 }
 
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function HighlightText({ text, terms }: { text: string; terms: string[] }) {
+  if (!terms.length || !text) return <>{text}</>
+  const pattern = [...new Set(terms)].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')
+  if (!pattern) return <>{text}</>
+  const regex = new RegExp(`(${pattern})`, 'gi')
+  const parts = text.split(regex)
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <mark className="clip-highlight" key={i}>
+            {part}
+          </mark>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  )
+}
+
 function formatClock(ms: number) {
   const d = new Date(ms)
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -136,6 +161,7 @@ export function ClipboardPage() {
   const [clipText, setClipText] = useState('')
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [filterMode, setFilterMode] = useState<'all' | 'pinned'>('all')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [copiedId, setCopiedId] = useState('')
@@ -144,7 +170,15 @@ export function ClipboardPage() {
   const lastRefreshRef = useRef(0)
   const copiedTimerRef = useRef<number | null>(null)
 
-  const { value: clipData, error: clipError } = useData<ClipboardInfo>('clipboard', tick, true)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 220)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  const clipEndpoint = debouncedQuery
+    ? 'clipboard?q=' + encodeURIComponent(debouncedQuery)
+    : 'clipboard'
+  const { value: clipData, error: clipError } = useData<ClipboardInfo>(clipEndpoint, tick, true)
 
   useEffect(() => {
     if (clipData) setLastSyncedAt(Date.now())
@@ -464,14 +498,21 @@ export function ClipboardPage() {
     })
   }
 
+  const searchTerms = useMemo(
+    () => query.trim().split(/\s+/).filter(Boolean).slice(0, 8),
+    [query],
+  )
+
   const filteredItems = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const lowerTerms = searchTerms.map((t) => t.toLowerCase())
     return items.filter((item) => {
       if (filterMode === 'pinned' && !item.pinned) return false
-      if (!q) return true
-      return item.content.toLowerCase().includes(q) || item.device.toLowerCase().includes(q)
+      if (!lowerTerms.length) return true
+      const content = item.content.toLowerCase()
+      const device = item.device.toLowerCase()
+      return lowerTerms.every((t) => content.includes(t) || device.includes(t))
     })
-  }, [items, filterMode, query])
+  }, [items, filterMode, searchTerms])
 
   const draftUrl = useMemo(() => extractPureUrl(clipText), [clipText])
   const hasNativeBridge = typeof window !== 'undefined' && Boolean(window.HanamiAndroid?.readText)
@@ -640,7 +681,7 @@ export function ClipboardPage() {
             </div>
           </Header>
 
-          {items.length > 0 && (
+          {(items.length > 0 || Boolean(query.trim())) && (
             <div className="clip-toolbar">
               <div className="clip-search">
                 <Search size={14} className="clip-search__icon" />
@@ -649,7 +690,10 @@ export function ClipboardPage() {
                   className="clip-search__input"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={uiText('搜索剪贴板文本或来源设备…')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && query) setQuery('')
+                  }}
+                  placeholder={uiText('输入关键词搜索（空格分隔多词）或设备名…')}
                   aria-label={uiText('搜索剪贴板')}
                 />
                 {query && (
@@ -715,7 +759,9 @@ export function ClipboardPage() {
                             {uiText('链接')}
                           </span>
                         )}
-                        <span className="clip-badge">{item.device}</span>
+                        <span className="clip-badge">
+                          <HighlightText text={item.device} terms={searchTerms} />
+                        </span>
                         <span className="clip-meta-text">{time(item.time)}</span>
                         <span className="clip-meta-text">
                           {item.content.length} {uiText('字')}
@@ -730,7 +776,7 @@ export function ClipboardPage() {
                         (pureUrl ? ' is-url' : '')
                       }
                     >
-                      {item.content}
+                      <HighlightText text={item.content} terms={searchTerms} />
                     </div>
 
                     {isLong && (

@@ -248,7 +248,9 @@ async function api(req, res, url) {
         limit: filesLimit,
         fileLimit,
       })
-    if (route === '/api/clipboard') return send(res, { items: monitor.clips() })
+    if (route === '/api/clipboard') {
+      return send(res, { items: monitor.clips(url.searchParams.get('q') || '') })
+    }
     const docker = route.match(/^\/api\/docker\/([0-9a-f]{64})\/(stats|inspect|logs|files|file)$/)
     if (docker) return send(res, await monitor.inspect(docker[1], docker[2], params))
     if (route === '/api/settings/security')

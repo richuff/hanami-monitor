@@ -500,9 +500,24 @@ export function createMonitor({
     event('已删除中转文件 · ' + row.name + ' · ' + row.size + ' 字节')
     return row
   }
-  function clips() {
+  function clips(query = '') {
+    const terms = String(query || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 8)
+    if (!terms.length) {
+      return all(
+        'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC LIMIT 200',
+      )
+    }
+    const where = terms
+      .map(() => '(instr(lower(content), lower(?))>0 OR instr(lower(device), lower(?))>0)')
+      .join(' AND ')
+    const args = terms.flatMap((t) => [t, t])
     return all(
-      'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC LIMIT 200',
+      `SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE ${where} ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC LIMIT 200`,
+      ...args,
     )
   }
   function addClip(item) {
