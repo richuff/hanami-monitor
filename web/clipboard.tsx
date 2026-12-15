@@ -27,7 +27,6 @@ import {
   request,
   time,
   useApp,
-  useData,
   type ClipboardInfo,
   type ClipboardItem,
 } from './lib'
@@ -175,14 +174,37 @@ export function ClipboardPage() {
     return () => window.clearTimeout(timer)
   }, [query])
 
-  const clipEndpoint = debouncedQuery
-    ? 'clipboard?q=' + encodeURIComponent(debouncedQuery)
-    : 'clipboard'
-  const { value: clipData, error: clipError } = useData<ClipboardInfo>(clipEndpoint, tick, true)
+  const [clipData, setClipData] = useState<ClipboardInfo | undefined>(undefined)
+  const [clipError, setClipError] = useState<string | undefined>(undefined)
+  const [refreshing, setRefreshing] = useState(false)
+
+  const loadClips = useCallback(
+    async (feedback = false) => {
+      if (feedback) setRefreshing(true)
+      try {
+        const path =
+          'clipboard?_t=' +
+          Date.now() +
+          (debouncedQuery ? '&q=' + encodeURIComponent(debouncedQuery) : '')
+        const data = await request<ClipboardInfo>(path)
+        setClipData(data)
+        setClipError(undefined)
+        setLastSyncedAt(Date.now())
+        if (feedback) notify(uiText('已刷新剪贴板'))
+      } catch (e) {
+        const msg = errorText(e)
+        setClipError(msg)
+        if (feedback) notify(msg, true)
+      } finally {
+        if (feedback) setRefreshing(false)
+      }
+    },
+    [debouncedQuery, notify],
+  )
 
   useEffect(() => {
-    if (clipData) setLastSyncedAt(Date.now())
-  }, [clipData])
+    void loadClips(false)
+  }, [loadClips, tick])
 
   useEffect(() => {
     return () => {
@@ -190,12 +212,16 @@ export function ClipboardPage() {
     }
   }, [])
 
-  const triggerRefresh = useCallback((force = false) => {
-    const now = Date.now()
-    if (!force && now - lastRefreshRef.current < 1500) return
-    lastRefreshRef.current = now
-    setTick((n) => n + 1)
-  }, [])
+  const triggerRefresh = useCallback(
+    (force = false, feedback = false) => {
+      const now = Date.now()
+      if (!force && now - lastRefreshRef.current < 1500) return
+      lastRefreshRef.current = now
+      if (feedback) void loadClips(true)
+      else setTick((n) => n + 1)
+    },
+    [loadClips],
+  )
 
   // Lightweight foreground auto-sync so pastes on PC appear automatically on mobile/Android.
   useEffect(() => {
@@ -662,10 +688,11 @@ export function ClipboardPage() {
               <button
                 type="button"
                 className="btn compact"
-                onClick={() => triggerRefresh(true)}
+                disabled={busy || refreshing}
+                onClick={() => triggerRefresh(true, true)}
               >
-                <RefreshCw size={14} />
-                <span>{uiText('刷新')}</span>
+                <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
+                <span>{refreshing ? uiText('刷新中…') : uiText('刷新')}</span>
               </button>
               {items.length > 0 && (
                 <button
