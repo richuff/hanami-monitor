@@ -803,6 +803,18 @@ dialog.dialog-compare {
   }
 }
 @media (max-width: 960px) {
+  .layout {
+    --mobile-header-h: 60px;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: var(--mobile-header-h);
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
   .account-trigger {
     display: grid;
     place-items: center;
@@ -2266,6 +2278,11 @@ button.icon.language-switch {
   color: var(--ink);
   user-select: text;
   -webkit-user-select: text;
+}
+@media (max-width: 580px) {
+  .layout {
+    --mobile-header-h: 57px;
+  }
 }
 @media (max-width: 640px) {
   .mobile-hide {

@@ -162,6 +162,17 @@
   }
 }
 @media (max-width: 960px) {
+  .board-nav {
+    position: sticky;
+    top: var(--mobile-header-h, 60px);
+    z-index: 30;
+    margin: calc(var(--gap) * -0.25) calc(var(--pad) * -1) 0;
+    padding: 8px var(--pad);
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
   .board-nav .telemetry-tab {
     padding-inline: 3px;
   }
