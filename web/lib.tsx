@@ -150,7 +150,7 @@ export type ClipboardInfo = {
   items: ClipboardItem[]
 }
 export type Modal =
-  | { kind: 'alerts' | 'search' }
+  | { kind: 'alerts' | 'search' | 'settings' }
   | { kind: 'container'; container: Container }
   | { kind: 'source' | 'edit'; id: string }
   | { kind: 'record'; id: number }

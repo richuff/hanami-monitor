@@ -381,6 +381,22 @@ header .wind-toggle[aria-pressed='false'] {
 dialog.dialog-wide {
   width: min(1020px, 95vw);
 }
+dialog.dialog-settings > section {
+  max-height: 86vh;
+  overflow-y: auto;
+}
+.dialog-settings-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 780px) {
+  dialog.dialog-settings .settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 dialog.dialog-compare {
   width: min(860px, 95vw);
 }

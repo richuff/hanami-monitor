@@ -339,6 +339,10 @@ function App() {
     }
   }, [refresh, auth])
   const go = useCallback((dest: Page, f?: string) => {
+    if (dest === 'settings') {
+      open({ kind: 'settings' })
+      return
+    }
     location.hash = dest + (f ? '/' + f : '')
     open(null)
   }, [])
@@ -471,7 +475,7 @@ function App() {
                 {(
                   [
                     [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files', 'clipboard']],
-                    [uiText('管理'), ['collection', 'events', 'settings']],
+                    [uiText('管理'), ['collection', 'events']],
                   ] as [string, Page[]][]
                 ).map(([section, items]) => (
                   <div key={section}>
@@ -493,7 +497,7 @@ function App() {
                   </div>
                 ))}
               </nav>
-              <button className="profile" aria-label={uiText('管理员设置')} onClick={() => go('settings')}>
+              <button className="profile" aria-label={uiText('管理员设置')} onClick={() => open({ kind: 'settings' })}>
                 <span className="avatar" />
                 <span className="name">
                   <strong>{state.config.name}</strong>
@@ -628,8 +632,8 @@ function App() {
                     if (key === 'petals') setPetals(!petals)
                     else if (key === 'language') switchLanguage()
                     else if (key === 'logout') void logout()
-                    else if (key === 'collection' || key === 'events' || key === 'settings')
-                      go(key)
+                    else if (key === 'settings') open({ kind: 'settings' })
+                    else if (key === 'collection' || key === 'events') go(key)
                   }}
                 >
                   <button className="account-trigger" aria-label={uiText('管理员菜单')} aria-haspopup="menu">
@@ -715,7 +719,7 @@ function App() {
                     (
                       [
                         [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files', 'clipboard']],
-                        [uiText('管理'), ['collection', 'events', 'settings']],
+                        [uiText('管理'), ['collection', 'events']],
                       ] as [string, Page[]][]
                     ).map(([section, items]) => (
                       <div key={section} className="mobile-nav-drawer__group">

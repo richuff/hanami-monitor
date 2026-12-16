@@ -771,7 +771,7 @@ function StorageManager() {
     </section>
   )
 }
-export function Settings() {
+export function Settings({ inModal = false }: { inModal?: boolean }) {
   const { state, dark, setDark, petals, setPetals, refresh, notify, logout, mobile } = useApp()
   const [name, setName] = useState(state.config.name),
     [error, setError] = useState('')
@@ -797,15 +797,17 @@ export function Settings() {
   ]
   return (
     <>
-      <div className="page-title">
-        <h1>{uiText('平台设置')}</h1>
-        {state.config.auth && !mobile && (
-          <button className="link muted" onClick={logout}>
-            <LogOut size={16} />
-            {uiText('退出登录')}
-          </button>
-        )}
-      </div>
+      {!inModal && (
+        <div className="page-title">
+          <h1>{uiText('平台设置')}</h1>
+          {state.config.auth && !mobile && (
+            <button className="link muted" onClick={logout}>
+              <LogOut size={16} />
+              {uiText('退出登录')}
+            </button>
+          )}
+        </div>
+      )}
       <div className="settings">
         <section className="panel workspace-settings">
           <Header title={uiText('工作空间')}>
@@ -860,6 +862,14 @@ export function Settings() {
         <Operations />
         <StorageManager />
       </div>
+      {inModal && state.config.auth && (
+        <div className="dialog-settings-foot">
+          <button type="button" className="link muted" onClick={logout}>
+            <LogOut size={16} />
+            {uiText('退出登录')}
+          </button>
+        </div>
+      )}
     </>
   )
 }

@@ -42,6 +42,7 @@ import { Facts } from './host'
 import { ContainerDrawer } from './docker'
 import { CommandMenu } from './search'
 import { CompareRecordsDialog, TelemetryDashboard, type HistoryReading } from './telemetry'
+import { Settings as Preferences } from './history'
 import { RuiCheckbox, RuiSelect } from './rui'
 import { RuiDropdown } from './vendor/richuff-ui/react/index.js'
 
@@ -928,6 +929,12 @@ export function Modals() {
   const { modal: m, state, go } = useApp()
   if (!m) return null
   if (m.kind === 'search') return <CommandMenu />
+  if (m.kind === 'settings')
+    return (
+      <Dialog title={uiText('平台设置')} className="dialog-wide dialog-settings">
+        <Preferences inModal />
+      </Dialog>
+    )
   if (m.kind === 'container') return <ContainerDrawer c={m.container} />
   if (m.kind === 'alerts') {
     const alerts = state.sources.filter((s) => !['ok', 'paused'].includes(statusOf(s, state.now)))
