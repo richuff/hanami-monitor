@@ -5745,7 +5745,7 @@ export function renderBotDialogs(_ctx, _cache) {
                 ])
               ]),
               _createCommentVNode(" Filter Toolbar "),
-              _createElementVNode("div", { class: "flex flex-wrap items-center gap-2" }, [
+              _createElementVNode("div", { class: "bot-logs-filters flex flex-wrap items-center gap-2" }, [
                 _createCommentVNode(" Quick Preset Pills "),
                 _createElementVNode("div", { class: "inline-flex items-center p-0.5 rounded-xl bg-white border border-slate-200 text-[11px] font-medium shadow-2xs" }, [
                   _createElementVNode("button", {
@@ -5773,7 +5773,7 @@ export function renderBotDialogs(_ctx, _cache) {
                 _withDirectives(_createElementVNode("select", {
                   "onUpdate:modelValue": $event => ((_ctx.logsFilterLevel) = $event),
                   onChange: $event => (_ctx.logsQuickPreset = 'custom'),
-                  class: "min-w-[115px]"
+                  class: "bot-logs-select min-w-[104px]"
                 }, [
                   _createElementVNode("option", { value: "" }, uiText("全部级别")),
                   _createElementVNode("option", { value: "INFO" }, uiText("信息 (INFO)")),
@@ -5787,7 +5787,7 @@ export function renderBotDialogs(_ctx, _cache) {
                 _withDirectives(_createElementVNode("select", {
                   "onUpdate:modelValue": $event => ((_ctx.logsFilterModule) = $event),
                   onChange: $event => (_ctx.logsQuickPreset = 'custom'),
-                  class: "min-w-[155px]"
+                  class: "bot-logs-select min-w-[128px]"
                 }, [
                   _createElementVNode("option", { value: "" }, uiText("全部模块")),
                   _createElementVNode("option", { value: "onebot" }, uiText("消息收发 (onebot)")),
@@ -5807,7 +5807,7 @@ export function renderBotDialogs(_ctx, _cache) {
                   [_vModelSelect, _ctx.logsFilterModule]
                 ]),
                 _createCommentVNode(" Search Filter "),
-                _createElementVNode("div", { class: "relative flex-1 min-w-[180px]" }, [
+                _createElementVNode("div", { class: "bot-logs-search relative flex-1 min-w-[160px]" }, [
                   _createElementVNode("i", { class: "lucide-search text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }),
                   _withDirectives(_createElementVNode("input", {
                     "onUpdate:modelValue": $event => ((_ctx.logsSearchQuery) = $event),
