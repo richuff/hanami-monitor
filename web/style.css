@@ -360,7 +360,7 @@ nav a[aria-current] svg {
   flex-shrink: 0;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: #f9d9de url('/spring.webp') 50% 50% / auto 110%;
+  background: #f4eef7 url('/avatar.jpg') 50% 42% / cover no-repeat;
 }
 .name {
   display: flex;
