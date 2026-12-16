@@ -13,10 +13,12 @@ const panels = [
 ] as const
 const Traffic = lazy(() => import('./boards/Traffic.jsx'))
 const Bot = lazy(() => import('./boards/Bot.jsx'))
+const Vault = lazy(() => import('./boards/Vault.jsx'))
 const views = [
   ['', uiText('同屏概览')],
   ['traffic', 'Clash'],
   ['bot', 'AI Bot'],
+  ['vault', uiText('密码库')],
 ] as const
 
 function Metrics({ source, limit }: { source: Source; limit: number }) {
@@ -113,7 +115,7 @@ export function Dashboard() {
   const { state, filter, go, mobile } = useApp()
   const [focus, setFocus] = useState('')
   const [limit, setLimit] = useState(60)
-  const consoleView = filter === 'bot' || filter === 'traffic'
+  const consoleView = filter === 'bot' || filter === 'traffic' || filter === 'vault'
   const directory = filter === 'directory'
   const sources = panels
     .map((p) => ({
@@ -126,44 +128,48 @@ export function Dashboard() {
   const focused = sources.length > 1 && sources.some((p) => p.id === focus)
   return (
     <>
-      <div className="page-title board-title">
-        <h1>{directory ? uiText('服务导航') : uiText('综合看板')}</h1>
-        <button className="link" onClick={() => go('apps', directory ? '' : 'directory')}>
-          {directory ? uiText('返回看板') : uiText('服务导航')}
-        </button>
-        {!mobile && !consoleView && !directory && sources.length > 0 && (
-          <RuiSelect
-            ariaLabel={uiText('看板趋势采样范围')}
-            searchable={false}
-            className="hanami-select-compact"
-            value={String(limit)}
-            options={[60, 120, 240].map((n) => ({
-              value: String(n),
-              label: uiText('近 ') + n + uiText(' 次采样'),
-            }))}
-            onChange={(v) => setLimit(Number(v))}
-          />
-        )}
-      </div>
-      <div className="board-nav">
-        <div className="telemetry-tabs mobile-trio" role="group" aria-label={uiText('看板视图')}>
-          {views.map(([key, label]) => (
-            <button
-              key={key}
-              aria-pressed={key === filter}
-              className={'telemetry-tab' + (key === filter ? ' is-active' : '')}
-              onClick={() => go('apps', key)}
-            >
-              {label}
+      {!(mobile && (filter === 'bot' || filter === 'traffic')) && (
+        <>
+          <div className="page-title board-title">
+            <h1>{directory ? uiText('服务导航') : uiText('综合看板')}</h1>
+            <button className="link" onClick={() => go('apps', directory ? '' : 'directory')}>
+              {directory ? uiText('返回看板') : uiText('服务导航')}
             </button>
-          ))}
-        </div>
-      </div>
+            {!mobile && !consoleView && !directory && sources.length > 0 && (
+              <RuiSelect
+                ariaLabel={uiText('看板趋势采样范围')}
+                searchable={false}
+                className="hanami-select-compact"
+                value={String(limit)}
+                options={[60, 120, 240].map((n) => ({
+                  value: String(n),
+                  label: uiText('近 ') + n + uiText(' 次采样'),
+                }))}
+                onChange={(v) => setLimit(Number(v))}
+              />
+            )}
+          </div>
+          <div className="board-nav">
+            <div className="telemetry-tabs board-view-tabs" role="group" aria-label={uiText('看板视图')}>
+              {views.map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={key === filter}
+                  className={'telemetry-tab' + (key === filter ? ' is-active' : '')}
+                  onClick={() => go('apps', key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
       {directory ? (
         <Apps />
       ) : consoleView ? (
         <Suspense fallback={<Empty>{uiText('正在加载控制台…')}</Empty>}>
-          {filter === 'bot' ? <Bot /> : <Traffic />}
+          {filter === 'bot' ? <Bot /> : filter === 'vault' ? <Vault /> : <Traffic />}
         </Suspense>
       ) : !sources.length ? (
         <Apps />

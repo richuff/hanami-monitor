@@ -322,6 +322,20 @@ export function usePref(key: string, initial: boolean) {
     },
   ] as const
 }
+export type SubNavItem = {
+  id: string
+  label: string
+  shortLabel?: string
+  group?: string
+  iconName?: string
+}
+export type SubNavConfig = {
+  title: string
+  activeId: string
+  items: SubNavItem[]
+  onSelect: (id: string) => void
+  onBack: () => void
+}
 export type Context = {
   state: State
   modal: Modal | null
@@ -341,6 +355,7 @@ export type Context = {
   offline: boolean
   logout: () => Promise<void>
   mobile: boolean
+  setSubNav: (cfg: SubNavConfig | null) => void
 }
 export const AppContext = createContext<Context>(null!)
 export const useApp = () => useContext(AppContext)

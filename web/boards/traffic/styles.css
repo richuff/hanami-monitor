@@ -3258,3 +3258,8 @@
     font-size: 12.5px;
   }
 }
+@media (max-width: 960px) {
+  .tl-board .bot-tools .bot-section {
+    display: none;
+  }
+}

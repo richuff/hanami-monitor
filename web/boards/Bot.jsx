@@ -1,4 +1,5 @@
 import { uiText } from '../i18n'
+import { useApp } from '../lib'
 import { LayoutGrid, Cpu, RefreshCw, ScrollText, ArchiveRestore } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { RuiButton, RuiSelect } from '../vendor/richuff-ui/react/index.js'
@@ -21,12 +22,36 @@ const pages = {
   circuit_breaker: CircuitBreakerPage,
 }
 function BotContent() {
+  const { setSubNav, go } = useApp()
   const s = useDashboardScope()
   const toolbarRef = useRef(null)
+  const scopeRef = useRef(s)
+  scopeRef.current = s
   const Page = pages[s.currentTab]
   setRefTarget(s)
   const models = s.activeProvider?.models || []
   const tabOptions = s.tabs.map((t) => ({ label: t.name, value: t.id }))
+
+  useEffect(() => {
+    setSubNav({
+      title: 'AI Bot',
+      activeId: s.currentTab,
+      items: s.tabs.map((t) => ({
+        id: t.id,
+        label: t.name,
+        shortLabel: t.shortName || t.name,
+        group: t.group,
+        iconName: typeof t.icon === 'string' ? t.icon.replace(/^lucide-/, '') : undefined,
+      })),
+      onSelect: (v) => {
+        scopeRef.current.currentTab = v
+      },
+      onBack: () => go('apps', ''),
+    })
+  }, [s.currentTab, s.tabs, setSubNav, go])
+
+  useEffect(() => () => setSubNav(null), [setSubNav])
+
   return (
     <>
       <div className="bot-toolbar" ref={toolbarRef} role="group" aria-label={uiText('AI Bot 工具栏')}>

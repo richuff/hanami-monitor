@@ -1044,7 +1044,83 @@ dialog.dialog-compare {
   .mobile-scroll-top:active {
     transform: scale(0.94);
   }
-  .mobile-tabbar a {
+  .mobile-nav-backdrop.is-right {
+    justify-content: flex-end;
+  }
+  nav.mobile-nav-drawer.is-right {
+    border-right: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 18px 0 0 18px;
+    box-shadow: -12px 0 36px rgba(15, 23, 42, 0.22);
+    animation: hanamiDrawerSlideRight 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes hanamiDrawerSlideRight {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  .crumb-back {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .crumb .crumb-back svg {
+    display: block;
+  }
+  .crumb-back:active {
+    background: var(--rose);
+    color: var(--accent);
+  }
+  .mobile-subnav-title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .mobile-subnav-title strong {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mobile-subnav-title small {
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .mobile-subnav-back,
+  .mobile-subnav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    padding: 0 11px;
+    border-radius: 10px;
+    text-align: left;
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: background 140ms ease, color 140ms ease;
+  }
+  .mobile-subnav-back {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .mobile-subnav-item[aria-current='page'] {
+    background: var(--rose);
+    color: var(--accent);
+    font-weight: 650;
+  }
+  .mobile-tabbar a,
+  .mobile-tabbar button {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1064,17 +1140,20 @@ dialog.dialog-compare {
       background 150ms ease,
       color 150ms ease;
   }
-  .mobile-tabbar a svg {
+  .mobile-tabbar a svg,
+  .mobile-tabbar button svg {
     flex-shrink: 0;
   }
-  .mobile-tabbar a span {
+  .mobile-tabbar a span,
+  .mobile-tabbar button span {
     display: block;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .mobile-tabbar a[aria-current='page'] {
+  .mobile-tabbar a[aria-current='page'],
+  .mobile-tabbar button[aria-current='page'] {
     color: var(--accent);
     background: var(--rose);
     font-weight: 600;

@@ -27,6 +27,25 @@ import {
   Menu,
   X,
   ArrowUp,
+  ArrowLeft,
+  BarChart3,
+  Brain,
+  PenTool,
+  Wrench,
+  Terminal,
+  Puzzle,
+  ShieldAlert,
+  MessageSquareText,
+  Activity,
+  UserCog,
+  Clock,
+  Users,
+  Network,
+  Cpu,
+  Globe,
+  PieChart,
+  Table2,
+  MoreHorizontal,
 } from 'lucide-react'
 import {
   AppContext,
@@ -43,6 +62,8 @@ import {
   type State,
   type Status,
   type Modal,
+  type SubNavConfig,
+  type SubNavItem,
 } from './lib'
 import { Overview } from './overview'
 import { Dashboard } from './dashboard'
@@ -199,6 +220,8 @@ function App() {
   const [modal, open] = useState<Modal | null>(null)
   const [mobile, setMobile] = useState(() => window.innerWidth <= 960)
   const [navOpen, setNavOpen] = useState(false)
+  const [moreNavOpen, setMoreNavOpen] = useState(false)
+  const [subNav, setSubNav] = useState<SubNavConfig | null>(null)
   const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = usePref('dark', false),
     [petals, setPetals] = usePref('petals', true),
@@ -262,12 +285,16 @@ function App() {
     const change = () => {
       setPage(route())
       setNavOpen(false)
+      setMoreNavOpen(false)
       setScrolled(false)
       open(null)
       window.scrollTo(0, 0)
     }
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setNavOpen(false)
+      if (e.key === 'Escape') {
+        setNavOpen(false)
+        setMoreNavOpen(false)
+      }
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === 'k' &&
@@ -315,10 +342,10 @@ function App() {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [refresh, auth])
-  function go(dest: Page, f?: string) {
+  const go = useCallback((dest: Page, f?: string) => {
     location.hash = dest + (f ? '/' + f : '')
     open(null)
-  }
+  }, [])
   async function collect(id?: string) {
     if (collecting) return
     setCollecting(id || '*')
@@ -362,6 +389,49 @@ function App() {
         )}
       </div>
     )
+  const activeSubNav =
+    page === 'apps' && (filter === 'traffic' || filter === 'bot') ? subNav : null
+  const subNavIconMap: Record<string, typeof LayoutGrid> = {
+    'layout-dashboard': LayoutDashboard,
+    'bar-chart-3': BarChart3,
+    brain: Brain,
+    'pen-tool': PenTool,
+    wrench: Wrench,
+    terminal: Terminal,
+    puzzle: Puzzle,
+    server: Server,
+    'shield-alert': ShieldAlert,
+    'message-square-text': MessageSquareText,
+    activity: Activity,
+    'user-cog': UserCog,
+    clock: Clock,
+    users: Users,
+    settings: Settings,
+    network: Network,
+    cpu: Cpu,
+    globe: Globe,
+    sliders: SlidersHorizontal,
+    'pie-chart': PieChart,
+    table: Table2,
+    database: Database,
+    'layout-grid': LayoutGrid,
+  }
+  const subIcon = (name?: string) => (name && subNavIconMap[name]) || LayoutGrid
+  const groupSubItems = (items: SubNavItem[]) => {
+    const groups: [string, SubNavItem[]][] = []
+    const index = new Map<string, SubNavItem[]>()
+    for (const item of items) {
+      const g = item.group || uiText('功能菜单')
+      let list = index.get(g)
+      if (!list) {
+        list = []
+        index.set(g, list)
+        groups.push([g, list])
+      }
+      list.push(item)
+    }
+    return groups
+  }
   const View = views[page]
   const alerts = state.sources.some((s) => !['ok', 'paused'].includes(statusOf(s, state.now)))
   return (
@@ -386,6 +456,7 @@ function App() {
           offline,
           logout,
           mobile,
+          setSubNav,
         }}
       >
         <div className={'layout' + (mini ? ' mini' : '') + (mobile ? ' is-mobile' : '')}>
@@ -452,9 +523,25 @@ function App() {
                 </button>
               )}
               <div className="crumb">
-                <span>{uiText('工作台')}</span>
-                <ChevronRight size={14} />
-                <b>{pages[page]}</b>
+                {mobile && activeSubNav ? (
+                  <>
+                    <button
+                      type="button"
+                      className="crumb-back"
+                      aria-label={uiText('返回综合看板')}
+                      onClick={activeSubNav.onBack}
+                    >
+                      <ArrowLeft size={16} />
+                    </button>
+                    <b>{activeSubNav.title}</b>
+                  </>
+                ) : (
+                  <>
+                    <span>{uiText('工作台')}</span>
+                    <ChevronRight size={14} />
+                    <b>{pages[page]}</b>
+                  </>
+                )}
               </div>
               <button
                 className="icon global-search push"
@@ -561,11 +648,18 @@ function App() {
             >
               <nav
                 className="mobile-nav-drawer"
-                aria-label={uiText('移动端导航菜单')}
+                aria-label={activeSubNav ? activeSubNav.title : uiText('移动端导航菜单')}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="mobile-nav-drawer__head">
-                  <Brand />
+                  {activeSubNav ? (
+                    <div className="mobile-subnav-title">
+                      <strong>{activeSubNav.title}</strong>
+                      <small>{uiText('功能导航')}</small>
+                    </div>
+                  ) : (
+                    <Brand />
+                  )}
                   <button
                     type="button"
                     className="icon"
@@ -576,57 +670,215 @@ function App() {
                   </button>
                 </div>
                 <div className="mobile-nav-drawer__body">
-                  {(
-                    [
-                      [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files', 'clipboard']],
-                      [uiText('管理'), ['collection', 'events', 'settings']],
-                    ] as [string, Page[]][]
-                  ).map(([section, items]) => (
+                  {activeSubNav ? (
+                    <>
+                      <div className="mobile-nav-drawer__group">
+                        <button
+                          type="button"
+                          className="mobile-subnav-back"
+                          onClick={() => {
+                            setNavOpen(false)
+                            activeSubNav.onBack()
+                          }}
+                        >
+                          <ArrowLeft size={17} />
+                          <span>{uiText('返回综合看板')}</span>
+                        </button>
+                      </div>
+                      {groupSubItems(activeSubNav.items).map(([section, items]) => (
+                        <div key={section} className="mobile-nav-drawer__group">
+                          <small>{section}</small>
+                          {items.map((item) => {
+                            const Icon = subIcon(item.iconName)
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                className="mobile-subnav-item"
+                                aria-current={activeSubNav.activeId === item.id ? 'page' : undefined}
+                                onClick={() => {
+                                  setNavOpen(false)
+                                  activeSubNav.onSelect(item.id)
+                                }}
+                              >
+                                <Icon size={17} />
+                                <span>{item.label}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    (
+                      [
+                        [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files', 'clipboard']],
+                        [uiText('管理'), ['collection', 'events', 'settings']],
+                      ] as [string, Page[]][]
+                    ).map(([section, items]) => (
+                      <div key={section} className="mobile-nav-drawer__group">
+                        <small>{section}</small>
+                        {items.map((key) => {
+                          const Icon = icons[key]
+                          return (
+                            <a
+                              key={key}
+                              href={'#' + key}
+                              aria-current={page === key ? 'page' : undefined}
+                              onClick={() => setNavOpen(false)}
+                            >
+                              <Icon size={18} />
+                              <span>{pages[key]}</span>
+                            </a>
+                          )
+                        })}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </nav>
+            </div>
+          )}
+          {mobile && activeSubNav && moreNavOpen && activeSubNav.items.length > 7 && (
+            <div
+              className="rui-drawer-backdrop mobile-nav-backdrop is-right"
+              role="presentation"
+              onClick={() => setMoreNavOpen(false)}
+            >
+              <nav
+                className="mobile-nav-drawer is-right"
+                aria-label={activeSubNav.title + uiText(' 更多功能')}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mobile-nav-drawer__head">
+                  <div className="mobile-subnav-title">
+                    <strong>{uiText('更多功能')}</strong>
+                    <small>{activeSubNav.title}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label={uiText('关闭更多功能')}
+                    onClick={() => setMoreNavOpen(false)}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <div className="mobile-nav-drawer__body">
+                  {groupSubItems(activeSubNav.items.slice(6)).map(([section, items]) => (
                     <div key={section} className="mobile-nav-drawer__group">
                       <small>{section}</small>
-                      {items.map((key) => {
-                        const Icon = icons[key]
+                      {items.map((item) => {
+                        const Icon = subIcon(item.iconName)
                         return (
-                          <a
-                            key={key}
-                            href={'#' + key}
-                            aria-current={page === key ? 'page' : undefined}
-                            onClick={() => setNavOpen(false)}
+                          <button
+                            key={item.id}
+                            type="button"
+                            className="mobile-subnav-item"
+                            aria-current={activeSubNav.activeId === item.id ? 'page' : undefined}
+                            onClick={() => {
+                              setMoreNavOpen(false)
+                              activeSubNav.onSelect(item.id)
+                            }}
                           >
-                            <Icon size={18} />
-                            <span>{pages[key]}</span>
-                          </a>
+                            <Icon size={17} />
+                            <span>{item.label}</span>
+                          </button>
                         )
                       })}
                     </div>
                   ))}
+                  <div className="mobile-nav-drawer__group">
+                    <button
+                      type="button"
+                      className="mobile-subnav-back"
+                      onClick={() => {
+                        setMoreNavOpen(false)
+                        activeSubNav.onBack()
+                      }}
+                    >
+                      <ArrowLeft size={17} />
+                      <span>{uiText('返回综合看板')}</span>
+                    </button>
+                  </div>
                 </div>
               </nav>
             </div>
           )}
           {mobile && (
             <>
-              <div
-                className={'mobile-tabbar' + (scrolled ? ' is-hidden' : '')}
-                role="navigation"
-                aria-label={uiText('移动端快捷导航')}
-                aria-hidden={scrolled}
-              >
-                {mobileTabs.map(([key, shortLabel]) => {
-                  const Icon = icons[key]
-                  return (
-                    <a
-                      key={key}
-                      href={'#' + key}
+              {activeSubNav ? (
+                <div
+                  className={'mobile-tabbar' + (scrolled ? ' is-hidden' : '')}
+                  role="navigation"
+                  aria-label={activeSubNav.title + uiText(' 导航')}
+                  aria-hidden={scrolled}
+                  style={{
+                    gridTemplateColumns: `repeat(${Math.min(7, activeSubNav.items.length)}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {(activeSubNav.items.length > 7
+                    ? activeSubNav.items.slice(0, 6)
+                    : activeSubNav.items
+                  ).map((item) => {
+                    const Icon = subIcon(item.iconName)
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        tabIndex={scrolled ? -1 : 0}
+                        aria-current={activeSubNav.activeId === item.id ? 'page' : undefined}
+                        onClick={() => {
+                          setMoreNavOpen(false)
+                          activeSubNav.onSelect(item.id)
+                        }}
+                      >
+                        <Icon size={18} />
+                        <span>{item.shortLabel || item.label}</span>
+                      </button>
+                    )
+                  })}
+                  {activeSubNav.items.length > 7 && (
+                    <button
+                      type="button"
                       tabIndex={scrolled ? -1 : 0}
-                      aria-current={page === key ? 'page' : undefined}
+                      aria-expanded={moreNavOpen}
+                      aria-current={
+                        moreNavOpen ||
+                        activeSubNav.items.slice(6).some((i) => i.id === activeSubNav.activeId)
+                          ? 'page'
+                          : undefined
+                      }
+                      onClick={() => setMoreNavOpen(true)}
                     >
-                      <Icon size={18} />
-                      <span>{shortLabel}</span>
-                    </a>
-                  )
-                })}
-              </div>
+                      <MoreHorizontal size={18} />
+                      <span>{uiText('更多')}</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div
+                  className={'mobile-tabbar' + (scrolled ? ' is-hidden' : '')}
+                  role="navigation"
+                  aria-label={uiText('移动端快捷导航')}
+                  aria-hidden={scrolled}
+                >
+                  {mobileTabs.map(([key, shortLabel]) => {
+                    const Icon = icons[key]
+                    return (
+                      <a
+                        key={key}
+                        href={'#' + key}
+                        tabIndex={scrolled ? -1 : 0}
+                        aria-current={page === key ? 'page' : undefined}
+                      >
+                        <Icon size={18} />
+                        <span>{shortLabel}</span>
+                      </a>
+                    )
+                  })}
+                </div>
+              )}
               <button
                 type="button"
                 className={'mobile-scroll-top' + (scrolled ? ' is-visible' : '')}

@@ -184,7 +184,7 @@ export function useTrafficStore() {
   const navigate = useCallback((nextTab, { updateHash = true, skipFetch = false } = {}) => {
     const name = TABS.includes(nextTab) ? nextTab : "chain";
     ref.current.tab = name;
-    startTransition(() => setTabState(name));
+    setTabState(name);
     if (updateHash) {
       ref.current = { ...ref.current, tab: name };
       syncHash(ref.current);

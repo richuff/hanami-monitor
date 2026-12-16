@@ -2,6 +2,7 @@ import React, { Suspense, lazy, memo, useCallback, useEffect, useRef, useState }
 import { LayoutGrid, RefreshCw } from 'lucide-react'
 import { RuiBadge, RuiButton, RuiSelect } from '../vendor/richuff-ui/react/index.js'
 import { uiText } from '../i18n'
+import { useApp } from '../lib'
 import FloatingNav from './FloatingNav'
 import { FilterBar, Rail, Ribbon } from './traffic/components/Shell.jsx'
 import { PanelSkeleton } from './traffic/components/ui.jsx'
@@ -19,14 +20,14 @@ const ClashPage = lazy(() => import('./traffic/pages/ClashPage.jsx'))
 const ManagePage = lazy(() => import('./traffic/pages/ManagePage.jsx'))
 
 const NAV_OPTIONS = [
-  { value: 'chain', label: '转发链路' },
-  { value: 'procs', label: '进程' },
-  { value: 'hosts', label: '域名' },
-  { value: 'routes', label: '规则' },
-  { value: 'stats', label: '统计概览' },
-  { value: 'records', label: '原始台账' },
-  { value: 'clash', label: 'Clash 管理' },
-  { value: 'manage', label: '运维设置' },
+  { value: 'chain', label: '转发链路', shortLabel: '链路', group: '实时观测', iconName: 'network' },
+  { value: 'procs', label: '进程', shortLabel: '进程', group: '实时观测', iconName: 'cpu' },
+  { value: 'hosts', label: '域名', shortLabel: '域名', group: '实时观测', iconName: 'globe' },
+  { value: 'routes', label: '规则', shortLabel: '规则', group: '实时观测', iconName: 'sliders' },
+  { value: 'stats', label: '统计概览', shortLabel: '统计', group: '分析', iconName: 'pie-chart' },
+  { value: 'records', label: '原始台账', shortLabel: '台账', group: '分析', iconName: 'table' },
+  { value: 'clash', label: 'Clash 管理', shortLabel: 'Clash', group: '管理', iconName: 'settings' },
+  { value: 'manage', label: '运维设置', shortLabel: '运维', group: '管理', iconName: 'database' },
 ]
 
 const LazyFallback = (
@@ -43,6 +44,7 @@ const TabSlot = memo(
 )
 
 export default function TrafficBoard() {
+  const { setSubNav, go } = useApp()
   const store = useTrafficStore()
   const [inspect, setInspect] = useState(null)
   const toolbarRef = useRef(null)
@@ -51,6 +53,24 @@ export default function TrafficBoard() {
 
   const { tab, theme, data, offline } = store
   const [visited, setVisited] = useState(() => new Set([tab]))
+
+  useEffect(() => {
+    setSubNav({
+      title: 'Clash',
+      activeId: tab === 'capture' ? 'chain' : tab,
+      items: NAV_OPTIONS.map((o) => ({
+        id: o.value,
+        label: o.label,
+        shortLabel: o.shortLabel,
+        group: o.group,
+        iconName: o.iconName,
+      })),
+      onSelect: (v) => storeRef.current.navigate(v, { updateHash: false }),
+      onBack: () => go('apps', ''),
+    })
+  }, [tab, setSubNav, go])
+
+  useEffect(() => () => setSubNav(null), [setSubNav])
 
   useEffect(() => {
     setVisited((prev) => {
