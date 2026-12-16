@@ -1044,24 +1044,6 @@ dialog.dialog-compare {
   .mobile-scroll-top:active {
     transform: scale(0.94);
   }
-  .mobile-nav-backdrop.is-right {
-    justify-content: flex-end;
-  }
-  nav.mobile-nav-drawer.is-right {
-    border-right: 0;
-    border-left: 1px solid var(--line);
-    border-radius: 18px 0 0 18px;
-    box-shadow: -12px 0 36px rgba(15, 23, 42, 0.22);
-    animation: hanamiDrawerSlideRight 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  @keyframes hanamiDrawerSlideRight {
-    from {
-      transform: translateX(100%);
-    }
-    to {
-      transform: translateX(0);
-    }
-  }
   .crumb-back {
     display: inline-grid;
     place-items: center;

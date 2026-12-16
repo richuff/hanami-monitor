@@ -64,6 +64,7 @@ export default function TrafficBoard() {
         shortLabel: o.shortLabel,
         group: o.group,
         iconName: o.iconName,
+        pinned: o.value !== 'manage',
       })),
       onSelect: (v) => storeRef.current.navigate(v, { updateHash: false }),
       onBack: () => go('apps', ''),

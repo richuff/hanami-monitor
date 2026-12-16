@@ -45,7 +45,6 @@ import {
   Globe,
   PieChart,
   Table2,
-  MoreHorizontal,
 } from 'lucide-react'
 import {
   AppContext,
@@ -220,7 +219,6 @@ function App() {
   const [modal, open] = useState<Modal | null>(null)
   const [mobile, setMobile] = useState(() => window.innerWidth <= 960)
   const [navOpen, setNavOpen] = useState(false)
-  const [moreNavOpen, setMoreNavOpen] = useState(false)
   const [subNav, setSubNav] = useState<SubNavConfig | null>(null)
   const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = usePref('dark', false),
@@ -285,7 +283,6 @@ function App() {
     const change = () => {
       setPage(route())
       setNavOpen(false)
-      setMoreNavOpen(false)
       setScrolled(false)
       open(null)
       window.scrollTo(0, 0)
@@ -293,7 +290,6 @@ function App() {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setNavOpen(false)
-        setMoreNavOpen(false)
       }
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -391,6 +387,12 @@ function App() {
     )
   const activeSubNav =
     page === 'apps' && (filter === 'traffic' || filter === 'bot') ? subNav : null
+  const bottomSubItems = activeSubNav
+    ? (activeSubNav.items.some((i) => i.pinned)
+        ? activeSubNav.items.filter((i) => i.pinned)
+        : activeSubNav.items
+      ).slice(0, 7)
+    : []
   const subNavIconMap: Record<string, typeof LayoutGrid> = {
     'layout-dashboard': LayoutDashboard,
     'bar-chart-3': BarChart3,
@@ -739,72 +741,6 @@ function App() {
               </nav>
             </div>
           )}
-          {mobile && activeSubNav && moreNavOpen && activeSubNav.items.length > 7 && (
-            <div
-              className="rui-drawer-backdrop mobile-nav-backdrop is-right"
-              role="presentation"
-              onClick={() => setMoreNavOpen(false)}
-            >
-              <nav
-                className="mobile-nav-drawer is-right"
-                aria-label={activeSubNav.title + uiText(' 更多功能')}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="mobile-nav-drawer__head">
-                  <div className="mobile-subnav-title">
-                    <strong>{uiText('更多功能')}</strong>
-                    <small>{activeSubNav.title}</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label={uiText('关闭更多功能')}
-                    onClick={() => setMoreNavOpen(false)}
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-                <div className="mobile-nav-drawer__body">
-                  {groupSubItems(activeSubNav.items.slice(6)).map(([section, items]) => (
-                    <div key={section} className="mobile-nav-drawer__group">
-                      <small>{section}</small>
-                      {items.map((item) => {
-                        const Icon = subIcon(item.iconName)
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className="mobile-subnav-item"
-                            aria-current={activeSubNav.activeId === item.id ? 'page' : undefined}
-                            onClick={() => {
-                              setMoreNavOpen(false)
-                              activeSubNav.onSelect(item.id)
-                            }}
-                          >
-                            <Icon size={17} />
-                            <span>{item.label}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  ))}
-                  <div className="mobile-nav-drawer__group">
-                    <button
-                      type="button"
-                      className="mobile-subnav-back"
-                      onClick={() => {
-                        setMoreNavOpen(false)
-                        activeSubNav.onBack()
-                      }}
-                    >
-                      <ArrowLeft size={17} />
-                      <span>{uiText('返回综合看板')}</span>
-                    </button>
-                  </div>
-                </div>
-              </nav>
-            </div>
-          )}
           {mobile && (
             <>
               {activeSubNav ? (
@@ -814,13 +750,10 @@ function App() {
                   aria-label={activeSubNav.title + uiText(' 导航')}
                   aria-hidden={scrolled}
                   style={{
-                    gridTemplateColumns: `repeat(${Math.min(7, activeSubNav.items.length)}, minmax(0, 1fr))`,
+                    gridTemplateColumns: `repeat(${Math.max(1, bottomSubItems.length)}, minmax(0, 1fr))`,
                   }}
                 >
-                  {(activeSubNav.items.length > 7
-                    ? activeSubNav.items.slice(0, 6)
-                    : activeSubNav.items
-                  ).map((item) => {
+                  {bottomSubItems.map((item) => {
                     const Icon = subIcon(item.iconName)
                     return (
                       <button
@@ -828,33 +761,13 @@ function App() {
                         type="button"
                         tabIndex={scrolled ? -1 : 0}
                         aria-current={activeSubNav.activeId === item.id ? 'page' : undefined}
-                        onClick={() => {
-                          setMoreNavOpen(false)
-                          activeSubNav.onSelect(item.id)
-                        }}
+                        onClick={() => activeSubNav.onSelect(item.id)}
                       >
                         <Icon size={18} />
                         <span>{item.shortLabel || item.label}</span>
                       </button>
                     )
                   })}
-                  {activeSubNav.items.length > 7 && (
-                    <button
-                      type="button"
-                      tabIndex={scrolled ? -1 : 0}
-                      aria-expanded={moreNavOpen}
-                      aria-current={
-                        moreNavOpen ||
-                        activeSubNav.items.slice(6).some((i) => i.id === activeSubNav.activeId)
-                          ? 'page'
-                          : undefined
-                      }
-                      onClick={() => setMoreNavOpen(true)}
-                    >
-                      <MoreHorizontal size={18} />
-                      <span>{uiText('更多')}</span>
-                    </button>
-                  )}
                 </div>
               ) : (
                 <div

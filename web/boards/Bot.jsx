@@ -42,6 +42,15 @@ function BotContent() {
         shortLabel: t.shortName || t.name,
         group: t.group,
         iconName: typeof t.icon === 'string' ? t.icon.replace(/^lucide-/, '') : undefined,
+        pinned: [
+          'overview',
+          'daily_stats',
+          'memories',
+          'providers',
+          'sessions_metrics',
+          'traces',
+          'groups',
+        ].includes(t.id),
       })),
       onSelect: (v) => {
         scopeRef.current.currentTab = v

@@ -328,6 +328,7 @@ export type SubNavItem = {
   shortLabel?: string
   group?: string
   iconName?: string
+  pinned?: boolean
 }
 export type SubNavConfig = {
   title: string
