@@ -205,29 +205,45 @@ function App() {
     [mini, setMini] = usePref('mini', false)
   const [minutes, setMinutes] = useState(15),
     [collecting, setCollecting] = useState(''),
-    [updating, setUpdating] = useState(false)
+    [updating, setUpdating] = useState(false),
+    [refreshKey, setRefreshKey] = useState(0)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const sequence = useRef(0),
     timer = useRef(0)
-  const notify = (text: string, error = false) => {
+  const notify = useCallback((text: string, error = false) => {
     setMessage({ text, error })
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setMessage(null), 3400)
-  }
-  const refresh = useCallback(async () => {
-    const n = ++sequence.current
-    try {
-      const data = await request<State>(
-        'state?minutes=' + minutes + '&day=' + new Date().setHours(0, 0, 0, 0),
-      )
-      if (n === sequence.current) {
-        setState(data)
-        setOffline(false)
+  }, [])
+  const fetchState = useCallback(
+    async (feedback = false) => {
+      const n = ++sequence.current
+      try {
+        const data = await request<State>(
+          'state?minutes=' +
+            minutes +
+            '&day=' +
+            new Date().setHours(0, 0, 0, 0) +
+            '&_t=' +
+            Date.now(),
+        )
+        if (n === sequence.current) {
+          setState(data)
+          setOffline(false)
+          if (feedback) notify(uiText('已刷新数据'))
+        }
+      } catch (e) {
+        if (n === sequence.current) {
+          setOffline(true)
+          if (feedback) notify(errorText(e), true)
+        }
       }
-    } catch {
-      if (n === sequence.current) setOffline(true)
-    }
-  }, [minutes])
+    },
+    [minutes, notify],
+  )
+  const refresh = useCallback(async () => {
+    await fetchState(false)
+  }, [fetchState])
   async function logout() {
     try {
       await request('logout', 'POST')
@@ -337,7 +353,7 @@ function App() {
         {offline ? (
           <>
             <p>{uiText('暂时无法连接服务')}</p>
-            <button className="btn" onClick={refresh}>
+            <button className="btn" onClick={() => void fetchState(true)}>
               {uiText('重新连接')}
             </button>
           </>
@@ -455,13 +471,15 @@ function App() {
                 <span>{time(state.now, 'clock')}</span>
               </div>
               <button
+                type="button"
                 className="icon"
                 title={uiText('刷新数据')}
                 aria-label={uiText('刷新数据')}
                 disabled={updating}
                 onClick={async () => {
                   setUpdating(true)
-                  await refresh()
+                  await fetchState(true)
+                  setRefreshKey((k) => k + 1)
                   setTimeout(() => setUpdating(false), 600)
                 }}
               >
@@ -531,7 +549,7 @@ function App() {
                 </RuiDropdown>
               )}
             </header>
-            <main key={page + filter}>
+            <main key={page + filter + ':' + refreshKey}>
               <View />
             </main>
           </div>
