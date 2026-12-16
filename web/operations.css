@@ -247,6 +247,50 @@ dialog .stack p {
   color: #e6eaf8;
   overscroll-behavior: contain;
 }
+.log-line {
+  display: block;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.log-line.is-err {
+  background: rgba(244, 63, 94, 0.12);
+}
+.log-line.is-warn {
+  background: rgba(245, 158, 11, 0.1);
+}
+.log-ts {
+  color: #7dd3fc;
+}
+.log-lvl-err {
+  color: #fb7185;
+  font-weight: 700;
+}
+.log-lvl-warn {
+  color: #fbbf24;
+  font-weight: 700;
+}
+.log-lvl-info {
+  color: #34d399;
+  font-weight: 600;
+}
+.log-lvl-dbg {
+  color: #94a3b8;
+}
+.log-tag {
+  color: #c4b5fd;
+}
+.log-url {
+  color: #60a5fa;
+  text-decoration: underline;
+  text-decoration-color: rgba(96, 165, 250, 0.45);
+}
+.log-hit {
+  background: #fde047;
+  color: #171c2a;
+  padding: 0 2px;
+  border-radius: 3px;
+  font-weight: 700;
+}
 .log-tail input {
   flex: 1;
 }
