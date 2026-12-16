@@ -853,12 +853,28 @@ function Snapshot({ id, full = false }: { id: number; full?: boolean }) {
         </>
       )}
       {r.message && <div className={r.status === 'ok' ? 'notice' : 'notice warn'}>{r.message}</div>}
-      {full && r.payload && <TelemetryDashboard payload={r.payload} />}
-      {r.payload && (
-        <details>
-          <summary>{uiText('原始快照')}</summary>
-          <Json value={r.payload} />
-        </details>
+      {full ? (
+        <>
+          {r.payload != null && (
+            <details open>
+              <summary>{uiText('传输信息原文')}</summary>
+              <Json value={r.payload} />
+            </details>
+          )}
+          {r.payload && (
+            <details>
+              <summary>{uiText('可视化总览')}</summary>
+              <TelemetryDashboard payload={r.payload} />
+            </details>
+          )}
+        </>
+      ) : (
+        r.payload && (
+          <details>
+            <summary>{uiText('原始快照')}</summary>
+            <Json value={r.payload} />
+          </details>
+        )
       )}
     </>
   )
