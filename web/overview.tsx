@@ -290,8 +290,8 @@ function Trend() {
             {labels[k]}
           </button>
         ))}
+        {points.length >= 2 && <small className="trend-hint">{uiText('长按曲线，左右滑动查看数据')}</small>}
       </div>
-      {points.length >= 2 && <small className="trend-hint">{uiText('长按曲线，左右滑动查看数据')}</small>}
       {points.length < 2 ? (
         <div className="empty">{uiText('正在积累采样点…')}</div>
       ) : (

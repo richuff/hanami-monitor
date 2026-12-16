@@ -389,20 +389,36 @@ dialog .stack p {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
 }
+.trend .legend {
+  flex-wrap: wrap;
+}
 .trend-hint {
   display: none;
 }
-@media (any-pointer: coarse) {
+@media (any-pointer: coarse), (max-width: 960px) {
   .trend-hint {
-    display: block;
-    text-align: center;
-    margin-top: 6px;
+    display: inline-block;
+    margin-left: auto;
+    text-align: right;
     color: var(--dim);
     font-size: 11px;
+    white-space: nowrap;
   }
   .trend .tip {
     top: 0;
     white-space: nowrap;
+  }
+}
+@media (max-width: 480px) {
+  .trend .legend {
+    gap: 6px 8px;
+  }
+  .trend .legend button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .trend .legend .trend-hint {
+    font-size: 10.5px;
   }
 }
 .toolbar.system-filters {
