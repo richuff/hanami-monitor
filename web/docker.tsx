@@ -276,6 +276,93 @@ function parentContainerPath(dir: string) {
   return idx <= 0 ? '/' : dir.slice(0, idx)
 }
 
+function ContainerFileModal({
+  path,
+  loading,
+  error,
+  data,
+  onClose,
+  onCopy,
+}: {
+  path: string
+  loading: boolean
+  error: string
+  data: ContainerFileContent | null
+  onClose: () => void
+  onCopy: (content: string) => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (!el.open) el.showModal()
+    return () => {
+      if (el.open) el.close()
+    }
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="container-file-modal"
+      aria-label={path || uiText('文件预览')}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
+    >
+      <section className="container-file-modal__section">
+        <div className="container-file-viewer__head">
+          <strong title={path}>{path}</strong>
+          <div className="container-file-viewer__actions">
+            {data && !data.binary && (
+              <button type="button" className="btn compact" onClick={() => onCopy(data.content)}>
+                <Copy size={13} />
+                <span>{uiText('复制')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon"
+              aria-label={uiText('关闭文件预览')}
+              onClick={onClose}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+        {loading ? (
+          <div className="container-files__empty">{uiText('正在读取文件内容…')}</div>
+        ) : error ? (
+          <div className="container-file-modal__body">
+            <SaveError msg={error} />
+          </div>
+        ) : data?.binary ? (
+          <div className="container-files__empty">
+            {uiText('二进制文件（')}
+            {bytes(data.size)}
+            {uiText('），暂不支持文本预览')}
+          </div>
+        ) : data ? (
+          <>
+            <div className="container-file-viewer__info">
+              <span>
+                {bytes(data.size)}
+                {data.truncated ? uiText(' · 已截断前 256 KB') : ''}
+              </span>
+            </div>
+            <pre className="container-file-viewer__pre">
+              {data.content || uiText('（空文件）')}
+            </pre>
+          </>
+        ) : null}
+      </section>
+    </dialog>
+  )
+}
+
 function ContainerFiles({
   base,
   running,
@@ -295,19 +382,12 @@ function ContainerFiles({
   const [fileData, setFileData] = useState<ContainerFileContent | null>(null)
   const [fileError, setFileError] = useState('')
   const [fileLoading, setFileLoading] = useState(false)
-  const viewerRef = useRef<HTMLDivElement>(null)
 
   const { value, error } = useData<{ path: string; entries: ContainerEntry[] }>(
     running ? base + 'files?path=' + encodeURIComponent(dirPath) : '',
     refresh + listTick,
     true,
   )
-
-  useEffect(() => {
-    if (selectedPath || fileData || fileError) {
-      viewerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
-  }, [selectedPath, fileData, fileError])
 
   const openDir = (nextPath: string) => {
     setDirPath(nextPath || '/')
@@ -479,59 +559,23 @@ function ContainerFiles({
           </div>
 
           {(selectedPath || fileLoading || fileError) && (
-            <div className="container-file-viewer" ref={viewerRef}>
-              <div className="container-file-viewer__head">
-                <strong title={selectedPath}>{selectedPath}</strong>
-                <div className="container-file-viewer__actions">
-                  {fileData && !fileData.binary && (
-                    <button
-                      type="button"
-                      className="btn compact"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(fileData.content)
-                        notify(uiText('已复制文件内容'))
-                      }}
-                    >
-                      <Copy size={13} />
-                      <span>{uiText('复制')}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label={uiText('关闭文件预览')}
-                    onClick={() => {
-                      setSelectedPath('')
-                      setFileData(null)
-                      setFileError('')
-                    }}
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              </div>
-              {fileLoading ? (
-                <div className="container-files__empty">{uiText('正在读取文件内容…')}</div>
-              ) : fileError ? (
-                <SaveError msg={fileError} />
-              ) : fileData?.binary ? (
-                <div className="container-files__empty">
-                  {uiText('二进制文件（')}
-                  {bytes(fileData.size)}
-                  {uiText('），暂不支持文本预览')}
-                </div>
-              ) : fileData ? (
-                <>
-                  <div className="container-file-viewer__info">
-                    <span>
-                      {bytes(fileData.size)}
-                      {fileData.truncated ? uiText(' · 已截断前 256 KB') : ''}
-                    </span>
-                  </div>
-                  <pre className="container-file-viewer__pre">{fileData.content || uiText('（空文件）')}</pre>
-                </>
-              ) : null}
-            </div>
+            <ContainerFileModal
+              path={selectedPath}
+              loading={fileLoading}
+              error={fileError}
+              data={fileData}
+              onClose={() => {
+                setSelectedPath('')
+                setFileData(null)
+                setFileError('')
+              }}
+              onCopy={(content) => {
+                navigator.clipboard
+                  ?.writeText(content)
+                  .then(() => notify(uiText('已复制文件内容')))
+                  .catch(() => notify(uiText('复制失败，请手动长按选择'), true))
+              }}
+            />
           )}
         </>
       )}
