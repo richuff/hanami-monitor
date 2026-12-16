@@ -224,6 +224,9 @@ function Trend() {
     },
     [],
   )
+  useEffect(() => {
+    clearPress()
+  }, [minutes])
   function locate(el: HTMLElement, clientX: number) {
     const rect = el.getBoundingClientRect()
     setFraction(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)))
@@ -302,7 +305,6 @@ function Trend() {
             clearPress()
             if (!e.isPrimary) return
             const { currentTarget: el, clientX: x, clientY: y, pointerId: id } = e
-            el.setPointerCapture(id)
             press.current = {
               id,
               x,
@@ -311,8 +313,13 @@ function Trend() {
               timer: window.setTimeout(() => {
                 if (press.current?.id !== id) return
                 press.current.active = true
+                try {
+                  el.setPointerCapture(id)
+                } catch {
+                  // Ignore if pointer already ended on some WebViews.
+                }
                 locate(el, x)
-              }, 350),
+              }, 250),
             }
           }}
           onPointerMove={(e) => {
@@ -322,14 +329,30 @@ function Trend() {
             }
             const start = press.current
             if (start?.id !== e.pointerId) return
-            if (start.active) locate(e.currentTarget, e.clientX)
-            else if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 9) clearPress()
+            if (start.active) {
+              locate(e.currentTarget, e.clientX)
+              return
+            }
+            const dx = Math.abs(e.clientX - start.x)
+            const dy = Math.abs(e.clientY - start.y)
+            if (dx > 8 && dx > dy * 1.15) {
+              window.clearTimeout(start.timer)
+              start.active = true
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId)
+              } catch {
+                // Ignore if pointer capture is unavailable.
+              }
+              locate(e.currentTarget, e.clientX)
+            } else if (dy > 10 && dy >= dx) {
+              clearPress()
+            }
           }}
           onPointerUp={(e) => {
             if (e.pointerType !== 'mouse') clearPress()
           }}
           onLostPointerCapture={(e) => {
-            if (e.pointerType !== 'mouse') clearPress()
+            if (e.pointerType !== 'mouse' && press.current?.active) clearPress()
           }}
           onPointerCancel={clearPress}
           onPointerLeave={(e) => {
