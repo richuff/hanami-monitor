@@ -10,6 +10,7 @@ import {
   Database,
   Download,
   Eraser,
+  Eye,
   FileSpreadsheet,
   GitCompareArrows,
   LogOut,
@@ -326,19 +327,32 @@ export function Records() {
               <div className="record-notes">
                 {gap && (
                   <span className="record-notes-text">
-                    {uiText('最长上报间隔 ·')} {gap.name} · {duration(gap.gap / 1000)}（
-                    {time(gap.time - gap.gap)} {uiText('至')} {time(gap.time)}）
+                    <Clock3 size={14} aria-hidden="true" />
+                    <span>
+                      {uiText('最长上报间隔 ·')} <strong>{gap.name}</strong> · {duration(gap.gap / 1000)}（
+                      {time(gap.time - gap.gap)} {uiText('至')} {time(gap.time)}）
+                    </span>
                   </span>
                 )}
                 <div className="record-notes-actions">
                   {gap && (
-                    <button className="link" onClick={() => open({ kind: 'record', id: gap.id })}>
-                      {uiText('查看上报')}
+                    <button
+                      type="button"
+                      className="btn compact"
+                      onClick={() => open({ kind: 'record', id: gap.id })}
+                    >
+                      <Eye size={13} />
+                      <span>{uiText('查看上报')}</span>
                     </button>
                   )}
                   {summary.lastProblem && (
-                    <button className="link" onClick={() => open({ kind: 'record', id: summary.lastProblem! })}>
-                      {uiText('最近异常快照')}
+                    <button
+                      type="button"
+                      className="btn compact is-warn"
+                      onClick={() => open({ kind: 'record', id: summary.lastProblem! })}
+                    >
+                      <AlertCircle size={13} />
+                      <span>{uiText('最近异常快照')}</span>
                     </button>
                   )}
                 </div>

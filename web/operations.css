@@ -529,13 +529,30 @@ dialog .stack p {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  font-size: 13px;
-  line-height: 1.6;
-  margin-bottom: 16px;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-bottom: 14px;
 }
 .record-notes-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--dim);
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.record-notes-text > svg {
+  flex-shrink: 0;
+  color: var(--dim);
+}
+.record-notes-text strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 .record-notes-actions {
   display: inline-flex;
@@ -544,18 +561,21 @@ dialog .stack p {
   gap: 8px;
   flex-shrink: 0;
 }
-.record-notes-actions .link {
+.record-notes-actions .btn.compact {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
   font-size: 12px;
-  line-height: 1.5;
-  margin-left: 0;
-  padding: 3px 11px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  white-space: nowrap;
+  gap: 5px;
 }
-.record-notes-actions .link:hover {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+.record-notes-actions .btn.compact.is-warn {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: var(--rose);
+  color: var(--accent);
+}
+.record-notes-actions .btn.compact.is-warn:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .history-rows .record-reading {
   display: block;
@@ -670,7 +690,28 @@ dialog .stack p {
     font-size: 15px;
   }
   .record-notes {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
     font-size: 12px;
+  }
+  .record-notes-text {
+    flex: none;
+    align-items: flex-start;
+  }
+  .record-notes-text > svg {
+    margin-top: 2px;
+  }
+  .record-notes-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+  .record-notes-actions .btn.compact {
+    width: 100%;
+    justify-content: center;
+    height: 32px;
+    min-height: 32px;
   }
   .rui-table.history-rows,
   .history-rows tbody {
