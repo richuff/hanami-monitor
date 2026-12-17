@@ -3242,7 +3242,13 @@
   .tl-board .rail {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 8px;
+    width: 100%;
+  }
+  .tl-board .rail > .rui-card {
+    width: 100%;
+    min-width: 0;
   }
   .tl-board .rail-m-summary {
     display: flex;
