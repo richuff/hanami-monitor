@@ -1212,14 +1212,21 @@ export function createMonitor({
       String(meta.ip || '').slice(0, 64),
     )
   }
-  function checkSession(tokenHash, pwDigest) {
+  function checkSession(tokenHash, pwDigest, meta = null) {
     if (!tokenHash) return false
-    const row = one('SELECT expires,pw FROM sessions WHERE token=?', tokenHash)
+    const row = one('SELECT expires,pw,COALESCE(ua,\'\') AS ua,COALESCE(ip,\'\') AS ip FROM sessions WHERE token=?', tokenHash)
     if (!row) return false
     const now = Date.now()
     if (row.expires <= now || row.pw !== pwDigest) {
       run('DELETE FROM sessions WHERE token=?', tokenHash)
       return false
+    }
+    if (meta && (!row.ua || !row.ip)) {
+      const nextUa = row.ua || String(meta.ua || '').slice(0, 120)
+      const nextIp = row.ip || String(meta.ip || '').slice(0, 64)
+      if (nextUa !== row.ua || nextIp !== row.ip) {
+        run('UPDATE sessions SET ua=?, ip=? WHERE token=?', nextUa, nextIp, tokenHash)
+      }
     }
     return true
   }

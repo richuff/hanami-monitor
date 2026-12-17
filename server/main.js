@@ -317,7 +317,13 @@ async function api(req, res, url) {
       throw new Fault('令牌无效', 401)
     if (method !== 'GET' || !['/api/state', '/api/records', '/api/export'].includes(route))
       throw new Fault('只读令牌无权访问此接口', 403)
-  } else if (password && !monitor.checkSession(token ? hexHash(token) : '', pwDigest)) {
+  } else if (
+    password &&
+    !monitor.checkSession(token ? hexHash(token) : '', pwDigest, {
+      ua: req.headers['user-agent'] || '',
+      ip: requester.getStore() || '',
+    })
+  ) {
     throw new Fault('请先登录', 401)
   }
   if (method === 'POST' && route === '/api/files') return uploadFile(req, res, url)
