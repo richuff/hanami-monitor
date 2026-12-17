@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Clipboard,
   ClipboardCopy,
+  Ellipsis,
   ExternalLink,
   FilePlus2,
   FolderUp,
@@ -30,6 +31,7 @@ import {
   type ClipboardInfo,
   type ClipboardItem,
 } from './lib'
+import { RuiDropdown } from './vendor/richuff-ui/react/index.js'
 
 declare global {
   interface Window {
@@ -155,7 +157,7 @@ async function uploadToRelay(file: File) {
 }
 
 export function ClipboardPage() {
-  const { notify, open, go } = useApp()
+  const { notify, open, go, mobile } = useApp()
   const [tick, setTick] = useState(0)
   const [clipText, setClipText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -863,26 +865,56 @@ export function ClipboardPage() {
                         <span>{pinned ? uiText('取消置顶') : uiText('置顶')}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        className="btn compact"
-                        disabled={busy}
-                        title={uiText('保存为 .txt 文件到「文件中转」，方便安卓直接下载')}
-                        onClick={() => void saveTextAsFile(item.content)}
-                      >
-                        <FilePlus2 size={14} />
-                        <span>{uiText('存为文件')}</span>
-                      </button>
+                      {mobile && pureUrl ? (
+                        <RuiDropdown
+                          items={[
+                            { key: 'save', label: uiText('存为文件'), icon: 'file-text' },
+                            {
+                              key: 'delete',
+                              label: uiText('删除'),
+                              icon: 'trash',
+                              divided: true,
+                              danger: true,
+                            },
+                          ]}
+                          onSelect={(key: string) => {
+                            if (key === 'save') void saveTextAsFile(item.content)
+                            else if (key === 'delete') removeClip(item)
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="icon clip-more-btn"
+                            title={uiText('更多操作')}
+                            aria-label={uiText('更多操作')}
+                          >
+                            <Ellipsis size={15} />
+                          </button>
+                        </RuiDropdown>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="btn compact"
+                            disabled={busy}
+                            title={uiText('保存为 .txt 文件到「文件中转」，方便安卓直接下载')}
+                            onClick={() => void saveTextAsFile(item.content)}
+                          >
+                            <FilePlus2 size={14} />
+                            <span>{uiText('存为文件')}</span>
+                          </button>
 
-                      <button
-                        type="button"
-                        className="icon danger clip-delete-btn"
-                        title={uiText('删除')}
-                        aria-label={uiText('删除')}
-                        onClick={() => removeClip(item)}
-                      >
-                        <Trash size={15} />
-                      </button>
+                          <button
+                            type="button"
+                            className="icon danger clip-delete-btn"
+                            title={uiText('删除')}
+                            aria-label={uiText('删除')}
+                            onClick={() => removeClip(item)}
+                          >
+                            <Trash size={15} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </article>
                 )

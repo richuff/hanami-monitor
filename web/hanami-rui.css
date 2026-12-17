@@ -2136,7 +2136,8 @@ button.icon.language-switch {
 .clip-card__actions .btn {
   text-decoration: none;
 }
-.clip-delete-btn {
+.clip-delete-btn,
+.clip-more-btn {
   margin-left: auto;
 }
 @media (max-width: 640px) {
@@ -2191,13 +2192,18 @@ button.icon.language-switch {
     font-size: 12.5px;
   }
   .clip-card__actions {
-    gap: 6px;
+    gap: 5px;
+    flex-wrap: nowrap;
   }
   .clip-card__actions .btn {
     padding: 0 9px;
     min-height: 32px;
     font-size: 12px;
     gap: 4px;
+    white-space: nowrap;
+  }
+  .clip-card__actions .rui-dropdown {
+    margin-left: auto;
   }
   .clip-relay-banner {
     padding: 9px 10px;
