@@ -16,6 +16,7 @@ import {
   dockerPruneImages,
   dockerAllStats,
   probeEndpoints,
+  hostServices,
   isProtected,
 } from './probes.js'
 import { Fault, probeURL, metadata, collectLight, collectRemote, normalize, vault } from './protocol.js'
@@ -37,6 +38,7 @@ export function createMonitor({
   entryHost = '',
   requester = () => '',
   botStack = false,
+  services = [],
   alerts,
 }) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -959,6 +961,7 @@ export function createMonitor({
     const results = await probeEndpoints(targets)
     cachedEndpointResults = results
     for (const r of results) {
+      notifier.endpoint(r)
       if (r.tls && typeof r.daysLeft === 'number' && r.daysLeft <= 14) {
         event(`SSL 证书即将过期 · ${r.name} (${r.host}:${r.port}) 剩余 ${r.daysLeft} 天`, 'warn')
       } else if (!r.ok && force) {
@@ -966,6 +969,11 @@ export function createMonitor({
       }
     }
     return { targets, results }
+  }
+  async function checkHostServices() {
+    if (!services.length) return
+    const list = await hostServices(services)
+    for (const svc of list) notifier.service(svc)
   }
 
   function records(
@@ -1141,9 +1149,11 @@ export function createMonitor({
       setInterval(safely(prune), 300000),
       setInterval(safely(() => runAutoBackup(false)), 6 * 3600 * 1000),
       setInterval(safely(() => runEndpointProbes(true)), 30 * 60 * 1000),
+      setInterval(safely(checkHostServices), 120 * 1000),
     )
     timers.push(setTimeout(safely(() => runAutoBackup(false)), 15000))
     timers.push(setTimeout(safely(() => runEndpointProbes(true)), 5000))
+    timers.push(setTimeout(safely(checkHostServices), 8000))
   }
   async function close() {
     timers.forEach(clearTimeout)
@@ -1233,6 +1243,7 @@ export function createMonitor({
     deleteFileShare,
     inspectFileShare,
     consumeFileShare,
+    testAlert: () => notifier.sendTest(),
     sample,
   }
 }

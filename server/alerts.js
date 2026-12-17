@@ -1,4 +1,5 @@
 import { containerProblem } from './probes.js'
+import { Fault } from './protocol.js'
 
 const labels = {
   ok: '已恢复',
@@ -158,6 +159,40 @@ export function createAlerts(db, event, options = alertOptions({})) {
   return {
     resources,
     result,
+    endpoint: (r) => {
+      const sslWarn = r.tls && typeof r.daysLeft === 'number' && r.daysLeft <= 14
+      const status = !r.ok ? 'down' : sslWarn ? 'degraded' : 'ok'
+      const msg = !r.ok
+        ? r.error || `${r.host}:${r.port} 不可达`
+        : sslWarn
+          ? `${r.host}:${r.port} 证书剩余 ${r.daysLeft} 天`
+          : `${r.host}:${r.port} 正常`
+      transition('endpoint', r.id, r.name, status, msg)
+    },
+    service: (svc) => {
+      const ok = svc.active === 'active'
+      transition(
+        'service',
+        svc.name,
+        '宿主机服务 ' + svc.name,
+        ok ? 'ok' : 'down',
+        ok ? '运行正常' : `状态 ${svc.active}/${svc.sub}`,
+      )
+    },
+    sendTest: async () => {
+      if (!url) throw new Fault('未配置 QQ / Webhook 告警通道', 400)
+      const now = Date.now()
+      const text = '🌸 花见告警测试 · QQ 联动推送正常（' + new Date(now).toLocaleString('zh-CN', { hour12: false }) + '）'
+      await send({
+        kind: 'test',
+        name: '花见平台',
+        status: 'ok',
+        message: '推送通道连通性测试',
+        text,
+        time: new Date(now).toISOString(),
+      })
+      event('QQ / Webhook 测试推送已发送')
+    },
     stale: (s) => transition('system', s.id, s.name, 'stale', '已超过上报周期和 15 秒宽限期'),
     remove: (id) => db.prepare('DELETE FROM alert_state WHERE key=?').run('system:' + id),
     prune: () =>

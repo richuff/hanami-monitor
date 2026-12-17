@@ -57,6 +57,10 @@ const allowed = new Set(
     .filter(Boolean)
     .map((o) => (/^tcp:/i.test(o) ? tcpOrigin(o) : new URL(o).origin)),
 )
+const serviceList = (env.HANAMI_SERVICES || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter((s) => /^[a-zA-Z0-9_.@-]+$/.test(s))
 const requester = new AsyncLocalStorage()
 const monitor = createMonitor({
   requester: () => requester.getStore(),
@@ -72,13 +76,10 @@ const monitor = createMonitor({
   auth: !!password,
   entryHost: (env.HANAMI_ENTRY_HOST || '').trim(),
   botStack: env.HANAMI_BOT_STACK === '1',
+  services: serviceList,
   alerts: alertOptions(env),
 })
 const attempts = new Map()
-const serviceList = (env.HANAMI_SERVICES || '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter((s) => /^[a-zA-Z0-9_.@-]+$/.test(s))
 const clipStreams = new Set()
 function broadcastClip(reason) {
   const payload = `event: clipboard\ndata: ${JSON.stringify({ reason, ts: Date.now() })}\n\n`
@@ -537,6 +538,10 @@ async function api(req, res, url) {
   }
   if (method === 'PUT' && route === '/api/settings') {
     monitor.configure(body)
+    return send(res, { ok: true })
+  }
+  if (method === 'POST' && route === '/api/alerts/test') {
+    await monitor.testAlert()
     return send(res, { ok: true })
   }
   if (method === 'POST' && route === '/api/collect') return send(res, await monitor.collectAll())

@@ -534,6 +534,7 @@ export function Events() {
 }
 function Operations() {
   const {
+    notify,
     state: {
       config: { alerts },
     },
@@ -564,6 +565,19 @@ function Operations() {
             <ShieldCheck size={15} />
             {uiText('检测外部访问安全')}
           </button>
+          {alerts.webhook && (
+            <button
+              className="btn compact"
+              type="button"
+              onClick={() => {
+                void request('alerts/test', 'POST')
+                  .then(() => notify(uiText('已发送测试告警推送')))
+                  .catch((e) => notify(errorText(e), true))
+              }}
+            >
+              {uiText('测试告警推送')}
+            </button>
+          )}
           <ExportButton />
         </div>
       </Header>
