@@ -924,7 +924,7 @@ export function renderBotViews(_ctx, _cache) {
                 _createElementVNode("button", {
                   type: "button",
                   onClick: $event => (_ctx.showAddMemoryModal = true),
-                  class: "h-9 text-xs px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center space-x-1.5 shadow-xs transition cursor-pointer"
+                  class: "h-9 text-xs px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center space-x-1.5 shadow-xs transition cursor-pointer bot-mem-add-btn"
                 }, [
                   _createElementVNode("i", { class: "fa-solid fa-plus" }),
                   _createElementVNode("span", null, uiText("手动添加记忆"))
@@ -943,7 +943,8 @@ export function renderBotViews(_ctx, _cache) {
                       _withDirectives(_createElementVNode("input", {
                         "onUpdate:modelValue": $event => ((_ctx.semanticQuery) = $event),
                         onKeyup: _withKeys(_ctx.runSemanticSearch, ["enter"]),
-                        type: "text",
+                        type: "search",
+                        enterkeyhint: "search",
                         placeholder: uiText("输入自然语言问题或关键词，例如：之前聊过的群规、喜欢吃什么..."),
                         class: "w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm focus:outline-none soft-focus shadow-2xs"
                       }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onKeyup"]), [
@@ -954,7 +955,7 @@ export function renderBotViews(_ctx, _cache) {
                       type: "button",
                       onClick: _ctx.runSemanticSearch,
                       disabled: _ctx.semanticSearching,
-                      class: "px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-xs transition cursor-pointer"
+                      class: "px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-xs transition cursor-pointer bot-mem-search-btn"
                     }, [
                       _createElementVNode("i", {
                         class: _normalizeClass(["fa-solid fa-bolt", { 'fa-spin': _ctx.semanticSearching }])
