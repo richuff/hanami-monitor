@@ -2,7 +2,10 @@ import { uiText } from './i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CloudUpload,
+  Copy,
   Download,
+  Eraser,
+  Eye,
   File as FileIcon,
   FileArchive,
   FileImage,
@@ -10,12 +13,14 @@ import {
   HardDrive,
   RefreshCw,
   Trash,
+  X,
 } from 'lucide-react'
 import {
   Empty,
   Header,
   SaveError,
   bytes,
+  copyText,
   errorText,
   request,
   time,
@@ -31,6 +36,24 @@ function fileIcon(type: string) {
   return FileIcon
 }
 
+function isImageFile(file: FileItem) {
+  return file.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp|ico)$/i.test(file.name)
+}
+
+function isTextPreviewable(file: FileItem) {
+  return (
+    file.type.startsWith('text/') ||
+    /json|xml|javascript|typescript|yaml|toml|csv|sql/i.test(file.type) ||
+    /\.(txt|log|md|json|js|ts|tsx|jsx|py|sh|yml|yaml|ini|conf|env|css|html|xml|csv|sql)$/i.test(
+      file.name,
+    )
+  )
+}
+
+function canPreviewFile(file: FileItem) {
+  return isImageFile(file) || isTextPreviewable(file)
+}
+
 type HanamiDownloadWindow = Window & {
   HanamiAndroid?: {
     downloadUrl?: (url: string, filename: string) => boolean
@@ -43,6 +66,15 @@ export function Files() {
   const [progress, setProgress] = useState<{ name: string; pct: number } | null>(null)
   const [downloads, setDownloads] = useState<Record<string, { pct: number; indeterminate?: boolean }>>({})
   const [refreshing, setRefreshing] = useState(false)
+  const [previewTarget, setPreviewTarget] = useState<FileItem | null>(null)
+  const [previewState, setPreviewState] = useState<{
+    loading: boolean
+    error: string
+    binary?: boolean
+    truncated?: boolean
+    content?: string
+  } | null>(null)
+  const previewDialogRef = useRef<HTMLDialogElement>(null)
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState<FilesInfo | undefined>(undefined)
@@ -181,6 +213,54 @@ export function Files() {
     }
   }
 
+  function pruneOldFiles() {
+    open({
+      kind: 'confirm',
+      danger: true,
+      title: uiText('清理 7 天前文件'),
+      description: uiText('确定删除 7 天前上传的所有中转文件吗？此操作不可撤销。'),
+      action: async () => {
+        const res = await request<{ removed: number }>('files/prune', 'POST', { days: 7 })
+        notify(
+          res.removed
+            ? uiText(`已清理 ${res.removed} 个 7 天前的文件`)
+            : uiText('没有需要清理的 7 天前文件'),
+        )
+        setTick((n) => n + 1)
+      },
+    })
+  }
+
+  useEffect(() => {
+    const el = previewDialogRef.current
+    if (!el) return
+    if (previewTarget && !el.open) el.showModal()
+    if (!previewTarget && el.open) el.close()
+  }, [previewTarget])
+
+  async function openPreview(file: FileItem) {
+    setPreviewTarget(file)
+    if (isImageFile(file)) {
+      setPreviewState({ loading: false, error: '' })
+      return
+    }
+    setPreviewState({ loading: true, error: '' })
+    try {
+      const res = await request<{ binary: boolean; truncated: boolean; content: string }>(
+        `files/${file.id}/preview`,
+      )
+      setPreviewState({
+        loading: false,
+        error: '',
+        binary: res.binary,
+        truncated: res.truncated,
+        content: res.content,
+      })
+    } catch (e) {
+      setPreviewState({ loading: false, error: errorText(e) })
+    }
+  }
+
   function remove(file: FileItem) {
     open({
       kind: 'confirm',
@@ -268,7 +348,20 @@ export function Files() {
             title={
               uiText('中转文件') + (value ? ' (' + value.files.length + ')' : '')
             }
-          />
+          >
+            {value && value.files.length > 0 && (
+              <button
+                type="button"
+                className="icon danger"
+                title={uiText('清理 7 天前文件')}
+                aria-label={uiText('清理 7 天前文件')}
+                disabled={uploading}
+                onClick={pruneOldFiles}
+              >
+                <Eraser size={15} />
+              </button>
+            )}
+          </Header>
           <SaveError msg={error || ''} />
           {value ? (
             <>
@@ -345,6 +438,17 @@ export function Files() {
                               <span>{uiText('下载')}</span>
                             </button>
                           )}
+                          {canPreviewFile(file) && (
+                            <button
+                              type="button"
+                              className="icon"
+                              title={uiText('在线预览') + ' ' + file.name}
+                              aria-label={uiText('在线预览') + ' ' + file.name}
+                              onClick={() => void openPreview(file)}
+                            >
+                              <Eye size={15} />
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="icon danger"
@@ -369,6 +473,86 @@ export function Files() {
           )}
         </section>
       </div>
+      <dialog
+        ref={previewDialogRef}
+        className="container-file-modal"
+        aria-label={previewTarget ? previewTarget.name : uiText('文件预览')}
+        onCancel={(e) => {
+          e.preventDefault()
+          setPreviewTarget(null)
+        }}
+        onClick={(e) => {
+          if (e.target === previewDialogRef.current) setPreviewTarget(null)
+        }}
+      >
+        {previewTarget && (
+          <section className="container-file-modal__section">
+            <div className="container-file-viewer__head">
+              <strong title={previewTarget.name}>{previewTarget.name}</strong>
+              <div className="container-file-viewer__actions">
+                {!isImageFile(previewTarget) && previewState?.content && (
+                  <button
+                    type="button"
+                    className="icon"
+                    title={uiText('复制内容')}
+                    aria-label={uiText('复制内容')}
+                    onClick={() =>
+                      void copyText(previewState.content || '')
+                        .then(() => notify(uiText('已复制文件内容')))
+                        .catch((e) => notify(errorText(e), true))
+                    }
+                  >
+                    <Copy size={15} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="icon"
+                  title={uiText('下载')}
+                  aria-label={uiText('下载')}
+                  onClick={() => void downloadFile(previewTarget)}
+                >
+                  <Download size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="icon"
+                  title={uiText('关闭')}
+                  aria-label={uiText('关闭')}
+                  onClick={() => setPreviewTarget(null)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="container-file-viewer__info">
+              {bytes(previewTarget.size)} · {time(previewTarget.time)}
+              {previewState?.truncated ? uiText(' · 仅显示前 256 KB') : ''}
+            </div>
+            {previewState?.loading ? (
+              <div className="container-files__empty">{uiText('正在加载预览…')}</div>
+            ) : previewState?.error ? (
+              <div className="container-file-modal__body">
+                <SaveError msg={previewState.error} />
+              </div>
+            ) : isImageFile(previewTarget) ? (
+              <div className="container-file-modal__body">
+                <img
+                  className="file-preview-img"
+                  src={`/api/files/${previewTarget.id}/download?inline=1`}
+                  alt={previewTarget.name}
+                />
+              </div>
+            ) : previewState?.binary ? (
+              <div className="container-files__empty">{uiText('二进制文件暂不支持文本预览，请下载查看')}</div>
+            ) : (
+              <pre className="container-file-viewer__pre">
+                {previewState?.content || uiText('（空文件）')}
+              </pre>
+            )}
+          </section>
+        )}
+      </dialog>
     </>
   )
 }

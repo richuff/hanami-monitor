@@ -1,6 +1,6 @@
 import { uiText, fieldLabel, displayName } from './i18n'
 import { useState } from 'react'
-import { Server, Cpu, HardDrive, MemoryStick, Globe } from 'lucide-react'
+import { Server, Cpu, HardDrive, MemoryStick, Globe, RotateCw } from 'lucide-react'
 import {
   useApp,
   Header,
@@ -15,6 +15,7 @@ import {
   builtIn,
   statusOf,
   useData,
+  request,
   type Detail,
   type Source,
 } from './lib'
@@ -263,10 +264,75 @@ function Runtime({ source: s }: { source: Source }) {
         </div>
       </section>
       {p && docker && <Docker list={data.containers as Container[]} />}
+      {p && s.id === 'host' && <HostServices />}
       {p && s.id === 'node' && Array.isArray(data.processes) && (
         <Processes list={data.processes} pid={Number(data.pid)} />
       )}
     </>
+  )
+}
+type HostServiceItem = {
+  name: string
+  active: string
+  sub: string
+  description: string
+  startedAt: string
+}
+function HostServices() {
+  const { open, notify } = useApp()
+  const [tick, setTick] = useState(0)
+  const { value } = useData<{ services: HostServiceItem[]; canControl: boolean }>(
+    'host/services',
+    tick,
+    true,
+  )
+  const list = value?.services || []
+  if (!list.length) return null
+  return (
+    <section className="panel">
+      <Header title={uiText('宿主机服务')} />
+      <div className="host-services">
+        {list.map((svc) => {
+          const ok = svc.active === 'active'
+          return (
+            <div className="host-service-row" key={svc.name}>
+              <div className="host-service-row__info">
+                <strong>{svc.name}</strong>
+                {svc.description && <small>{svc.description}</small>}
+              </div>
+              <div className="host-service-row__actions">
+                <span className={'badge ' + (ok ? 'ok' : 'error')}>
+                  <i />
+                  {svc.active} · {svc.sub}
+                </span>
+                {value?.canControl && (
+                  <button
+                    type="button"
+                    className="icon"
+                    title={uiText('重启服务 ') + svc.name}
+                    aria-label={uiText('重启服务 ') + svc.name}
+                    onClick={() =>
+                      open({
+                        kind: 'confirm',
+                        title: uiText('确认重启服务？'),
+                        description: uiText(`确定重启宿主机 systemd 服务「${svc.name}」吗？`),
+                        action: async () => {
+                          await request(`host/services/${encodeURIComponent(svc.name)}/restart`, 'POST')
+                          notify(uiText('已重启服务：') + svc.name)
+                          setTick((n) => n + 1)
+                        },
+                      })
+                    }
+                  >
+                    <RotateCw size={15} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 export function Host() {

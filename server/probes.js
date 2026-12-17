@@ -2,8 +2,12 @@ import os from 'node:os'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { performance } from 'node:perf_hooks'
 import { Fault } from './protocol.js'
+
+const execFileAsync = promisify(execFile)
 
 const round = (n) => Math.round(n * 100) / 100
 const read = (file) => {
@@ -464,4 +468,57 @@ export async function dockerAction(socket, id, action) {
     '/containers/' + id + '/' + action + (action === 'start' ? '' : '?t=10'),
     'POST',
   )
+}
+
+export async function hostServices(names = []) {
+  const list = names.filter((n) => /^[a-zA-Z0-9_.@-]+$/.test(n))
+  if (!list.length) return []
+  try {
+    const { stdout } = await execFileAsync(
+      'systemctl',
+      [
+        'show',
+        ...list,
+        '--property=Id,ActiveState,SubState,Description,ExecMainStartTimestamp',
+        '--no-pager',
+      ],
+      { timeout: 4000 },
+    )
+    const blocks = stdout.trim().split(/\r?\n\r?\n/)
+    return list.map((name, idx) => {
+      const map = {}
+      for (const line of (blocks[idx] || '').split(/\r?\n/)) {
+        const eq = line.indexOf('=')
+        if (eq > 0) map[line.slice(0, eq)] = line.slice(eq + 1)
+      }
+      return {
+        name: map.Id || name,
+        active: map.ActiveState || 'unknown',
+        sub: map.SubState || 'unknown',
+        description: map.Description || '',
+        startedAt: map.ExecMainStartTimestamp || '',
+      }
+    })
+  } catch {
+    return list.map((name) => ({
+      name,
+      active: 'unknown',
+      sub: 'unavailable',
+      description: '',
+      startedAt: '',
+    }))
+  }
+}
+
+export async function restartHostService(name) {
+  if (!/^[a-zA-Z0-9_.@-]+$/.test(name)) throw new Fault('无效的服务名称', 400)
+  try {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) {
+      await execFileAsync('systemctl', ['restart', name], { timeout: 15000 })
+    } else {
+      await execFileAsync('sudo', ['-n', 'systemctl', 'restart', name], { timeout: 15000 })
+    }
+  } catch (e) {
+    throw new Fault('重启服务失败：' + (e.stderr?.trim() || e.message || '权限不足'), 502)
+  }
 }

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
 import { createMonitor } from './monitor.js'
+import { hostServices, restartHostService } from './probes.js'
 import { alertOptions } from './alerts.js'
 import { Fault, tcpOrigin } from './protocol.js'
 
@@ -73,6 +74,30 @@ const monitor = createMonitor({
   alerts: alertOptions(env),
 })
 const attempts = new Map()
+const serviceList = (env.HANAMI_SERVICES || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter((s) => /^[a-zA-Z0-9_.@-]+$/.test(s))
+const clipStreams = new Set()
+function broadcastClip(reason) {
+  const payload = `event: clipboard\ndata: ${JSON.stringify({ reason, ts: Date.now() })}\n\n`
+  for (const res of clipStreams) {
+    try {
+      res.write(payload)
+    } catch {
+      clipStreams.delete(res)
+    }
+  }
+}
+setInterval(() => {
+  for (const res of clipStreams) {
+    try {
+      res.write(': ping\n\n')
+    } catch {
+      clipStreams.delete(res)
+    }
+  }
+}, 25000).unref()
 function clientKey(req) {
   if (env.HANAMI_TRUST_PROXY === '1') {
     const fwd = String(req.headers['x-forwarded-for'] || '')
@@ -114,7 +139,7 @@ function safeFilename(raw) {
     .trim()
   return (base || '未命名文件').slice(0, 180)
 }
-function fileDisposition(name) {
+function fileDisposition(name, inline = false) {
   const ascii =
     name
       .replace(/[^\x20-\x7e]/g, '_')
@@ -124,7 +149,7 @@ function fileDisposition(name) {
     /['()*]/g,
     (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase(),
   )
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`
+  return `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encoded}`
 }
 async function uploadFile(req, res, url) {
   const name = safeFilename(url.searchParams.get('name'))
@@ -187,8 +212,9 @@ async function api(req, res, url) {
     return send(res, monitor.ingest(payload))
   }
   const downloadFile = method === 'GET' && /^\/api\/files\/[0-9a-f]{32}\/download$/.test(route)
+  const clipStream = method === 'GET' && route === '/api/clipboard/stream'
   if (
-    (req.headers['x-hanami'] !== '1' && !downloadFile) ||
+    (req.headers['x-hanami'] !== '1' && !downloadFile && !clipStream) ||
     req.headers['sec-fetch-site'] === 'cross-site'
   )
     throw new Fault('请求来源不受信任', 403)
@@ -267,10 +293,41 @@ async function api(req, res, url) {
       }
       res.writeHead(200, {
         'Content-Type': item.type || 'application/octet-stream',
-        'Content-Disposition': fileDisposition(item.name),
+        'Content-Disposition': fileDisposition(item.name, params.inline === '1'),
         'Content-Length': size,
       })
       return pipeline(fs.createReadStream(path.join(monitor.filesDir, item.id)), res)
+    }
+    const previewFile = route.match(/^\/api\/files\/([0-9a-f]{32})\/preview$/)
+    if (previewFile) {
+      const item = monitor.file(previewFile[1])
+      if (!item) throw new Fault('文件不存在或已被删除', 404)
+      const filePath = path.join(monitor.filesDir, item.id)
+      let stat
+      try {
+        stat = fs.statSync(filePath)
+      } catch {
+        throw new Fault('文件已从磁盘丢失', 404)
+      }
+      const limit = 256 * 1024
+      const readSize = Math.min(stat.size, limit)
+      const buf = Buffer.alloc(readSize)
+      const fd = fs.openSync(filePath, 'r')
+      try {
+        fs.readSync(fd, buf, 0, readSize, 0)
+      } finally {
+        fs.closeSync(fd)
+      }
+      const binary = buf.subarray(0, 4096).includes(0)
+      return send(res, {
+        id: item.id,
+        name: item.name,
+        size: stat.size,
+        type: item.type,
+        binary,
+        truncated: stat.size > limit,
+        content: binary ? '' : buf.toString('utf8'),
+      })
     }
     if (route === '/api/files')
       return send(res, {
@@ -279,8 +336,26 @@ async function api(req, res, url) {
         limit: filesLimit,
         fileLimit,
       })
+    if (route === '/api/clipboard/stream') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      })
+      res.write(': ok\n\n')
+      clipStreams.add(res)
+      req.on('close', () => clipStreams.delete(res))
+      return
+    }
     if (route === '/api/clipboard') {
       return send(res, { items: monitor.clips(url.searchParams.get('q') || '') })
+    }
+    if (route === '/api/host/services') {
+      return send(res, {
+        services: await hostServices(serviceList),
+        canControl: env.HANAMI_DOCKER_CONTROL === '1',
+      })
     }
     const docker = route.match(/^\/api\/docker\/([0-9a-f]{64})\/(stats|inspect|logs|files|file)$/)
     if (docker) return send(res, await monitor.inspect(docker[1], docker[2], params))
@@ -318,6 +393,11 @@ async function api(req, res, url) {
     }
     if (/^\/api\/records\/\d+$/.test(route)) return send(res, monitor.detail(Number(route.split('/').pop())))
   }
+  if (method === 'POST' && route === '/api/files/prune') {
+    const { items, days } = monitor.pruneFilesOlderThan(body?.days)
+    for (const item of items) fs.rmSync(path.join(monitor.filesDir, item.id), { force: true })
+    return send(res, { removed: items.length, days })
+  }
   const relay = route.match(/^\/api\/files\/([0-9a-f]{32})$/)
   if (method === 'DELETE' && relay) {
     const item = monitor.removeFile(relay[1])
@@ -332,21 +412,40 @@ async function api(req, res, url) {
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 32) : 'Web'
     const item = { id: randomBytes(16).toString('hex'), content, device, time: Date.now(), pinned: 0 }
     const saved = monitor.addClip(item)
+    broadcastClip('add')
     return send(res, { item: saved, deduplicated: saved.id !== item.id })
   }
   if (method === 'POST' && route === '/api/clipboard/clear') {
-    return send(res, monitor.clearClips(Boolean(body?.all)))
+    const result = monitor.clearClips(Boolean(body?.all))
+    if (result.removed > 0) broadcastClip('clear')
+    return send(res, result)
+  }
+  if (method === 'POST' && route === '/api/clipboard/prune') {
+    const result = monitor.pruneClipsOlderThan(body?.days)
+    if (result.removed > 0) broadcastClip('prune')
+    return send(res, result)
   }
   const clipPin = route.match(/^\/api\/clipboard\/([0-9a-f]{32})\/pin$/)
   if ((method === 'PUT' || method === 'POST') && clipPin) {
     const item = monitor.pinClip(clipPin[1], Boolean(body?.pinned))
     if (!item) throw new Fault('剪贴板记录不存在', 404)
+    broadcastClip('pin')
     return send(res, { item })
   }
   const clipDel = route.match(/^\/api\/clipboard\/([0-9a-f]{32})$/)
   if (method === 'DELETE' && clipDel) {
     const item = monitor.removeClip(clipDel[1])
     if (!item) throw new Fault('剪贴板记录不存在', 404)
+    broadcastClip('remove')
+    return send(res, { ok: true })
+  }
+  const svcRestart = route.match(/^\/api\/host\/services\/([a-zA-Z0-9_.@-]+)\/restart$/)
+  if (method === 'POST' && svcRestart) {
+    if (env.HANAMI_DOCKER_CONTROL !== '1') throw new Fault('未开启控制台重启权限', 403)
+    const name = svcRestart[1]
+    if (!serviceList.includes(name)) throw new Fault('该服务未在 HANAMI_SERVICES 白名单中', 403)
+    await restartHostService(name)
+    monitor.boardEvent('已重启宿主机服务 · ' + name)
     return send(res, { ok: true })
   }
   if (method === 'PUT' && route === '/api/settings') {

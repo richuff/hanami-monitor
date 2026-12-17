@@ -576,6 +576,26 @@ export function createMonitor({
     if (removed > 0) event('已清空剪贴板记录 · ' + removed + ' 条')
     return { removed }
   }
+  function pruneClipsOlderThan(days) {
+    const d = Math.max(1, Math.min(3650, Math.floor(Number(days) || 0)))
+    if (!d) throw new Fault('清理天数须为正整数', 400)
+    const cutoff = Date.now() - d * 86400000
+    const res = run('DELETE FROM clipboard WHERE COALESCE(pinned,0)=0 AND time < ?', cutoff)
+    const removed = Number(res?.changes || 0)
+    if (removed > 0) event(`已清理 ${d} 天前未置顶剪贴板 · ${removed} 条`)
+    return { removed, days: d }
+  }
+  function pruneFilesOlderThan(days) {
+    const d = Math.max(1, Math.min(3650, Math.floor(Number(days) || 0)))
+    if (!d) throw new Fault('清理天数须为正整数', 400)
+    const cutoff = Date.now() - d * 86400000
+    const rows = all('SELECT id,name FROM files WHERE time < ?', cutoff)
+    if (rows.length) {
+      run('DELETE FROM files WHERE time < ?', cutoff)
+      event(`已清理 ${d} 天前中转文件 · ${rows.length} 个`)
+    }
+    return { items: rows, days: d }
+  }
   function pruneNow() {
     // Older clients may still request a cleanup. Samples are never expired.
     prune()
@@ -949,11 +969,13 @@ export function createMonitor({
     file,
     addFile,
     removeFile,
+    pruneFilesOlderThan,
     clips,
     addClip,
     pinClip,
     removeClip,
     clearClips,
+    pruneClipsOlderThan,
     createSession,
     checkSession,
     deleteSession,

@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Clipboard,
   ClipboardCopy,
+  Eraser,
   ExternalLink,
   FilePlus2,
   FolderUp,
@@ -42,7 +43,7 @@ declare global {
   }
 }
 
-const POLL_MS = 8000
+const POLL_MS = 30000
 const COLLAPSE_LINE_LIMIT = 5
 const COLLAPSE_CHAR_LIMIT = 260
 
@@ -191,20 +192,25 @@ export function ClipboardPage() {
     [loadClips],
   )
 
-  // Lightweight foreground auto-sync so pastes on PC appear automatically on mobile/Android.
+  // Real-time SSE stream + lightweight visibility/fallback polling.
   useEffect(() => {
+    const source = new EventSource('/api/clipboard/stream')
+    const onClipEvent = () => triggerRefresh(true)
+    source.addEventListener('clipboard', onClipEvent)
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible' && !busy) {
         triggerRefresh()
       }
     }, POLL_MS)
     const onVisible = () => {
-      if (document.visibilityState === 'visible') triggerRefresh()
+      if (document.visibilityState === 'visible') triggerRefresh(true)
     }
     const onFocus = () => triggerRefresh()
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onFocus)
     return () => {
+      source.removeEventListener('clipboard', onClipEvent)
+      source.close()
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onFocus)
@@ -469,6 +475,24 @@ export function ClipboardPage() {
     })
   }
 
+  function pruneOldClips() {
+    open({
+      kind: 'confirm',
+      danger: true,
+      title: uiText('清理 7 天前未置顶记录'),
+      description: uiText('确定删除 7 天前保存的非置顶剪贴板片段吗？已置顶内容会保留。'),
+      action: async () => {
+        const res = await request<{ removed: number }>('clipboard/prune', 'POST', { days: 7 })
+        notify(
+          res.removed
+            ? uiText(`已清理 ${res.removed} 条 7 天前未置顶记录`)
+            : uiText('没有需要清理的 7 天前记录'),
+        )
+        triggerRefresh(true)
+      },
+    })
+  }
+
   const items = clipData?.items || []
   const pinnedCount = useMemo(() => items.filter((item) => Boolean(item.pinned)).length, [items])
   const unpinnedCount = items.length - pinnedCount
@@ -668,16 +692,28 @@ export function ClipboardPage() {
                 <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
               </button>
               {items.length > 0 && (
-                <button
-                  type="button"
-                  className="icon danger"
-                  title={pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}
-                  aria-label={pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}
-                  disabled={busy}
-                  onClick={clearClips}
-                >
-                  <Trash2 size={15} />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="icon"
+                    title={uiText('清理 7 天前未置顶')}
+                    aria-label={uiText('清理 7 天前未置顶')}
+                    disabled={busy}
+                    onClick={pruneOldClips}
+                  >
+                    <Eraser size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon danger"
+                    title={pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}
+                    aria-label={pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}
+                    disabled={busy}
+                    onClick={clearClips}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </>
               )}
             </div>
           </Header>
