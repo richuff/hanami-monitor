@@ -332,6 +332,8 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
 export const errorText = (e: unknown) =>
   e instanceof TypeError ? uiText('无法连接采集服务') : e instanceof Error ? e.message : uiText('请求失败')
 export function useData<T>(path: string, refresh?: number, keepPrevious = false) {
+  const app = useContext(AppContext)
+  const appRefresh = app?.refreshKey ?? 0
   const [state, setState] = useState<{ path: string; value?: T; error?: string }>({ path })
   useEffect(() => {
     let active = true
@@ -346,7 +348,7 @@ export function useData<T>(path: string, refresh?: number, keepPrevious = false)
     return () => {
       active = false
     }
-  }, [path, refresh])
+  }, [path, refresh, appRefresh])
   return state.path === path || keepPrevious ? state : { value: undefined, error: undefined }
 }
 export function usePref(key: string, initial: boolean) {
@@ -395,6 +397,7 @@ export type Context = {
   offline: boolean
   logout: () => Promise<void>
   mobile: boolean
+  refreshKey?: number
   setSubNav: (cfg: SubNavConfig | null) => void
 }
 export const AppContext = createContext<Context>(null!)

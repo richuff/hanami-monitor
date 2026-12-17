@@ -472,6 +472,7 @@ function App() {
           offline,
           logout,
           mobile,
+          refreshKey,
           setSubNav,
         }}
       >
@@ -652,7 +653,7 @@ function App() {
                 </RuiDropdown>
               )}
             </header>
-            <main key={page + filter + ':' + refreshKey}>
+            <main key={page + filter}>
               <View />
             </main>
           </div>

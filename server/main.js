@@ -414,37 +414,20 @@ const server = http.createServer(async (req, res) => {
     )
       throw new Fault('请设置正确的 HANAMI_ORIGIN', 403)
     const url = new URL(req.url, 'http://localhost')
-    if (url.pathname === '/traffic') {
-      res.writeHead(302, { Location: '/traffic/' })
-      return res.end()
-    }
-    if (url.pathname.startsWith('/traffic/')) {
-      const targetPath = '/' + url.pathname.slice('/traffic/'.length) + url.search
-      const proxyReq = http.request(
-        {
-          hostname: '127.0.0.1',
-          port: 7900,
-          path: targetPath,
-          method: req.method,
-          headers: { ...req.headers, 'x-hanami-service': '', host: '127.0.0.1:7900' },
-        },
-        (proxyRes) => {
-          res.writeHead(proxyRes.statusCode || 502, proxyRes.headers)
-          proxyRes.pipe(res)
-        },
-      )
-      proxyReq.on('error', () => send(res, { error: 'Traffic Server 未启动' }, 502))
-      return req.pipe(proxyReq)
-    }
     if (url.pathname.startsWith('/api/'))
       return await requester.run(req.socket.remoteAddress, () => api(req, res, url))
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
     const type = types[path.extname(file)]
     if (!type || !/^([a-zA-Z0-9_-]+\/)*[\w.-]+$/.test(file) || !fs.existsSync(path.join(dist, file)))
       throw new Fault('资源不存在，请执行 npm run build', 404)
+    const cache = file.startsWith('assets/')
+      ? 'public, max-age=31536000, immutable'
+      : file === 'index.html'
+        ? 'no-store'
+        : 'public, max-age=86400'
     res.writeHead(200, {
       'Content-Type': type,
-      'Cache-Control': file.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
+      'Cache-Control': cache,
     })
     fs.createReadStream(path.join(dist, file))
       .on('error', () => res.destroy())

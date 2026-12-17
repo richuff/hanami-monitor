@@ -49,6 +49,7 @@ export function createMonitor({
       'CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY,value TEXT);' +
       'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY,expires INTEGER,pw TEXT);' +
       'CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY,name TEXT,size INTEGER,type TEXT,time INTEGER);' +
+      'CREATE INDEX IF NOT EXISTS by_files_time ON files(time DESC);' +
       'CREATE TABLE IF NOT EXISTS clipboard (id TEXT PRIMARY KEY,content TEXT NOT NULL,device TEXT NOT NULL,time INTEGER NOT NULL);',
   )
   const one = (sql, ...p) => db.prepare(sql).get(...p)
@@ -74,6 +75,7 @@ export function createMonitor({
   }
   addColumn('points', 'swap', 'REAL')
   addColumn('clipboard', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
+  db.exec('CREATE INDEX IF NOT EXISTS by_clip_order ON clipboard(pinned DESC, time DESC, id DESC);')
   {
     const seenClip = new Set()
     for (const row of all('SELECT id,content FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC')) {
