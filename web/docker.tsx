@@ -560,27 +560,6 @@ function ContainerTerminalModal({
             </span>
           </div>
           <div className="linux-term__tools">
-            <div className="linux-term__presets mobile-hide">
-              {['ls -la', 'ps aux', 'df -h', 'env'].map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  className="linux-term__chip"
-                  disabled={busy}
-                  onClick={() => void runCmd(q)}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="linux-term__chip"
-              title="Ctrl+L"
-              onClick={() => setBlocks([])}
-            >
-              {uiText('清屏')}
-            </button>
             <button
               type="button"
               className="linux-term__close"
