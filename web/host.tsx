@@ -1,5 +1,6 @@
 import { uiText, fieldLabel, displayName } from './i18n'
 import { useState } from 'react'
+import { renderAnsiLine } from './log-highlight'
 import {
   Server,
   Cpu,
@@ -638,7 +639,16 @@ function HostRunbooks() {
             </div>
           </div>
           <div className="terminal-out">
-            <pre>{result.output || uiText('(无输出)')}</pre>
+            <pre>
+              {result.output
+                ? result.output.split('\n').map((line, i) => (
+                    <span key={i}>
+                      {renderAnsiLine(line, '', i)}
+                      {'\n'}
+                    </span>
+                  ))
+                : uiText('(无输出)')}
+            </pre>
           </div>
         </div>
       )}
@@ -755,7 +765,14 @@ function HostNginxSnapshot() {
                 </span>
                 <ChevronDown size={15} className="nginx-details__chev" />
               </summary>
-              <pre className="nginx-error-pre">{value.errorLines.join('\n')}</pre>
+              <pre className="nginx-error-pre">
+                {value.errorLines.map((line, i) => (
+                  <span key={i}>
+                    {renderAnsiLine(line, '', i)}
+                    {'\n'}
+                  </span>
+                ))}
+              </pre>
             </details>
           )}
         </div>
