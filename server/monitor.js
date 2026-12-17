@@ -37,6 +37,8 @@ export function createMonitor({
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const filesDir = path.join(dir, 'files')
   fs.mkdirSync(filesDir, { recursive: true, mode: 0o700 })
+  const backupsDir = path.join(dir, 'backups')
+  fs.mkdirSync(backupsDir, { recursive: true, mode: 0o700 })
   const secrets = vault(dir)
   const db = new DatabaseSync(path.join(dir, 'hanami.sqlite'))
   db.exec(
@@ -609,6 +611,41 @@ export function createMonitor({
     event('已执行数据库 VACUUM 压缩')
     return { ok: true, before, after, storage: storage() }
   }
+  function listBackups() {
+    return fs
+      .readdirSync(backupsDir)
+      .filter((name) => /^hanami-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name))
+      .map((name) => {
+        const st = fs.statSync(path.join(backupsDir, name))
+        return { name, size: st.size, time: st.mtimeMs }
+      })
+      .sort((a, b) => b.name.localeCompare(a.name))
+  }
+  function backupFile(name) {
+    if (!/^hanami-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name)) return null
+    const full = path.join(backupsDir, name)
+    return fs.existsSync(full) ? full : null
+  }
+  function runAutoBackup(force = false) {
+    const d = new Date()
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const name = `hanami-backup-${stamp}.json`
+    const target = path.join(backupsDir, name)
+    if (!force && fs.existsSync(target)) return { name, skipped: true }
+    const temp = target + '.part'
+    const fd = fs.openSync(temp, 'w', 0o600)
+    try {
+      for (const chunk of exportBackup()) fs.writeSync(fd, chunk)
+    } finally {
+      fs.closeSync(fd)
+    }
+    fs.renameSync(temp, target)
+    for (const old of listBackups().slice(7)) {
+      fs.rmSync(path.join(backupsDir, old.name), { force: true })
+    }
+    event('已完成自动备份 · ' + name)
+    return { name, skipped: false }
+  }
   function* exportBackup() {
     // Keep a consistent snapshot without holding a cursor on the writer connection.
     const reader = new DatabaseSync(path.join(dir, 'hanami.sqlite'), { readOnly: true })
@@ -930,7 +967,9 @@ export function createMonitor({
         1000,
       ),
       setInterval(safely(prune), 300000),
+      setInterval(safely(() => runAutoBackup(false)), 6 * 3600 * 1000),
     )
+    timers.push(setTimeout(safely(() => runAutoBackup(false)), 15000))
   }
   async function close() {
     timers.forEach(clearTimeout)
@@ -994,6 +1033,9 @@ export function createMonitor({
     storage,
     pruneNow,
     vacuum,
+    listBackups,
+    backupFile,
+    runAutoBackup,
     exportBackup,
     publish,
     state,

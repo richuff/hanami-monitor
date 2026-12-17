@@ -211,7 +211,10 @@ async function api(req, res, url) {
     const payload = await parse(req, 262144)
     return send(res, monitor.ingest(payload))
   }
-  const downloadFile = method === 'GET' && /^\/api\/files\/[0-9a-f]{32}\/download$/.test(route)
+  const downloadFile =
+    method === 'GET' &&
+    (/^\/api\/files\/[0-9a-f]{32}\/download$/.test(route) ||
+      /^\/api\/storage\/backups\/hanami-backup-\d{4}-\d{2}-\d{2}\.json$/.test(route))
   const clipStream = method === 'GET' && route === '/api/clipboard/stream'
   if (
     (req.headers['x-hanami'] !== '1' && !downloadFile && !clipStream) ||
@@ -372,6 +375,15 @@ async function api(req, res, url) {
     if (route === '/api/events') return send(res, monitor.events())
     if (route === '/api/events/export') return send(res, monitor.exportEvents())
     if (route === '/api/storage') return send(res, monitor.storage())
+    if (route === '/api/storage/backups') return send(res, { backups: monitor.listBackups() })
+    const backupDl = route.match(/^\/api\/storage\/backups\/(hanami-backup-\d{4}-\d{2}-\d{2}\.json)$/)
+    if (backupDl) {
+      const full = monitor.backupFile(backupDl[1])
+      if (!full) throw new Fault('备份文件不存在', 404)
+      res.setHeader('Content-Disposition', `attachment; filename="${backupDl[1]}"`)
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      return pipeline(fs.createReadStream(full), res)
+    }
     if (route === '/api/storage/backup') {
       res.setHeader('Content-Disposition', 'attachment; filename="hanami-backup.json"')
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -392,6 +404,10 @@ async function api(req, res, url) {
       return send(res, monitor.records(params, true).rows)
     }
     if (/^\/api\/records\/\d+$/.test(route)) return send(res, monitor.detail(Number(route.split('/').pop())))
+  }
+  if (method === 'POST' && route === '/api/storage/backups/run') {
+    const result = monitor.runAutoBackup(true)
+    return send(res, { ...result, backups: monitor.listBackups() })
   }
   if (method === 'POST' && route === '/api/files/prune') {
     const { items, days } = monitor.pruneFilesOlderThan(body?.days)

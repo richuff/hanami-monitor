@@ -3,6 +3,7 @@ import { useState } from 'react'
 import {
   AlertCircle,
   Archive,
+  Bell,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -622,14 +623,23 @@ function StorageManager() {
   const [tick, setTick] = useState(0)
   const [busy, setBusy] = useState('')
   const { value: info, error } = useData<StorageInfo>('storage', tick, true)
+  const { value: backupList } = useData<{ backups: { name: string; size: number; time: number }[] }>(
+    'storage/backups',
+    tick,
+    true,
+  )
 
-  async function runAction(kind: 'vacuum' | 'backup') {
+  async function runAction(kind: 'vacuum' | 'backup' | 'autoBackup') {
     setBusy(kind)
     try {
       if (kind === 'vacuum') {
         const res = await request<{ before: number; after: number }>('storage/vacuum', 'POST')
         const saved = Math.max(0, res.before - res.after)
         notify(uiText('VACUUM 压缩完成，释放 ') + bytes(saved))
+        setTick((t) => t + 1)
+      } else if (kind === 'autoBackup') {
+        const res = await request<{ name: string }>('storage/backups/run', 'POST')
+        notify(uiText('已生成自动备份：') + res.name)
         setTick((t) => t + 1)
       } else {
         await downloadJSON('storage/backup', 'archive')
@@ -743,6 +753,10 @@ function StorageManager() {
               <ActionLabel full={uiText('VACUUM 压缩')} short={uiText('压缩数据')} />
             )}
           </button>
+          <button className="btn compact" disabled={!!busy} onClick={() => runAction('autoBackup')}>
+            <Save size={14} />
+            {busy === 'autoBackup' ? uiText('备份中…') : uiText('立即备份')}
+          </button>
           <button className="btn compact" disabled={!!busy} onClick={() => runAction('backup')}>
             <Archive size={14} />
             {busy === 'backup' ? (
@@ -753,6 +767,20 @@ function StorageManager() {
           </button>
         </div>
       </Header>
+      {backupList?.backups?.length ? (
+        <div className="retention-hint" style={{ marginBottom: 12, justifyContent: 'space-between' }}>
+          <span>
+            {uiText('每日自动备份（保留 7 份）：最新 ')}
+            <strong>{backupList.backups[0].name}</strong>（{bytes(backupList.backups[0].size)}）
+          </span>
+          <a
+            className="link"
+            href={`/api/storage/backups/${encodeURIComponent(backupList.backups[0].name)}`}
+          >
+            {uiText('下载')}
+          </a>
+        </div>
+      ) : null}
       <SaveError msg={error || ''} />
       {info ? (
         <>
@@ -803,7 +831,8 @@ function StorageManager() {
   )
 }
 export function Settings({ inModal = false }: { inModal?: boolean }) {
-  const { state, dark, setDark, petals, setPetals, refresh, notify, logout, mobile } = useApp()
+  const { state, dark, setDark, petals, setPetals, desktopNotify, setDesktopNotify, refresh, notify, logout, mobile } =
+    useApp()
   const [name, setName] = useState(state.config.name),
     [error, setError] = useState('')
   async function save() {
@@ -825,6 +854,13 @@ export function Settings({ inModal = false }: { inModal?: boolean }) {
       act: setPetals,
     },
     { title: uiText('深色模式'), desc: uiText('仅在此浏览器中生效。'), icon: Moon, on: dark, act: setDark },
+    {
+      title: uiText('桌面通知提醒'),
+      desc: uiText('系统异常或后台收到新剪贴板时弹出通知。'),
+      icon: Bell,
+      on: desktopNotify,
+      act: setDesktopNotify,
+    },
   ]
   return (
     <>

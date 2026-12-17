@@ -391,6 +391,8 @@ export type Context = {
   setMinutes: (v: number) => void
   petals: boolean
   setPetals: (v: boolean) => void
+  desktopNotify: boolean
+  setDesktopNotify: (v: boolean) => void
   dark: boolean
   setDark: (v: boolean) => void
   filter: string

@@ -124,7 +124,7 @@ async function uploadToRelay(file: File) {
 }
 
 export function ClipboardPage() {
-  const { notify, open, go } = useApp()
+  const { notify, open, go, desktopNotify } = useApp()
   const [tick, setTick] = useState(0)
   const [clipText, setClipText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -195,7 +195,19 @@ export function ClipboardPage() {
   // Real-time SSE stream + lightweight visibility/fallback polling.
   useEffect(() => {
     const source = new EventSource('/api/clipboard/stream')
-    const onClipEvent = () => triggerRefresh(true)
+    const onClipEvent = () => {
+      triggerRefresh(true)
+      if (
+        desktopNotify &&
+        document.visibilityState === 'hidden' &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        new Notification(uiText('花见剪贴板已更新'), {
+          body: uiText('收到新的跨设备剪贴板内容'),
+        })
+      }
+    }
     source.addEventListener('clipboard', onClipEvent)
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible' && !busy) {

@@ -225,7 +225,9 @@ function App() {
   const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = usePref('dark', false),
     [petals, setPetals] = usePref('petals', true),
+    [desktopNotify, setDesktopNotifyPref] = usePref('desktopNotify', false),
     [mini, setMini] = usePref('mini', false)
+  const prevAlertsRef = useRef<Set<string> | null>(null)
   const [minutes, setMinutes] = useState(15),
     [collecting, setCollecting] = useState(''),
     [updating, setUpdating] = useState(false),
@@ -238,6 +240,34 @@ function App() {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setMessage(null), 3400)
   }, [])
+  const setDesktopNotify = useCallback(
+    (next: boolean) => {
+      if (!next) {
+        setDesktopNotifyPref(false)
+        return
+      }
+      if (typeof Notification === 'undefined') {
+        notify(uiText('当前浏览器不支持桌面通知'), true)
+        return
+      }
+      if (Notification.permission === 'granted') {
+        setDesktopNotifyPref(true)
+        notify(uiText('已开启桌面通知提醒'))
+      } else if (Notification.permission === 'denied') {
+        notify(uiText('浏览器已拒绝通知权限，请在站点设置中开启'), true)
+      } else {
+        void Notification.requestPermission().then((perm) => {
+          if (perm === 'granted') {
+            setDesktopNotifyPref(true)
+            notify(uiText('已开启桌面通知提醒'))
+          } else {
+            notify(uiText('未授予桌面通知权限'), true)
+          }
+        })
+      }
+    },
+    [notify, setDesktopNotifyPref],
+  )
   const fetchState = useCallback(
     async (feedback = false) => {
       const n = ++sequence.current
@@ -252,6 +282,27 @@ function App() {
         )
         if (n === sequence.current) {
           setEntryHost(data.config.entryHost)
+          const bad = new Set(
+            data.sources
+              .filter((s) => s.enabled && !['ok', 'paused'].includes(statusOf(s, data.now)))
+              .map((s) => s.id),
+          )
+          if (
+            prevAlertsRef.current &&
+            desktopNotify &&
+            typeof Notification !== 'undefined' &&
+            Notification.permission === 'granted'
+          ) {
+            const newlyBad = data.sources.filter(
+              (s) => bad.has(s.id) && !prevAlertsRef.current!.has(s.id),
+            )
+            if (newlyBad.length) {
+              new Notification(uiText('花见监控告警'), {
+                body: newlyBad.map((s) => s.name).join('、') + uiText(' 状态异常'),
+              })
+            }
+          }
+          prevAlertsRef.current = bad
           setState(data)
           setOffline(false)
           if (feedback) notify(uiText('已刷新数据'))
@@ -461,6 +512,8 @@ function App() {
           filter,
           petals,
           setPetals,
+          desktopNotify,
+          setDesktopNotify,
           dark,
           setDark,
           collecting,
