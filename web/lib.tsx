@@ -327,9 +327,15 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
     signal: AbortSignal.timeout(30000),
   })
   if (res.status === 401) window.dispatchEvent(new Event('unauthorized'))
-  const result = await res.json()
-  if (!res.ok) throw new Error(result.error || uiText('请求失败'))
-  return result
+  const text = await res.text()
+  let result: { error?: string } | null = null
+  try {
+    result = text ? JSON.parse(text) : null
+  } catch {
+    throw new Error(uiText(`服务暂不可用（HTTP ${res.status}），请稍后重试`))
+  }
+  if (!res.ok) throw new Error(result?.error || uiText('请求失败'))
+  return result as T
 }
 export const errorText = (e: unknown) =>
   e instanceof TypeError ? uiText('无法连接采集服务') : e instanceof Error ? e.message : uiText('请求失败')
