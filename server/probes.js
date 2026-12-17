@@ -707,7 +707,7 @@ export async function probeEndpoints(targets = []) {
 }
 
 const RUNBOOKS = [
-  { id: 'disk-top', name: '磁盘与大目录排行', desc: '查看根分区用量与占用前 12 的目录', write: false, cmd: 'df -h / && echo "---" && du -sh /* 2>/dev/null | sort -hr | head -n 12' },
+  { id: 'disk-top', name: '磁盘与大目录排行', desc: '查看根分区用量与占用前 12 的目录', write: false, cmd: 'df -h / && echo "---" && du -xh --max-depth=1 / 2>/dev/null | sort -hr | head -n 12' },
   { id: 'memory-top', name: '内存占用 Top 15', desc: '查看当前物理内存占用最高的进程', write: false, cmd: 'ps -eo pid,ppid,comm,%mem,%cpu --sort=-%mem | head -n 16' },
   { id: 'ports', name: '监听端口状态', desc: '查看本机 TCP 监听端口与进程', write: false, cmd: 'ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null' },
   { id: 'nginx-test', name: 'Nginx 配置校验', desc: '检查 Nginx 配置语法是否正确', write: false, cmd: 'nginx -t 2>&1 || sudo -n nginx -t 2>&1' },
