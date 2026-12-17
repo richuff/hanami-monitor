@@ -155,9 +155,13 @@ export default function TrafficBoard() {
             </RuiBadge>
           ) : null}
           <div className="bot-actions">
-            <RuiButton variant="ghost" onClick={() => store.refresh({ priority: true })}>
+            <RuiButton
+              variant="ghost"
+              title={uiText('刷新')}
+              aria-label={uiText('刷新')}
+              onClick={() => store.refresh({ priority: true })}
+            >
               <RefreshCw size={15} aria-hidden />
-              {uiText('刷新')}
             </RuiButton>
           </div>
         </div>

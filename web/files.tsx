@@ -208,12 +208,13 @@ export function Files() {
           <Header title={uiText('上传文件')}>
             <button
               type="button"
-              className="btn compact"
+              className="icon"
+              title={uiText('刷新列表')}
+              aria-label={uiText('刷新列表')}
               disabled={uploading || refreshing}
               onClick={() => void loadFiles(true)}
             >
-              <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-              {refreshing ? uiText('刷新中…') : uiText('刷新列表')}
+              <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
             </button>
           </Header>
           <label

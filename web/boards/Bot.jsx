@@ -92,9 +92,13 @@ function BotContent() {
             </div>
           )}
           <div className="bot-actions">
-            <RuiButton variant="ghost" onClick={() => s.refreshTab()}>
+            <RuiButton
+              variant="ghost"
+              title={uiText('刷新')}
+              aria-label={uiText('刷新')}
+              onClick={() => s.refreshTab()}
+            >
               <RefreshCw size={15} aria-hidden />
-              {uiText('刷新')}
             </RuiButton>
             <RuiButton variant="ghost" onClick={s.openLogsModal}>
               <ScrollText size={15} aria-hidden />

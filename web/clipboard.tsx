@@ -7,7 +7,6 @@ import {
   ChevronUp,
   Clipboard,
   ClipboardCopy,
-  Ellipsis,
   ExternalLink,
   FilePlus2,
   FolderUp,
@@ -32,7 +31,6 @@ import {
   type ClipboardInfo,
   type ClipboardItem,
 } from './lib'
-import { RuiDropdown } from './vendor/richuff-ui/react/index.js'
 
 declare global {
   interface Window {
@@ -125,7 +123,7 @@ async function uploadToRelay(file: File) {
 }
 
 export function ClipboardPage() {
-  const { notify, open, go, mobile } = useApp()
+  const { notify, open, go } = useApp()
   const [tick, setTick] = useState(0)
   const [clipText, setClipText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -532,12 +530,13 @@ export function ClipboardPage() {
           <Header title={uiText('快速粘贴保存')}>
             <button
               type="button"
-              className="btn compact primary"
+              className="icon primary"
+              title={hasNativeBridge ? uiText('一键粘贴本机') : uiText('读取剪贴板')}
+              aria-label={hasNativeBridge ? uiText('一键粘贴本机') : uiText('读取剪贴板')}
               disabled={busy}
               onClick={() => void readSystemClipboard()}
             >
-              <Clipboard size={14} />
-              <span>{hasNativeBridge ? uiText('一键粘贴本机') : uiText('读取剪贴板')}</span>
+              <Clipboard size={16} />
             </button>
           </Header>
 
@@ -578,38 +577,41 @@ export function ClipboardPage() {
                   onClick={() => void saveClip()}
                 >
                   <Send size={14} />
-                  <span>{uiText('保存到剪贴板')}</span>
+                  <span>{uiText('保存')}</span>
                 </button>
                 <button
                   type="button"
-                  className="btn compact"
+                  className="icon"
+                  title={uiText('存为 .txt 文件')}
+                  aria-label={uiText('存为 .txt 文件')}
                   disabled={busy || !clipText.trim()}
                   onClick={() => {
                     void saveTextAsFile(clipText).then(() => setClipText(''))
                   }}
                 >
-                  <FilePlus2 size={14} />
-                  <span>{uiText('存为 .txt 文件')}</span>
+                  <FilePlus2 size={15} />
                 </button>
                 {draftUrl && (
                   <a
-                    className="btn compact clip-url-btn"
+                    className="icon"
                     href={draftUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title={uiText('打开链接')}
+                    aria-label={uiText('打开链接')}
                   >
-                    <ExternalLink size={14} />
-                    <span>{uiText('打开链接')}</span>
+                    <ExternalLink size={15} />
                   </a>
                 )}
                 {clipText && (
                   <button
                     type="button"
-                    className="btn compact clip-ghost-btn"
+                    className="icon"
+                    title={uiText('清空输入框')}
+                    aria-label={uiText('清空输入框')}
                     onClick={() => setClipText('')}
                   >
-                    <X size={14} />
-                    <span>{uiText('清空')}</span>
+                    <X size={15} />
                   </button>
                 )}
               </div>
@@ -657,22 +659,24 @@ export function ClipboardPage() {
             <div className="clip-head-actions">
               <button
                 type="button"
-                className="btn compact"
+                className="icon"
+                title={uiText('刷新')}
+                aria-label={uiText('刷新')}
                 disabled={busy || refreshing}
                 onClick={() => triggerRefresh(true, true)}
               >
-                <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-                <span>{refreshing ? uiText('刷新中…') : uiText('刷新')}</span>
+                <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
               </button>
               {items.length > 0 && (
                 <button
                   type="button"
-                  className="btn compact clip-danger-btn"
+                  className="icon danger"
+                  title={pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}
+                  aria-label={pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}
                   disabled={busy}
                   onClick={clearClips}
                 >
-                  <Trash2 size={14} />
-                  <span>{pinnedCount > 0 && unpinnedCount > 0 ? uiText('清空未置顶') : uiText('清空全部')}</span>
+                  <Trash2 size={15} />
                 </button>
               )}
             </div>
@@ -804,85 +808,58 @@ export function ClipboardPage() {
                     <div className="clip-card__actions">
                       <button
                         type="button"
-                        className={'btn compact ' + (isCopied ? 'clip-copied-btn' : 'primary')}
+                        className={'icon ' + (isCopied ? 'is-success' : 'primary')}
+                        title={isCopied ? uiText('已复制') : uiText('复制')}
+                        aria-label={isCopied ? uiText('已复制') : uiText('复制')}
                         onClick={() => void handleCopy(item)}
                       >
-                        {isCopied ? <Check size={14} /> : <ClipboardCopy size={14} />}
-                        <span>{isCopied ? uiText('已复制') : uiText('复制')}</span>
+                        {isCopied ? <Check size={15} /> : <ClipboardCopy size={15} />}
                       </button>
 
                       {pureUrl && (
                         <a
-                          className="btn compact clip-url-btn"
+                          className="icon"
                           href={pureUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          title={uiText('打开链接')}
+                          aria-label={uiText('打开链接')}
                         >
-                          <ExternalLink size={14} />
-                          <span>{uiText('打开链接')}</span>
+                          <ExternalLink size={15} />
                         </a>
                       )}
 
                       <button
                         type="button"
-                        className={'btn compact' + (pinned ? ' clip-pinned-btn' : '')}
+                        className={'icon' + (pinned ? ' is-active' : '')}
+                        title={pinned ? uiText('取消置顶') : uiText('置顶')}
+                        aria-label={pinned ? uiText('取消置顶') : uiText('置顶')}
                         disabled={busy}
                         onClick={() => void togglePin(item)}
                       >
-                        <Pin size={14} />
-                        <span>{pinned ? uiText('取消置顶') : uiText('置顶')}</span>
+                        <Pin size={15} />
                       </button>
 
-                      {mobile && pureUrl ? (
-                        <RuiDropdown
-                          items={[
-                            { key: 'save', label: uiText('存为文件'), icon: 'file-text' },
-                            {
-                              key: 'delete',
-                              label: uiText('删除'),
-                              icon: 'trash',
-                              divided: true,
-                              danger: true,
-                            },
-                          ]}
-                          onSelect={(key: string) => {
-                            if (key === 'save') void saveTextAsFile(item.content)
-                            else if (key === 'delete') removeClip(item)
-                          }}
-                        >
-                          <button
-                            type="button"
-                            className="icon clip-more-btn"
-                            title={uiText('更多操作')}
-                            aria-label={uiText('更多操作')}
-                          >
-                            <Ellipsis size={15} />
-                          </button>
-                        </RuiDropdown>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="btn compact"
-                            disabled={busy}
-                            title={uiText('保存为 .txt 文件到「文件中转」，方便安卓直接下载')}
-                            onClick={() => void saveTextAsFile(item.content)}
-                          >
-                            <FilePlus2 size={14} />
-                            <span>{uiText('存为文件')}</span>
-                          </button>
+                      <button
+                        type="button"
+                        className="icon"
+                        disabled={busy}
+                        title={uiText('存为 .txt 文件到「文件中转」')}
+                        aria-label={uiText('存为文件')}
+                        onClick={() => void saveTextAsFile(item.content)}
+                      >
+                        <FilePlus2 size={15} />
+                      </button>
 
-                          <button
-                            type="button"
-                            className="icon danger clip-delete-btn"
-                            title={uiText('删除')}
-                            aria-label={uiText('删除')}
-                            onClick={() => removeClip(item)}
-                          >
-                            <Trash size={15} />
-                          </button>
-                        </>
-                      )}
+                      <button
+                        type="button"
+                        className="icon danger clip-delete-btn"
+                        title={uiText('删除')}
+                        aria-label={uiText('删除')}
+                        onClick={() => removeClip(item)}
+                      >
+                        <Trash size={15} />
+                      </button>
                     </div>
                   </article>
                 )

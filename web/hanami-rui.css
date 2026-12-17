@@ -2155,15 +2155,15 @@ button.icon.language-switch {
   }
   .clip-composer__actions {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .clip-composer__actions .btn {
-    width: 100%;
+    flex: 1 1 auto;
     justify-content: center;
     min-height: 36px;
-    padding-inline: 8px;
+    padding-inline: 12px;
   }
   .clip-composer__hint {
     display: none;
