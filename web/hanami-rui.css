@@ -381,10 +381,6 @@ header .wind-toggle[aria-pressed='false'] {
 dialog.dialog-wide {
   width: min(1020px, 95vw);
 }
-dialog.dialog-settings > section {
-  max-height: 86vh;
-  overflow-y: auto;
-}
 .dialog-settings-foot {
   display: flex;
   justify-content: flex-end;

@@ -1361,6 +1361,11 @@ dd {
     linear-gradient(90deg, #fff3f5a8, #fff3f540),
     url('/spring.webp') 60% center/cover;
 }
+:root[data-theme='dark'] .login {
+  background:
+    linear-gradient(135deg, rgba(16, 20, 32, 0.88), rgba(25, 22, 38, 0.78)),
+    url('/spring.webp') 60% center/cover;
+}
 .login .panel {
   padding: 32px;
   width: min(400px, 92vw);
@@ -1378,7 +1383,7 @@ dialog {
   background: none;
   border: none;
   max-height: 90dvh;
-  overflow-y: auto;
+  overflow: hidden;
   color: var(--ink);
   border-radius: 18px;
   box-shadow: 0 20px 100px #17122626;
@@ -1389,7 +1394,10 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 dialog > section {
-  padding: 23px 25px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 23px 25px calc(23px + env(safe-area-inset-bottom, 0px));
   background: var(--panel);
 }
 .dialog-title {
