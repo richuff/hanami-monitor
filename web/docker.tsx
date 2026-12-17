@@ -11,6 +11,8 @@ import {
   Link2,
   LockKeyhole,
   RefreshCw,
+  Terminal as TerminalIcon,
+  Trash2,
   X,
 } from 'lucide-react'
 import {
@@ -452,6 +454,147 @@ function ContainerFiles({
   )
 }
 
+function ContainerTerminal({ c, workdir }: { c: Container; workdir?: string }) {
+  const { state } = useApp()
+  const [dir, setDir] = useState(workdir || '/')
+  const [cmd, setCmd] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [history, setHistory] = useState<string[]>([])
+  const [histIdx, setHistIdx] = useState(-1)
+  const [blocks, setBlocks] = useState<{ id: number; cmd: string; dir: string; out: string; code: number; err?: string }[]>([])
+  const outRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (workdir) setDir(workdir)
+  }, [workdir])
+  useEffect(() => {
+    if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight
+  }, [blocks])
+  if (!state.config.allowControl || c.state !== 'running') return null
+  async function runCmd(raw?: string) {
+    const line = (raw ?? cmd).trim()
+    if (!line || busy) return
+    setBusy(true)
+    if (!raw) setCmd('')
+    setHistory((prev) => [line, ...prev.filter((x) => x !== line)].slice(0, 30))
+    setHistIdx(-1)
+    try {
+      const res = await request<{ stdout: string; exitCode: number; workdir: string; truncated?: boolean }>(
+        `docker/${c.id}/exec`,
+        'POST',
+        { cmd: line, workdir: dir || '/' },
+      )
+      setBlocks((prev) => [
+        ...prev.slice(-24),
+        { id: Date.now() + Math.random(), cmd: line, dir: res.workdir || dir, out: res.stdout || '', code: res.exitCode },
+      ])
+    } catch (e) {
+      setBlocks((prev) => [
+        ...prev.slice(-24),
+        {
+          id: Date.now() + Math.random(),
+          cmd: line,
+          dir,
+          out: '',
+          code: 1,
+          err: e instanceof Error ? e.message : String(e),
+        },
+      ])
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <details className="docker-terminal">
+      <summary>
+        <span className="row">
+          <TerminalIcon size={15} />
+          <strong>{uiText('交互终端')}</strong>
+          <small>{dir}</small>
+        </span>
+      </summary>
+      <div className="stack" style={{ marginTop: 10 }}>
+        <div className="row wrap">
+          {['ls -la', 'ps aux', 'df -h', 'env'].map((q) => (
+            <button key={q} className="btn compact" type="button" disabled={busy} onClick={() => runCmd(q)}>
+              {q}
+            </button>
+          ))}
+          <input
+            type="text"
+            style={{ width: 130, marginLeft: 'auto' }}
+            value={dir}
+            onChange={(e) => setDir(e.target.value)}
+            placeholder={uiText('工作目录 /')}
+            aria-label={uiText('工作目录')}
+          />
+          {blocks.length > 0 && (
+            <button className="btn compact" type="button" onClick={() => setBlocks([])}>
+              {uiText('清屏')}
+            </button>
+          )}
+        </div>
+        {blocks.length > 0 && (
+          <div className="terminal-out" ref={outRef}>
+            {blocks.map((b) => (
+              <div key={b.id} className="terminal-block">
+                <div className="terminal-cmd">
+                  <span>{b.dir} $ {b.cmd}</span>
+                  <small className={b.code === 0 ? 'ok' : 'err'}>exit {b.code}</small>
+                </div>
+                {b.err ? (
+                  <pre className="terminal-err">{b.err}</pre>
+                ) : b.out ? (
+                  <pre>
+                    {b.out.split('\n').map((line, i) => (
+                      <span key={i}>
+                        {renderAnsiLine(line, '', i)}
+                        {'\n'}
+                      </span>
+                    ))}
+                  </pre>
+                ) : (
+                  <small className="muted">{uiText('(无输出)')}</small>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            runCmd()
+          }}
+        >
+          <input
+            type="text"
+            value={cmd}
+            onChange={(e) => setCmd(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp' && history.length) {
+                e.preventDefault()
+                const next = Math.min(history.length - 1, histIdx + 1)
+                setHistIdx(next)
+                setCmd(history[next])
+              } else if (e.key === 'ArrowDown' && histIdx >= 0) {
+                e.preventDefault()
+                const next = histIdx - 1
+                setHistIdx(next)
+                setCmd(next >= 0 ? history[next] : '')
+              }
+            }}
+            placeholder={uiText('输入容器内 Shell 命令，如 ls -la /app')}
+            disabled={busy}
+          />
+          <button className="btn primary compact" type="submit" disabled={busy || !cmd.trim()}>
+            {busy ? uiText('执行中…') : uiText('执行')}
+          </button>
+        </form>
+      </div>
+    </details>
+  )
+}
+
 export function ContainerDrawer({ c }: { c: Container }) {
   const base = 'docker/' + c.id + '/'
   const [auto, setAuto] = useState(false)
@@ -532,6 +675,7 @@ export function ContainerDrawer({ c }: { c: Container }) {
           <small>{uiText('仅在此处读取，日志与健康检查输出可能含有敏感信息。')}</small>
         </div>
         <LogTail base={base} refresh={refresh} />
+        <ContainerTerminal c={c} workdir={info?.workingDir} />
         <ContainerFiles base={base} running={running} info={info} refresh={refresh} />
       </div>
     </Dialog>
@@ -574,6 +718,28 @@ export function Docker({ list }: { list: Container[] }) {
   const { state, open, refresh, notify } = useApp()
   const [q, search] = useState('')
   const [collapsed, toggle] = useState<string[]>([])
+  const [imgKey, setImgKey] = useState(0)
+  const [statsMap, setStatsMap] = useState<Record<string, { cpuPercent: number | null; memUsed: number | null; memPercent: number | null }>>({})
+  const { value: images } = useData<{ totalCount: number; totalSize: number; danglingCount: number; danglingSize: number }>('docker/images', imgKey)
+  const runningIds = useMemo(
+    () => list.filter((c) => c.state === 'running').map((c) => c.id).join(','),
+    [list],
+  )
+  useEffect(() => {
+    if (!runningIds) {
+      setStatsMap({})
+      return
+    }
+    let alive = true
+    request<{ stats: typeof statsMap }>(`docker/stats-batch?ids=${encodeURIComponent(runningIds)}`)
+      .then((res) => {
+        if (alive && res?.stats) setStatsMap(res.stats)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [runningIds])
   const control = state.config.allowControl
   const groups = new Map<string, Container[]>()
   for (const c of list) {
@@ -584,7 +750,7 @@ export function Docker({ list }: { list: Container[] }) {
   const query = q.toLowerCase().trim()
   const matches = (c: Container) =>
     [c.name, c.image, c.project, c.service].join(' ').toLowerCase().includes(query)
-  function confirm(title: string, description: string, body: object, danger = true) {
+  function confirm(title: string, description: string, body: object, danger = true, endpoint = 'docker') {
     open({
       kind: 'confirm',
       title,
@@ -592,8 +758,9 @@ export function Docker({ list }: { list: Container[] }) {
       danger,
       action: async () => {
         try {
-          await request('docker', 'POST', body)
+          await request(endpoint, 'POST', body)
           notify(uiText('容器操作已完成'))
+          setImgKey((k) => k + 1)
         } finally {
           await refresh()
         }
@@ -634,6 +801,29 @@ export function Docker({ list }: { list: Container[] }) {
   return (
     <section className="panel docker-panel">
       <Header title={uiText('容器列表 · ') + list.length}>
+        {images && (
+          <small className="muted">
+            {uiText('镜像')} {images.totalCount} · {bytes(images.totalSize)}
+          </small>
+        )}
+        {control && images && images.danglingCount > 0 && (
+          <button
+            className="btn compact"
+            type="button"
+            onClick={() =>
+              confirm(
+                uiText('清理悬空镜像'),
+                uiText(`将删除 ${images.danglingCount} 个未使用的悬空镜像，预计释放 ${bytes(images.danglingSize)}。`),
+                {},
+                false,
+                'docker/images/prune',
+              )
+            }
+          >
+            <Trash2 size={14} />
+            {uiText('清理镜像')} ({images.danglingCount})
+          </button>
+        )}
         <input
           className="search"
           type="search"
@@ -721,6 +911,12 @@ export function Docker({ list }: { list: Container[] }) {
                               </>
                             ) : (
                               fieldLabel(c.status)
+                            )}
+                            {statsMap[c.id] && (
+                              <small className="muted">
+                                CPU {statsMap[c.id].cpuPercent ?? '—'}% ·{' '}
+                                {statsMap[c.id].memUsed != null ? bytes(statsMap[c.id].memUsed!) : '—'}
+                              </small>
                             )}
                             {c.protected && (
                               <small className="protected">

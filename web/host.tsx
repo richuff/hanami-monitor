@@ -1,6 +1,6 @@
 import { uiText, fieldLabel, displayName } from './i18n'
 import { useState } from 'react'
-import { Server, Cpu, HardDrive, MemoryStick, Globe, RotateCw } from 'lucide-react'
+import { Server, Cpu, HardDrive, MemoryStick, Globe, RotateCw, ShieldCheck, Plus, Trash2 } from 'lucide-react'
 import {
   useApp,
   Header,
@@ -264,7 +264,12 @@ function Runtime({ source: s }: { source: Source }) {
         </div>
       </section>
       {p && docker && <Docker list={data.containers as Container[]} />}
-      {p && s.id === 'host' && <HostServices />}
+      {p && s.id === 'host' && (
+        <>
+          <HostServices />
+          <HostEndpoints />
+        </>
+      )}
       {p && s.id === 'node' && Array.isArray(data.processes) && (
         <Processes list={data.processes} pid={Number(data.pid)} />
       )}
@@ -332,6 +337,173 @@ function HostServices() {
           )
         })}
       </div>
+    </section>
+  )
+}
+type EndpointTarget = { id: string; name: string; host: string; port: number; tls: boolean }
+type EndpointResult = EndpointTarget & {
+  ok: boolean
+  latencyMs: number
+  error?: string
+  daysLeft?: number | null
+  issuer?: string
+  validTo?: number | null
+  authorized?: boolean
+}
+function HostEndpoints() {
+  const { notify } = useApp()
+  const [tick, setTick] = useState(0)
+  const [force, setForce] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [host, setHost] = useState('')
+  const [port, setPort] = useState('443')
+  const [tls, setTls] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const { value } = useData<{ targets: EndpointTarget[]; results: EndpointResult[] }>(
+    force ? 'host/endpoints?force=1' : 'host/endpoints',
+    tick,
+    true,
+  )
+  const results = value?.results || []
+  const targets = value?.targets || []
+  async function saveTargets(next: EndpointTarget[]) {
+    setBusy(true)
+    try {
+      await request('host/endpoints', 'PUT', { targets: next })
+      setForce(false)
+      setTick((n) => n + 1)
+      notify(uiText('巡检目标已更新'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="panel">
+      <Header title={uiText('SSL 证书与端口巡检')}>
+        <button
+          type="button"
+          className="icon"
+          title={uiText('立即巡检')}
+          aria-label={uiText('立即巡检')}
+          onClick={() => {
+            setForce(true)
+            setTick((n) => n + 1)
+          }}
+        >
+          <RotateCw size={15} />
+        </button>
+        <button
+          type="button"
+          className="icon"
+          title={uiText('添加巡检目标')}
+          aria-label={uiText('添加巡检目标')}
+          onClick={() => setAdding((v) => !v)}
+        >
+          <Plus size={16} />
+        </button>
+      </Header>
+      {adding && (
+        <form
+          className="row wrap"
+          style={{ marginBottom: 12, gap: 8 }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!host.trim()) return
+            const next: EndpointTarget[] = [
+              ...targets,
+              {
+                id: 'ep-' + Date.now(),
+                name: name.trim() || host.trim(),
+                host: host.trim(),
+                port: Number(port) || 443,
+                tls,
+              },
+            ]
+            saveTargets(next).then(() => {
+              setName('')
+              setHost('')
+              setPort('443')
+              setAdding(false)
+            })
+          }}
+        >
+          <input
+            type="text"
+            placeholder={uiText('名称（可选）')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            style={{ width: 120 }}
+          />
+          <input
+            type="text"
+            required
+            placeholder={uiText('域名或 IP，如 richuff.top')}
+            value={host}
+            onChange={(e) => setHost(e.target.value)}
+            style={{ flex: 1, minWidth: 150 }}
+          />
+          <input
+            type="number"
+            min={1}
+            max={65535}
+            value={port}
+            onChange={(e) => setPort(e.target.value)}
+            style={{ width: 84 }}
+          />
+          <label className="row" style={{ gap: 4, fontSize: 13 }}>
+            <input type="checkbox" checked={tls} onChange={(e) => setTls(e.target.checked)} />
+            TLS/SSL
+          </label>
+          <button className="btn primary compact" type="submit" disabled={busy}>
+            {uiText('保存')}
+          </button>
+        </form>
+      )}
+      {!results.length ? (
+        <Empty>{uiText('正在巡检或暂无目标…')}</Empty>
+      ) : (
+        <div className="host-services">
+          {results.map((r) => {
+            const warnSsl = r.tls && typeof r.daysLeft === 'number' && r.daysLeft <= 14
+            const badgeClass = !r.ok ? 'error' : warnSsl ? 'warn' : 'ok'
+            return (
+              <div className="host-service-row" key={r.id}>
+                <div className="host-service-row__info">
+                  <strong className="row" style={{ gap: 6 }}>
+                    <ShieldCheck size={14} />
+                    {r.name}
+                  </strong>
+                  <small>
+                    {r.host}:{r.port} · {r.tls ? 'TLS' : 'TCP'} · {r.latencyMs}ms
+                    {r.issuer ? ` · ${r.issuer}` : ''}
+                  </small>
+                </div>
+                <div className="host-service-row__actions">
+                  <span className={'badge ' + badgeClass}>
+                    <i />
+                    {!r.ok
+                      ? r.error || uiText('异常')
+                      : r.tls && typeof r.daysLeft === 'number'
+                        ? uiText(`证书剩余 ${r.daysLeft} 天`)
+                        : uiText('端口正常')}
+                  </span>
+                  <button
+                    type="button"
+                    className="icon danger"
+                    title={uiText('移除')}
+                    aria-label={uiText('移除')}
+                    disabled={busy}
+                    onClick={() => saveTargets(targets.filter((t) => t.id !== r.id))}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

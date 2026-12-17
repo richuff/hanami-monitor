@@ -12,6 +12,9 @@ import {
   FileText,
   HardDrive,
   RefreshCw,
+  Share2,
+  CheckSquare,
+  Package,
   Trash,
   X,
 } from 'lucide-react'
@@ -79,6 +82,18 @@ export function Files() {
   const input = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState<FilesInfo | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+  const [batchBusy, setBatchBusy] = useState(false)
+  const [shareTarget, setShareTarget] = useState<FileItem | null>(null)
+  const [shareList, setShareList] = useState<
+    { token: string; expiresAt: number; maxDownloads: number; downloadCount: number; hasCode: boolean }[]
+  >([])
+  const [shareTtl, setShareTtl] = useState('24')
+  const [shareMaxDl, setShareMaxDl] = useState('0')
+  const [shareCode, setShareCode] = useState('')
+  const [shareBusy, setShareBusy] = useState(false)
+  const shareDialogRef = useRef<HTMLDialogElement>(null)
   const uploading = !!progress
 
   const loadFiles = useCallback(
@@ -238,6 +253,102 @@ export function Files() {
     if (!previewTarget && el.open) el.close()
   }, [previewTarget])
 
+  useEffect(() => {
+    const el = shareDialogRef.current
+    if (!el) return
+    if (shareTarget && !el.open) el.showModal()
+    if (!shareTarget && el.open) el.close()
+  }, [shareTarget])
+
+  async function openShare(file: FileItem) {
+    setShareTarget(file)
+    setShareCode('')
+    try {
+      const res = await request<{ shares: typeof shareList }>(`files/${file.id}/shares`)
+      setShareList(res.shares || [])
+    } catch {
+      setShareList([])
+    }
+  }
+
+  async function createShare() {
+    if (!shareTarget || shareBusy) return
+    setShareBusy(true)
+    try {
+      const res = await request<{ share: (typeof shareList)[0] }>(`files/${shareTarget.id}/share`, 'POST', {
+        ttlHours: Number(shareTtl) || 24,
+        maxDownloads: Number(shareMaxDl) || 0,
+        code: shareCode.trim(),
+      })
+      setShareList((prev) => [res.share, ...prev])
+      setShareCode('')
+      const link = `${window.location.origin}/s/${res.share.token}`
+      void copyText(link).catch(() => {})
+      notify(uiText('外链已生成并复制'))
+    } catch (e) {
+      notify(errorText(e), true)
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  async function revokeShare(token: string) {
+    try {
+      await request(`files/shares/${token}`, 'DELETE')
+      setShareList((prev) => prev.filter((s) => s.token !== token))
+      notify(uiText('已撤销分享外链'))
+    } catch (e) {
+      notify(errorText(e), true)
+    }
+  }
+
+  async function batchDownload() {
+    if (!selected.length || batchBusy) return
+    setBatchBusy(true)
+    try {
+      const resp = await fetch('/api/files/batch-download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Hanami': '1' },
+        body: JSON.stringify({ ids: selected }),
+      })
+      if (!resp.ok) {
+        const errData = (await resp.json().catch(() => null)) as { error?: string } | null
+        throw new Error(errData?.error || uiText('打包下载失败'))
+      }
+      const blob = await resp.blob()
+      const blobUrl = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = blobUrl
+      a.download = 'hanami-files.zip'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30000)
+      notify(uiText('已开始下载打包文件 hanami-files.zip'))
+    } catch (e) {
+      notify(errorText(e), true)
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  function batchDelete() {
+    if (!selected.length) return
+    open({
+      kind: 'confirm',
+      danger: true,
+      title: uiText('批量删除中转文件'),
+      description: uiText(`确定删除选中的 ${selected.length} 个文件吗？此操作不可撤销。`),
+      action: async () => {
+        const res = await request<{ removed: number }>('files/batch-delete', 'POST', { ids: selected })
+        notify(uiText(`已删除 ${res.removed} 个文件`))
+        setSelected([])
+        setSelecting(false)
+        setTick((n) => n + 1)
+      },
+    })
+  }
+
   async function openPreview(file: FileItem) {
     setPreviewTarget(file)
     if (isImageFile(file)) {
@@ -350,16 +461,64 @@ export function Files() {
             }
           >
             {value && value.files.length > 0 && (
-              <button
-                type="button"
-                className="icon danger"
-                title={uiText('清理 7 天前文件')}
-                aria-label={uiText('清理 7 天前文件')}
-                disabled={uploading}
-                onClick={pruneOldFiles}
-              >
-                <Eraser size={15} />
-              </button>
+              <>
+                {selecting && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn compact"
+                      onClick={() =>
+                        setSelected(
+                          selected.length === value.files.length ? [] : value.files.map((f) => f.id),
+                        )
+                      }
+                    >
+                      {selected.length === value.files.length ? uiText('全不选') : uiText('全选')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn compact primary"
+                      disabled={!selected.length || batchBusy}
+                      onClick={() => void batchDownload()}
+                    >
+                      <Package size={14} />
+                      {batchBusy ? uiText('打包中…') : `${uiText('打包')} (${selected.length})`}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon danger"
+                      title={uiText('批量删除')}
+                      aria-label={uiText('批量删除')}
+                      disabled={!selected.length || batchBusy}
+                      onClick={batchDelete}
+                    >
+                      <Trash size={15} />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className={'icon' + (selecting ? ' active' : '')}
+                  title={selecting ? uiText('退出多选') : uiText('多选操作')}
+                  aria-label={selecting ? uiText('退出多选') : uiText('多选操作')}
+                  onClick={() => {
+                    setSelecting((v) => !v)
+                    setSelected([])
+                  }}
+                >
+                  <CheckSquare size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="icon danger"
+                  title={uiText('清理 7 天前文件')}
+                  aria-label={uiText('清理 7 天前文件')}
+                  disabled={uploading}
+                  onClick={pruneOldFiles}
+                >
+                  <Eraser size={15} />
+                </button>
+              </>
             )}
           </Header>
           <SaveError msg={error || ''} />
@@ -396,6 +555,18 @@ export function Files() {
                     const dl = downloads[file.id]
                     return (
                       <div className="file-row" key={file.id}>
+                        {selecting && (
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(file.id)}
+                            aria-label={uiText('选择 ') + file.name}
+                            onChange={(e) =>
+                              setSelected((prev) =>
+                                e.target.checked ? [...prev, file.id] : prev.filter((id) => id !== file.id),
+                              )
+                            }
+                          />
+                        )}
                         <span className="file-row__icon" aria-hidden="true">
                           <Icon size={19} />
                         </span>
@@ -438,6 +609,15 @@ export function Files() {
                               <span>{uiText('下载')}</span>
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="icon"
+                            title={uiText('外链分享') + ' ' + file.name}
+                            aria-label={uiText('外链分享') + ' ' + file.name}
+                            onClick={() => void openShare(file)}
+                          >
+                            <Share2 size={15} />
+                          </button>
                           {canPreviewFile(file) && (
                             <button
                               type="button"
@@ -550,6 +730,110 @@ export function Files() {
                 {previewState?.content || uiText('（空文件）')}
               </pre>
             )}
+          </section>
+        )}
+      </dialog>
+      <dialog
+        ref={shareDialogRef}
+        className="container-file-modal"
+        aria-label={shareTarget ? uiText('文件外链分享 · ') + shareTarget.name : uiText('文件外链分享')}
+        onCancel={(e) => {
+          e.preventDefault()
+          setShareTarget(null)
+        }}
+        onClick={(e) => {
+          if (e.target === shareDialogRef.current) setShareTarget(null)
+        }}
+      >
+        {shareTarget && (
+          <section className="container-file-modal__section" style={{ padding: 18 }}>
+            <div className="container-file-viewer__head">
+              <strong title={shareTarget.name}>
+                {uiText('外链分享 · ')}
+                {shareTarget.name}
+              </strong>
+              <button
+                type="button"
+                className="icon"
+                aria-label={uiText('关闭')}
+                onClick={() => setShareTarget(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="stack" style={{ marginTop: 12 }}>
+              <div className="row wrap" style={{ gap: 8 }}>
+                <select value={shareTtl} onChange={(e) => setShareTtl(e.target.value)} aria-label={uiText('有效期')}>
+                  <option value="1">{uiText('1 小时有效')}</option>
+                  <option value="24">{uiText('24 小时有效')}</option>
+                  <option value="168">{uiText('7 天有效')}</option>
+                </select>
+                <select value={shareMaxDl} onChange={(e) => setShareMaxDl(e.target.value)} aria-label={uiText('下载次数')}>
+                  <option value="0">{uiText('不限次数')}</option>
+                  <option value="1">{uiText('限 1 次')}</option>
+                  <option value="5">{uiText('限 5 次')}</option>
+                  <option value="20">{uiText('限 20 次')}</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder={uiText('提取码（可选）')}
+                  value={shareCode}
+                  onChange={(e) => setShareCode(e.target.value)}
+                  style={{ width: 130 }}
+                />
+                <button
+                  type="button"
+                  className="btn primary compact"
+                  disabled={shareBusy}
+                  onClick={() => void createShare()}
+                >
+                  {shareBusy ? uiText('生成中…') : uiText('生成外链')}
+                </button>
+              </div>
+              {shareList.length > 0 ? (
+                <div className="stack" style={{ gap: 8 }}>
+                  {shareList.map((s) => {
+                    const url = `${window.location.origin}/s/${s.token}`
+                    return (
+                      <div className="host-service-row" key={s.token}>
+                        <div className="host-service-row__info">
+                          <strong style={{ fontSize: 13 }}>{url}</strong>
+                          <small>
+                            {uiText('有效期至')} {time(s.expiresAt)} ·{' '}
+                            {s.maxDownloads > 0 ? `${s.downloadCount}/${s.maxDownloads} 次` : uiText('不限次数')}
+                            {s.hasCode ? uiText(' · 需提取码') : ''}
+                          </small>
+                        </div>
+                        <div className="host-service-row__actions">
+                          <button
+                            type="button"
+                            className="icon"
+                            title={uiText('复制链接')}
+                            onClick={() =>
+                              void copyText(url)
+                                .then(() => notify(uiText('已复制外链')))
+                                .catch((e) => notify(errorText(e), true))
+                            }
+                          >
+                            <Copy size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon danger"
+                            title={uiText('撤销')}
+                            onClick={() => void revokeShare(s.token)}
+                          >
+                            <Trash size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <small className="muted">{uiText('当前暂无生效中的外链，点击上方「生成外链」创建。')}</small>
+              )}
+            </div>
           </section>
         )}
       </dialog>

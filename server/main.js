@@ -6,6 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { crc32 } from 'node:zlib'
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
 import { createMonitor } from './monitor.js'
 import { hostServices, restartHostService } from './probes.js'
@@ -332,6 +333,8 @@ async function api(req, res, url) {
         content: binary ? '' : buf.toString('utf8'),
       })
     }
+    const shareList = route.match(/^\/api\/files\/([0-9a-f]{32})\/shares$/)
+    if (shareList) return send(res, { shares: monitor.listFileShares(shareList[1]) })
     if (route === '/api/files')
       return send(res, {
         files: monitor.files(),
@@ -359,6 +362,17 @@ async function api(req, res, url) {
         services: await hostServices(serviceList),
         canControl: env.HANAMI_DOCKER_CONTROL === '1',
       })
+    }
+    if (route === '/api/host/endpoints') {
+      return send(res, await monitor.runEndpointProbes(params.force === '1'))
+    }
+    if (route === '/api/docker/images') return send(res, await monitor.dockerImages())
+    if (route === '/api/docker/stats-batch') {
+      const ids = String(params.ids || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+      return send(res, { stats: await monitor.dockerStatsBatch(ids) })
     }
     const docker = route.match(/^\/api\/docker\/([0-9a-f]{64})\/(stats|inspect|logs|files|file)$/)
     if (docker) return send(res, await monitor.inspect(docker[1], docker[2], params))
@@ -414,6 +428,59 @@ async function api(req, res, url) {
     for (const item of items) fs.rmSync(path.join(monitor.filesDir, item.id), { force: true })
     return send(res, { removed: items.length, days })
   }
+  if (method === 'POST' && route === '/api/files/batch-delete') {
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((x) => /^[0-9a-f]{32}$/.test(x)).slice(0, 100) : []
+    let removed = 0
+    for (const id of ids) {
+      const item = monitor.removeFile(id)
+      if (item) {
+        fs.rmSync(path.join(monitor.filesDir, item.id), { force: true })
+        removed++
+      }
+    }
+    return send(res, { removed })
+  }
+  if (method === 'POST' && route === '/api/files/batch-download') {
+    const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.filter((x) => /^[0-9a-f]{32}$/.test(x)))].slice(0, 50) : []
+    if (!ids.length) throw new Fault('请至少选择一个文件', 400)
+    const usedNames = new Map()
+    const entries = []
+    let totalBytes = 0
+    for (const id of ids) {
+      const item = monitor.file(id)
+      if (!item) continue
+      const full = path.join(monitor.filesDir, item.id)
+      if (!fs.existsSync(full)) continue
+      const data = fs.readFileSync(full)
+      totalBytes += data.length
+      if (totalBytes > 128 * 1024 * 1024) throw new Fault('批量打包总大小超过 128 MB 上限', 413)
+      let name = item.name || id
+      const count = usedNames.get(name) || 0
+      usedNames.set(name, count + 1)
+      if (count > 0) {
+        const ext = path.extname(name)
+        const stem = ext ? name.slice(0, -ext.length) : name
+        name = `${stem} (${count})${ext}`
+      }
+      entries.push({ name, data })
+    }
+    if (!entries.length) throw new Fault('所选文件不存在', 404)
+    const zipBuf = buildStoreZip(entries)
+    res.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': 'attachment; filename="hanami-files.zip"',
+      'Content-Length': zipBuf.length,
+    })
+    return res.end(zipBuf)
+  }
+  const shareCreate = route.match(/^\/api\/files\/([0-9a-f]{32})\/share$/)
+  if (method === 'POST' && shareCreate) {
+    return send(res, { share: monitor.createFileShare(shareCreate[1], body || {}) })
+  }
+  const shareDel = route.match(/^\/api\/files\/shares\/([A-Za-z0-9_-]{8,32})$/)
+  if (method === 'DELETE' && shareDel) {
+    return send(res, { ok: monitor.deleteFileShare(shareDel[1]) })
+  }
   const relay = route.match(/^\/api\/files\/([0-9a-f]{32})$/)
   if (method === 'DELETE' && relay) {
     const item = monitor.removeFile(relay[1])
@@ -464,6 +531,10 @@ async function api(req, res, url) {
     monitor.boardEvent('已重启宿主机服务 · ' + name)
     return send(res, { ok: true })
   }
+  if (method === 'PUT' && route === '/api/host/endpoints') {
+    monitor.saveEndpoints(body?.targets)
+    return send(res, await monitor.runEndpointProbes(true))
+  }
   if (method === 'PUT' && route === '/api/settings') {
     monitor.configure(body)
     return send(res, { ok: true })
@@ -472,6 +543,13 @@ async function api(req, res, url) {
   if (method === 'POST' && route === '/api/systems/batch') return send(res, await monitor.batch(body))
   if (method === 'POST' && route === '/api/storage/prune') return send(res, monitor.pruneNow())
   if (method === 'POST' && route === '/api/storage/vacuum') return send(res, monitor.vacuum())
+  if (method === 'POST' && route === '/api/docker/images/prune') {
+    return send(res, await monitor.pruneDockerImages())
+  }
+  const dockerExec = route.match(/^\/api\/docker\/([0-9a-f]{64})\/exec$/)
+  if (method === 'POST' && dockerExec) {
+    return send(res, await monitor.execContainer(dockerExec[1], body?.cmd, body?.workdir || '/'))
+  }
   if (method === 'POST' && route === '/api/docker') {
     await monitor.control(body.id, body.action, body.group)
     return send(res, { ok: true })
@@ -529,6 +607,8 @@ const server = http.createServer(async (req, res) => {
     )
       throw new Fault('请设置正确的 HANAMI_ORIGIN', 403)
     const url = new URL(req.url, 'http://localhost')
+    const shareMatch = req.method === 'GET' && url.pathname.match(/^\/s\/([A-Za-z0-9_-]{8,32})$/)
+    if (shareMatch) return await handlePublicShare(req, res, url, shareMatch[1])
     if (url.pathname.startsWith('/api/'))
       return await requester.run(req.socket.remoteAddress, () => api(req, res, url))
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
@@ -567,3 +647,112 @@ for (const sig of ['SIGINT', 'SIGTERM'])
       process.exit(0)
     }),
   )
+
+function buildStoreZip(entries) {
+  const localParts = []
+  const centralParts = []
+  let offset = 0
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8')
+    const data = entry.data
+    const sum = crc32(data) >>> 0
+    const lh = Buffer.alloc(30)
+    lh.writeUInt32LE(0x04034b50, 0)
+    lh.writeUInt16LE(20, 4)
+    lh.writeUInt16LE(0x0800, 6)
+    lh.writeUInt16LE(0, 8)
+    lh.writeUInt16LE(0, 10)
+    lh.writeUInt16LE(0, 12)
+    lh.writeUInt32LE(sum, 14)
+    lh.writeUInt32LE(data.length, 18)
+    lh.writeUInt32LE(data.length, 22)
+    lh.writeUInt16LE(nameBuf.length, 26)
+    lh.writeUInt16LE(0, 28)
+    localParts.push(lh, nameBuf, data)
+
+    const ch = Buffer.alloc(46)
+    ch.writeUInt32LE(0x02014b50, 0)
+    ch.writeUInt16LE(20, 4)
+    ch.writeUInt16LE(20, 6)
+    ch.writeUInt16LE(0x0800, 8)
+    ch.writeUInt16LE(0, 10)
+    ch.writeUInt16LE(0, 12)
+    ch.writeUInt16LE(0, 14)
+    ch.writeUInt32LE(sum, 16)
+    ch.writeUInt32LE(data.length, 20)
+    ch.writeUInt32LE(data.length, 24)
+    ch.writeUInt16LE(nameBuf.length, 28)
+    ch.writeUInt16LE(0, 30)
+    ch.writeUInt16LE(0, 32)
+    ch.writeUInt16LE(0, 34)
+    ch.writeUInt16LE(0, 36)
+    ch.writeUInt32LE(0, 38)
+    ch.writeUInt32LE(offset, 42)
+    centralParts.push(ch, nameBuf)
+    offset += lh.length + nameBuf.length + data.length
+  }
+  const cdSize = centralParts.reduce((s, b) => s + b.length, 0)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(0, 4)
+  eocd.writeUInt16LE(0, 6)
+  eocd.writeUInt16LE(entries.length, 8)
+  eocd.writeUInt16LE(entries.length, 10)
+  eocd.writeUInt32LE(cdSize, 12)
+  eocd.writeUInt32LE(offset, 16)
+  eocd.writeUInt16LE(0, 20)
+  return Buffer.concat([...localParts, ...centralParts, eocd])
+}
+
+const escHtml = (s) =>
+  String(s || '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
+async function handlePublicShare(req, res, url, token) {
+  const params = Object.fromEntries(url.searchParams)
+  if (params.raw === '1') {
+    const share = monitor.consumeFileShare(token, params.code || '')
+    const full = path.join(monitor.filesDir, share.fileId)
+    let size
+    try {
+      size = fs.statSync(full).size
+    } catch {
+      throw new Fault('文件已从磁盘丢失', 404)
+    }
+    res.writeHead(200, {
+      'Content-Type': share.mime || 'application/octet-stream',
+      'Content-Disposition': fileDisposition(share.name, false),
+      'Content-Length': size,
+    })
+    return pipeline(fs.createReadStream(full), res)
+  }
+  const share = monitor.inspectFileShare(token)
+  if (!share) {
+    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' })
+    return res.end(
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>花见 · 分享已失效</title><style>body{font-family:system-ui,sans-serif;background:#fdf7fa;color:#2f2430;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}.card{background:#fff;border:1px solid #f0dbe5;border-radius:18px;padding:28px;max-width:400px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(173,83,124,.1)}</style><div class="card"><h2>🌸 分享链接不存在或已过期</h2><p style="color:#7c6876">请联系分享者重新生成外链。</p></div>',
+    )
+  }
+  const exhausted = share.maxDownloads > 0 && share.downloadCount >= share.maxDownloads
+  const sizeText =
+    share.size < 1024
+      ? share.size + ' B'
+      : share.size < 1048576
+        ? (share.size / 1024).toFixed(1) + ' KB'
+        : (share.size / 1048576).toFixed(2) + ' MB'
+  const remainText = share.maxDownloads > 0 ? `${Math.max(0, share.maxDownloads - share.downloadCount)} / ${share.maxDownloads} 次` : '不限次数'
+  const expireText = new Date(share.expiresAt).toLocaleString('zh-CN', { hour12: false })
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+  res.end(
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>花见文件分享 · ${escHtml(share.name)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:linear-gradient(135deg,#fff6fa,#f4f6ff);color:#2a2230;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px}.card{background:#fff;border:1px solid #efd8e5;border-radius:20px;padding:26px;max-width:420px;width:100%;box-shadow:0 14px 36px rgba(173,83,124,.12)}h1{font-size:18px;margin:0 0 8px;word-break:break-all}.meta{font-size:13px;color:#76667a;line-height:1.8;margin-bottom:18px}.row{display:flex;flex-direction:column;gap:10px}input{padding:11px 13px;border:1px solid #e2d4df;border-radius:10px;font-size:15px}button{padding:12px 16px;border:0;border-radius:12px;background:#d94d85;color:#fff;font-size:15px;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}</style><div class="card"><div style="font-size:13px;color:#c04376;font-weight:600;margin-bottom:6px">🌸 花见文件中转分享</div><h1>${escHtml(share.name)}</h1><div class="meta">大小：${escHtml(sizeText)}<br>剩余次数：${escHtml(remainText)}<br>有效期至：${escHtml(expireText)}</div>${
+      exhausted
+        ? '<button disabled>已达下载次数上限</button>'
+        : `<form class="row" method="GET" action="/s/${escHtml(share.token)}"><input type="hidden" name="raw" value="1">${
+            share.hasCode ? '<input type="text" name="code" required placeholder="请输入提取码" autocomplete="off">' : ''
+          }<button type="submit">下载文件</button></form>`
+    }</div>`,
+  )
+}

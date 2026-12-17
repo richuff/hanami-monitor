@@ -1,6 +1,8 @@
 import os from 'node:os'
 import fs from 'node:fs'
 import http from 'node:http'
+import net from 'node:net'
+import tls from 'node:tls'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -521,4 +523,185 @@ export async function restartHostService(name) {
   } catch (e) {
     throw new Fault('重启服务失败：' + (e.stderr?.trim() || e.message || '权限不足'), 502)
   }
+}
+
+function calcContainerStats(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const cpu = raw.cpu_stats
+  const prev = raw.precpu_stats
+  const mem = raw.memory_stats
+  const diff = cpu?.cpu_usage?.total_usage - prev?.cpu_usage?.total_usage
+  const system = cpu?.system_cpu_usage - prev?.system_cpu_usage
+  const cores = cpu?.online_cpus || cpu?.cpu_usage?.percpu_usage?.length || 1
+  const cache = mem?.stats?.total_inactive_file ?? mem?.stats?.inactive_file ?? mem?.stats?.cache ?? 0
+  const used = mem?.usage == null ? null : mem.usage - (cache <= mem.usage ? cache : 0)
+  return {
+    cpuPercent: diff >= 0 && system > 0 ? round((diff / system) * cores * 100) : null,
+    memUsed: used,
+    memLimit: mem?.limit ?? null,
+    memPercent: used != null && mem?.limit ? clamp((used / mem.limit) * 100) : null,
+  }
+}
+
+export async function dockerAllStats(socket, ids = []) {
+  const valid = ids.filter((id) => /^[0-9a-f]{64}$/.test(id)).slice(0, 40)
+  const out = {}
+  const concurrency = 6
+  for (let i = 0; i < valid.length; i += concurrency) {
+    const chunk = valid.slice(i, i + concurrency)
+    await Promise.all(
+      chunk.map(async (id) => {
+        try {
+          const raw = await Promise.race([
+            dockerRequest(socket, `/containers/${id}/stats?stream=false`),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2500)),
+          ])
+          const parsed = calcContainerStats(raw)
+          if (parsed) out[id] = parsed
+        } catch {}
+      }),
+    )
+  }
+  return out
+}
+
+export async function dockerExecCommand(socket, id, cmd, workdir = '/') {
+  if (!/^[0-9a-f]{64}$/.test(id)) throw new Fault('无效的容器 ID', 400)
+  const command = String(cmd || '').trim()
+  if (!command) throw new Fault('请输入要执行的命令', 400)
+  if (command.length > 4000) throw new Fault('命令过长', 400)
+  const dir = normalizeContainerPath(workdir || '/')
+  const created = await dockerRequest(socket, `/containers/${id}/exec`, 'POST', false, {
+    AttachStdout: true,
+    AttachStderr: true,
+    Tty: false,
+    WorkingDir: dir,
+    Cmd: ['/bin/sh', '-c', command],
+  })
+  if (!created?.Id) throw new Fault('无法在容器中创建执行会话', 502)
+  const raw = await dockerRequest(socket, `/exec/${created.Id}/start`, 'POST', true, {
+    Detach: false,
+    Tty: false,
+  })
+  const status = await dockerRequest(socket, `/exec/${created.Id}/json`)
+  let text = decodeLogs(raw)
+  const maxBytes = 128 * 1024
+  let truncated = false
+  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+    text = text.slice(0, maxBytes)
+    truncated = true
+  }
+  return {
+    stdout: text,
+    exitCode: typeof status?.ExitCode === 'number' ? status.ExitCode : 0,
+    workdir: dir,
+    truncated,
+  }
+}
+
+export async function dockerImagesSummary(socket) {
+  const list = await dockerRequest(socket, '/images/json?all=0')
+  let totalSize = 0
+  let danglingCount = 0
+  let danglingSize = 0
+  for (const img of Array.isArray(list) ? list : []) {
+    const size = Number(img.Size) || 0
+    totalSize += size
+    const tags = Array.isArray(img.RepoTags) ? img.RepoTags : []
+    if (!tags.length || (tags.length === 1 && tags[0] === '<none>:<none>')) {
+      danglingCount += 1
+      danglingSize += size
+    }
+  }
+  return {
+    totalCount: Array.isArray(list) ? list.length : 0,
+    totalSize,
+    danglingCount,
+    danglingSize,
+  }
+}
+
+export async function dockerPruneImages(socket) {
+  const filters = encodeURIComponent(JSON.stringify({ dangling: ['true'] }))
+  const res = await dockerRequest(socket, `/images/prune?filters=${filters}`, 'POST')
+  return {
+    deletedCount: Array.isArray(res?.ImagesDeleted) ? res.ImagesDeleted.length : 0,
+    reclaimed: Number(res?.SpaceReclaimed) || 0,
+  }
+}
+
+function probeSingleEndpoint(target) {
+  const host = String(target.host || '').trim()
+  const port = Number(target.port) || 443
+  const useTls = Boolean(target.tls)
+  const start = performance.now()
+  return new Promise((resolve) => {
+    let done = false
+    const finish = (patch) => {
+      if (done) return
+      done = true
+      resolve({
+        id: target.id || `${host}:${port}`,
+        name: target.name || `${host}:${port}`,
+        host,
+        port,
+        tls: useTls,
+        checkedAt: Date.now(),
+        latencyMs: Math.round(performance.now() - start),
+        ...patch,
+      })
+    }
+    if (!host || port < 1 || port > 65535) {
+      return finish({ ok: false, error: '无效主机或端口' })
+    }
+    const timer = setTimeout(() => {
+      try {
+        sock.destroy()
+      } catch {}
+      finish({ ok: false, error: '连接超时' })
+    }, 5000)
+    const sock = useTls
+      ? tls.connect({
+          host,
+          port,
+          servername: net.isIP(host) ? undefined : host,
+          rejectUnauthorized: false,
+          timeout: 5000,
+        })
+      : net.connect({ host, port, timeout: 5000 })
+    sock.once(useTls ? 'secureConnect' : 'connect', () => {
+      clearTimeout(timer)
+      if (!useTls) {
+        sock.end()
+        return finish({ ok: true })
+      }
+      const cert = sock.getPeerCertificate()
+      const authorized = Boolean(sock.authorized)
+      const authError = sock.authorizationError ? String(sock.authorizationError) : ''
+      sock.end()
+      if (!cert || !cert.valid_to) {
+        return finish({ ok: true, authorized, error: '未返回有效证书' })
+      }
+      const validToMs = Date.parse(cert.valid_to)
+      const daysLeft = Number.isFinite(validToMs) ? Math.floor((validToMs - Date.now()) / 86400000) : null
+      finish({
+        ok: daysLeft == null ? true : daysLeft > 0,
+        authorized,
+        authError,
+        subject: cert.subject?.CN || '',
+        issuer: cert.issuer?.O || cert.issuer?.CN || '',
+        validTo: Number.isFinite(validToMs) ? validToMs : null,
+        daysLeft,
+      })
+    })
+    sock.once('error', (err) => {
+      clearTimeout(timer)
+      finish({ ok: false, error: err?.message || '连接失败' })
+    })
+  })
+}
+
+export async function probeEndpoints(targets = []) {
+  const valid = (Array.isArray(targets) ? targets : []).slice(0, 30)
+  return Promise.all(valid.map(probeSingleEndpoint))
 }

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import { createAlerts } from './alerts.js'
 import {
   resourceProbe,
@@ -11,6 +11,11 @@ import {
   nodeReport,
   dockerAction,
   dockerDetail,
+  dockerExecCommand,
+  dockerImagesSummary,
+  dockerPruneImages,
+  dockerAllStats,
+  probeEndpoints,
   isProtected,
 } from './probes.js'
 import { Fault, probeURL, metadata, collectLight, collectRemote, normalize, vault } from './protocol.js'
@@ -78,6 +83,10 @@ export function createMonitor({
   addColumn('points', 'swap', 'REAL')
   addColumn('clipboard', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
   db.exec('CREATE INDEX IF NOT EXISTS by_clip_order ON clipboard(pinned DESC, time DESC, id DESC);')
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS file_shares (token TEXT PRIMARY KEY,fileId TEXT NOT NULL,expiresAt INTEGER NOT NULL,maxDownloads INTEGER NOT NULL DEFAULT 0,downloadCount INTEGER NOT NULL DEFAULT 0,codeHash TEXT NOT NULL DEFAULT \'\',createdAt INTEGER NOT NULL);',
+  )
+  db.exec('CREATE INDEX IF NOT EXISTS by_share_file ON file_shares(fileId, createdAt DESC);')
   {
     const seenClip = new Set()
     for (const row of all('SELECT id,content FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC')) {
@@ -124,6 +133,7 @@ export function createMonitor({
   function prune() {
     notifier.prune()
     run('DELETE FROM sessions WHERE expires<=?', Date.now())
+    run('DELETE FROM file_shares WHERE expiresAt<=?', Date.now())
     run('DELETE FROM points WHERE time<?', Date.now() - pointLimit)
     run('DELETE FROM events WHERE id<=(SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET 1000)')
     run(
@@ -508,9 +518,100 @@ export function createMonitor({
   function removeFile(id) {
     const row = file(id)
     if (!row) return null
+    run('DELETE FROM file_shares WHERE fileId=?', id)
     run('DELETE FROM files WHERE id=?', id)
     event('已删除中转文件 · ' + row.name + ' · ' + row.size + ' 字节')
     return row
+  }
+  const hashShareCode = (code) =>
+    code ? createHash('sha256').update('hanami-share:' + String(code)).digest('hex') : ''
+  function createFileShare(fileId, { ttlHours = 24, maxDownloads = 0, code = '' } = {}) {
+    const item = file(fileId)
+    if (!item) throw new Fault('文件不存在', 404)
+    const hours = Math.max(0.5, Math.min(24 * 30, Number(ttlHours) || 24))
+    const maxDl = Math.max(0, Math.min(1000, Math.floor(Number(maxDownloads) || 0)))
+    const cleanCode = String(code || '').trim().slice(0, 24)
+    const token = randomBytes(9).toString('base64url')
+    const now = Date.now()
+    const expiresAt = now + Math.round(hours * 3600 * 1000)
+    run(
+      'INSERT INTO file_shares(token,fileId,expiresAt,maxDownloads,downloadCount,codeHash,createdAt) VALUES(?,?,?,?,0,?,?)',
+      token,
+      fileId,
+      expiresAt,
+      maxDl,
+      hashShareCode(cleanCode),
+      now,
+    )
+    event('已生成文件分享外链 · ' + item.name)
+    return {
+      token,
+      fileId,
+      expiresAt,
+      maxDownloads: maxDl,
+      downloadCount: 0,
+      hasCode: !!cleanCode,
+      createdAt: now,
+    }
+  }
+  function listFileShares(fileId) {
+    const now = Date.now()
+    run('DELETE FROM file_shares WHERE expiresAt<=?', now)
+    return all(
+      'SELECT token,fileId,expiresAt,maxDownloads,downloadCount,codeHash,createdAt FROM file_shares WHERE fileId=? ORDER BY createdAt DESC',
+      fileId,
+    ).map((r) => ({
+      token: r.token,
+      fileId: r.fileId,
+      expiresAt: r.expiresAt,
+      maxDownloads: r.maxDownloads,
+      downloadCount: r.downloadCount,
+      hasCode: !!r.codeHash,
+      createdAt: r.createdAt,
+    }))
+  }
+  function deleteFileShare(token) {
+    if (!/^[A-Za-z0-9_-]{8,32}$/.test(token)) return false
+    const res = run('DELETE FROM file_shares WHERE token=?', token)
+    return Number(res?.changes || 0) > 0
+  }
+  function inspectFileShare(token) {
+    if (!/^[A-Za-z0-9_-]{8,32}$/.test(token)) return null
+    const row = one(
+      'SELECT s.token,s.fileId,s.expiresAt,s.maxDownloads,s.downloadCount,s.codeHash,s.createdAt,f.name,f.size,f.mime FROM file_shares s JOIN files f ON f.id=s.fileId WHERE s.token=?',
+      token,
+    )
+    if (!row) return null
+    if (row.expiresAt <= Date.now()) {
+      run('DELETE FROM file_shares WHERE token=?', token)
+      return null
+    }
+    return {
+      token: row.token,
+      fileId: row.fileId,
+      expiresAt: row.expiresAt,
+      maxDownloads: row.maxDownloads,
+      downloadCount: row.downloadCount,
+      hasCode: !!row.codeHash,
+      codeHash: row.codeHash,
+      createdAt: row.createdAt,
+      name: row.name,
+      size: row.size,
+      mime: row.mime,
+    }
+  }
+  function consumeFileShare(token, code = '') {
+    const share = inspectFileShare(token)
+    if (!share) throw new Fault('分享链接不存在或已过期', 404)
+    if (share.maxDownloads > 0 && share.downloadCount >= share.maxDownloads)
+      throw new Fault('该分享链接已达到最大下载次数', 410)
+    if (share.hasCode) {
+      if (!code || hashShareCode(String(code).trim()) !== share.codeHash) {
+        throw new Fault('提取码错误', 403)
+      }
+    }
+    run('UPDATE file_shares SET downloadCount=downloadCount+1 WHERE token=?', token)
+    return share
   }
   function clips(query = '') {
     const terms = String(query || '')
@@ -593,6 +694,7 @@ export function createMonitor({
     const cutoff = Date.now() - d * 86400000
     const rows = all('SELECT id,name FROM files WHERE time < ?', cutoff)
     if (rows.length) {
+      for (const r of rows) run('DELETE FROM file_shares WHERE fileId=?', r.id)
       run('DELETE FROM files WHERE time < ?', cutoff)
       event(`已清理 ${d} 天前中转文件 · ${rows.length} 个`)
     }
@@ -795,6 +897,76 @@ export function createMonitor({
       throw err instanceof Fault ? err : new Fault('Docker 查询失败，请检查本机套接字和访问权限', 502)
     }
   }
+  async function execContainer(id, cmd, workdir = '/') {
+    if (!allowControl) throw new Fault('容器操作未启用，无法执行终端命令', 403)
+    const result = await dockerExecCommand(socket, id, cmd, workdir)
+    event('Docker 终端执行 · ' + id.slice(0, 12) + ' · ' + String(cmd).trim().slice(0, 60))
+    return result
+  }
+  async function dockerImages() {
+    try {
+      return await dockerImagesSummary(socket)
+    } catch (err) {
+      throw err instanceof Fault ? err : new Fault('读取镜像信息失败', 502)
+    }
+  }
+  async function pruneDockerImages() {
+    if (!allowControl) throw new Fault('容器操作未启用，无法清理镜像', 403)
+    const result = await dockerPruneImages(socket)
+    event(`Docker 镜像清理 · 删除 ${result.deletedCount} 个悬空镜像 · 释放 ${result.reclaimed} 字节`)
+    return result
+  }
+  async function dockerStatsBatch(ids) {
+    return dockerAllStats(socket, ids)
+  }
+  const defaultEndpoints = [
+    { id: 'richuff-https', name: '花见主站 HTTPS', host: 'richuff.top', port: 443, tls: true },
+    { id: 'clash-https', name: 'Traffic Server HTTPS', host: 'clash.richuff.top', port: 443, tls: true },
+    { id: 'hanami-3000', name: '花见直连端口', host: '106.52.177.138', port: 3000, tls: false },
+    { id: 'traffic-7900', name: 'Traffic 直连端口', host: '106.52.177.138', port: 7900, tls: false },
+  ]
+  function getEndpoints() {
+    const raw = one('SELECT value FROM config WHERE key=?', 'endpoints')?.value
+    if (!raw) return defaultEndpoints
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : defaultEndpoints
+    } catch {
+      return defaultEndpoints
+    }
+  }
+  function saveEndpoints(list) {
+    if (!Array.isArray(list) || list.length > 30) throw new Fault('巡检目标列表无效（最多 30 条）', 400)
+    const clean = list
+      .map((item, idx) => ({
+        id: String(item.id || `ep-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || `ep-${idx + 1}`,
+        name: String(item.name || '').trim().slice(0, 40) || String(item.host || '').trim().slice(0, 40),
+        host: String(item.host || '').trim().slice(0, 120),
+        port: Math.max(1, Math.min(65535, Math.floor(Number(item.port) || 443))),
+        tls: Boolean(item.tls),
+      }))
+      .filter((item) => item.host && !/[\s/\\]/.test(item.host))
+    run('INSERT OR REPLACE INTO config VALUES(?,?)', 'endpoints', json(clean))
+    event('已更新 SSL 与端口巡检目标 · ' + clean.length + ' 项')
+    return clean
+  }
+  let cachedEndpointResults = []
+  async function runEndpointProbes(force = false) {
+    const targets = getEndpoints()
+    if (!force && cachedEndpointResults.length === targets.length) {
+      return { targets, results: cachedEndpointResults }
+    }
+    const results = await probeEndpoints(targets)
+    cachedEndpointResults = results
+    for (const r of results) {
+      if (r.tls && typeof r.daysLeft === 'number' && r.daysLeft <= 14) {
+        event(`SSL 证书即将过期 · ${r.name} (${r.host}:${r.port}) 剩余 ${r.daysLeft} 天`, 'warn')
+      } else if (!r.ok && force) {
+        event(`端口巡检异常 · ${r.name} (${r.host}:${r.port}) · ${r.error || '不可达'}`, 'warn')
+      }
+    }
+    return { targets, results }
+  }
 
   function records(
     { id, status, page = 1, trigger, hours, q },
@@ -968,8 +1140,10 @@ export function createMonitor({
       ),
       setInterval(safely(prune), 300000),
       setInterval(safely(() => runAutoBackup(false)), 6 * 3600 * 1000),
+      setInterval(safely(() => runEndpointProbes(true)), 30 * 60 * 1000),
     )
     timers.push(setTimeout(safely(() => runAutoBackup(false)), 15000))
+    timers.push(setTimeout(safely(() => runEndpointProbes(true)), 5000))
   }
   async function close() {
     timers.forEach(clearTimeout)
@@ -1047,6 +1221,18 @@ export function createMonitor({
     boardEvent: event,
     control,
     inspect,
+    execContainer,
+    dockerImages,
+    pruneDockerImages,
+    dockerStatsBatch,
+    getEndpoints,
+    saveEndpoints,
+    runEndpointProbes,
+    createFileShare,
+    listFileShares,
+    deleteFileShare,
+    inspectFileShare,
+    consumeFileShare,
     sample,
   }
 }
