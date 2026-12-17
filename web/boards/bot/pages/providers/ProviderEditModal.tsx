@@ -318,8 +318,8 @@ export function ProviderEditModal({
         </div>
       }
       footer={
-        <div className="w-full flex items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 font-mono truncate max-w-[260px]">
+        <div className="w-full flex items-center justify-between gap-3 bot-provider-modal-foot">
+          <div className="text-xs text-slate-500 font-mono truncate max-w-[260px] bot-provider-modal-foot__model">
             {primaryModel ? (
               <span className="text-brand-700 font-medium">{uiText("主模型:")} {primaryModel}</span>
             ) : (

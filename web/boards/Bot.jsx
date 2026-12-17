@@ -63,7 +63,7 @@ function BotContent() {
 
   return (
     <>
-      <div className="bot-toolbar" ref={toolbarRef} role="group" aria-label={uiText('AI Bot 工具栏')}>
+      <div className="bot-toolbar bot-toolbar--ai" ref={toolbarRef} role="group" aria-label={uiText('AI Bot 工具栏')}>
         <div className="bot-tools">
           <div className="bot-section">
             <LayoutGrid size={17} aria-hidden />
@@ -100,13 +100,23 @@ function BotContent() {
             >
               <RefreshCw size={15} aria-hidden />
             </RuiButton>
-            <RuiButton variant="ghost" onClick={s.openLogsModal}>
+            <RuiButton
+              variant="ghost"
+              title={uiText('实时日志')}
+              aria-label={uiText('实时日志')}
+              onClick={s.openLogsModal}
+            >
               <ScrollText size={15} aria-hidden />
-              {uiText('实时日志')}
+              <span className="bot-action-label">{uiText('实时日志')}</span>
             </RuiButton>
-            <RuiButton variant="ghost" onClick={s.openBackupModal}>
+            <RuiButton
+              variant="ghost"
+              title={uiText('备份与恢复')}
+              aria-label={uiText('备份与恢复')}
+              onClick={s.openBackupModal}
+            >
               <ArchiveRestore size={15} aria-hidden />
-              {uiText('备份与恢复')}
+              <span className="bot-action-label">{uiText('备份与恢复')}</span>
             </RuiButton>
           </div>
         </div>

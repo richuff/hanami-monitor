@@ -45,7 +45,7 @@ export default function HostsPage({ active, data, store }) {
             ))}
           </div>
           <span id="export-hosts">
-            <Button label="导出 CSV" variant="ghost" size="sm" icon="download" onClick={() => exportHosts(store)} />
+            <Button label="导出 CSV" aria-label="导出 CSV" title="导出 CSV" className="m-icon-btn" variant="ghost" size="sm" icon="download" onClick={() => exportHosts(store)} />
           </span>
         </div>
       </div>
@@ -61,6 +61,7 @@ export default function HostsPage({ active, data, store }) {
               columns={[
                 {
                   title: "域名",
+                  m: "title",
                   titleOf: (r) => r.host,
                   render: (r) => {
                     const share = ((r.up || 0) + (r.down || 0)) / totalAll;
@@ -72,12 +73,13 @@ export default function HostsPage({ active, data, store }) {
                     );
                   },
                 },
-                { title: "下行", align: "right", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
-                { title: "上行", align: "right", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
-                { title: "进程数", align: "right", sortValue: (r) => r.procs || 0, render: (r) => r.procs || 0 },
+                { title: "下行", mLabel: "↓", align: "right", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
+                { title: "上行", mLabel: "↑", align: "right", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
+                { title: "进程数", mLabel: "进程", align: "right", sortValue: (r) => r.procs || 0, render: (r) => r.procs || 0 },
                 { title: "连接", align: "right", sortValue: (r) => r.hits || 0, render: (r) => Number(r.hits || 0).toLocaleString("en-US") },
-                { title: "占比", sortValue: (r) => (r.up || 0) + (r.down || 0), render: (r) => <Progress percent={Math.min(100, ((r.up || 0) + (r.down || 0)) / max * 100)} className="bar-mini" /> },
+                { title: "占比", m: "hide", sortValue: (r) => (r.up || 0) + (r.down || 0), render: (r) => <Progress percent={Math.min(100, ((r.up || 0) + (r.down || 0)) / max * 100)} className="bar-mini" /> },
               ]}
+              mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>}
               rows={rows.map((r, i) => ({ ...r, __key: i }))}
               sortState={headSort}
               onSortChange={setHeadSort}

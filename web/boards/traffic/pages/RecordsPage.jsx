@@ -16,7 +16,7 @@ export default function RecordsPage({ active, store, onInspect }) {
         </div>
         <div className="panel-head-tools">
           <span id="export-records">
-            <Button label="导出 CSV" variant="ghost" size="sm" icon="download" onClick={() => exportRecords(store)} />
+            <Button label="导出 CSV" aria-label="导出 CSV" title="导出 CSV" className="m-icon-btn" variant="ghost" size="sm" icon="download" onClick={() => exportRecords(store)} />
           </span>
         </div>
       </div>
@@ -32,11 +32,12 @@ export default function RecordsPage({ active, store, onInspect }) {
             <DataTable
               compact
               columns={[
-                { title: "日期", width: "98px", sortValue: (r) => r.day || "", render: (r) => <span className="cell-mono dim">{r.day}</span> },
-                { title: "进程", width: "126px", titleOf: (r) => r.proc, render: (r) => <span className="cell-name">{r.proc}</span> },
-                { title: "域名", width: "168px", titleOf: (r) => r.host, render: (r) => <span className="cell-name" title={r.host}>{r.host}</span> },
+                { title: "日期", m: "hide", width: "98px", sortValue: (r) => r.day || "", render: (r) => <span className="cell-mono dim">{r.day}</span> },
+                { title: "进程", m: "title", width: "126px", titleOf: (r) => r.proc, render: (r) => <span className="cell-name">{r.proc}</span> },
+                { title: "域名", m: "title", width: "168px", titleOf: (r) => r.host, render: (r) => <span className="cell-name" title={r.host}>{r.host}</span> },
                 {
                   title: "出口",
+                  mLabel: false,
                   width: "144px",
                   titleOf: (r) => (isDirect(r.proxy) ? "DIRECT（直连）" : r.proxy),
                   render: (r) => {
@@ -54,6 +55,7 @@ export default function RecordsPage({ active, store, onInspect }) {
                 },
                 {
                   title: "规则",
+                  m: "hide",
                   width: "214px",
                   titleOf: (r) => (r.rule_payload ? `${r.rule}/${r.rule_payload}` : (r.rule || "Match")),
                   render: (r) => {
@@ -72,12 +74,13 @@ export default function RecordsPage({ active, store, onInspect }) {
                     );
                   },
                 },
-                { title: "下行", align: "right", width: "74px", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
-                { title: "上行", align: "right", width: "74px", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
-                { title: "次数", align: "right", width: "54px", sortValue: (r) => r.hits || 0, render: (r) => Number(r.hits || 0).toLocaleString("en-US") },
-                { title: "最后活动", align: "right", width: "68px", sortValue: (r) => r.last_seen || 0, render: (r) => <span className="cell-mono dim">{r.last_seen ? fmtTime(r.last_seen) : "—"}</span> },
+                { title: "下行", m: "hide", align: "right", width: "74px", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
+                { title: "上行", m: "hide", align: "right", width: "74px", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
+                { title: "次数", mLabel: "次", align: "right", width: "54px", sortValue: (r) => r.hits || 0, render: (r) => Number(r.hits || 0).toLocaleString("en-US") },
+                { title: "最后活动", mLabel: false, align: "right", width: "68px", sortValue: (r) => r.last_seen || 0, render: (r) => <span className="cell-mono dim">{r.last_seen ? fmtTime(r.last_seen) : "—"}</span> },
                 {
                   title: "排查",
+                  m: "action",
                   width: "64px",
                   render: (r) => (
                     <button
@@ -92,6 +95,7 @@ export default function RecordsPage({ active, store, onInspect }) {
                 },
               ]}
               rows={rows.map((r, i) => ({ ...r, __key: i }))}
+              mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>}
             />
           )}
         </div>

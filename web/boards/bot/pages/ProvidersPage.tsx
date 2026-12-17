@@ -148,7 +148,7 @@ export function ProvidersPage(): React.ReactElement {
                 {uiText("统一管理多供应商端点与多 API Key 轮换，支持全失败自动切 Key / 自动跨供应商故障转移与实时热重载。")}
               </p>
             </div>
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-2 flex-wrap shrink-0 bot-mobile-grid-2">
               <RuiButton
                 variant="secondary"
                 size="md"
@@ -174,7 +174,7 @@ export function ProvidersPage(): React.ReactElement {
                     <span className="font-bold text-slate-900 text-sm sm:text-base">
                       {state.activeProvider.name}
                     </span>
-                    <RuiTag variant="neutral" className="font-mono">
+                    <RuiTag variant="neutral" className="font-mono bot-mobile-hide">
                       {state.activeProvider.id}
                     </RuiTag>
                     {(state.activeProvider.api_key_count || 0) > 1 && (
@@ -184,7 +184,7 @@ export function ProvidersPage(): React.ReactElement {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-mono">
-                    <span className="truncate">
+                    <span className="truncate bot-mobile-hide">
                       <span className="font-sans font-medium text-slate-500 mr-1">Base URL:</span>
                       {state.activeProvider.base_url}
                     </span>
@@ -208,12 +208,12 @@ export function ProvidersPage(): React.ReactElement {
                 </div>
 
                 {/* Quick Primary Model Switcher */}
-                <div className="flex items-center gap-2 bg-white/95 p-2 rounded-xl border border-brand-200/80 shadow-xs shrink-0">
-                  <span className="text-xs text-slate-600 font-semibold whitespace-nowrap flex items-center gap-1.5 pl-1">
+                <div className="flex items-center gap-2 bg-white/95 p-2 rounded-xl border border-brand-200/80 shadow-xs shrink-0 bot-provider-switcher">
+                  <span className="text-xs text-slate-600 font-semibold whitespace-nowrap flex items-center gap-1.5 pl-1 bot-mobile-hide">
                     <RuiIcon name="sparkles" size={13} className="text-amber-500" />
                     {uiText("主模型:")}
                   </span>
-                  <div className="min-w-[190px] max-w-[260px]">
+                  <div className="min-w-[190px] max-w-[260px] bot-provider-switcher__select">
                     <RuiSelect
                       fullWidth
                       searchable="auto"
@@ -323,7 +323,7 @@ export function ProvidersPage(): React.ReactElement {
                           {!prov.enabled && <RuiBadge variant="neutral">{uiText("已停用")}</RuiBadge>}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <span className="text-xs font-mono text-slate-500">ID: {prov.id}</span>
+                          <span className="text-xs font-mono text-slate-500 bot-mobile-hide">ID: {prov.id}</span>
                           <RuiTag variant="neutral" className="font-mono">
                             {prov.provider_type}
                           </RuiTag>
@@ -356,7 +356,7 @@ export function ProvidersPage(): React.ReactElement {
                     </div>
 
                     {/* Recessed URL & Key Metadata */}
-                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-xs space-y-1.5 font-mono">
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-xs space-y-1.5 font-mono bot-mobile-hide">
                       <div
                         className="text-slate-600 truncate flex items-center gap-1.5"
                         data-rui-tooltip={prov.base_url}
@@ -393,12 +393,12 @@ export function ProvidersPage(): React.ReactElement {
                           {prov.primary_model || uiText("未设定")}
                         </RuiTag>
                         {(prov.fallback_models || []).slice(0, 2).map((fb) => (
-                          <RuiTag key={fb} variant="neutral" className="font-mono">
+                          <RuiTag key={fb} variant="neutral" className="font-mono bot-mobile-hide">
                             {fb}
                           </RuiTag>
                         ))}
                         {(prov.fallback_models || []).length > 2 && (
-                          <span className="text-xs text-slate-500 font-medium">
+                          <span className="text-xs text-slate-500 font-medium bot-mobile-hide">
                             +{(prov.fallback_models || []).length - 2}
                           </span>
                         )}
@@ -411,7 +411,7 @@ export function ProvidersPage(): React.ReactElement {
                   </div>
 
                   {/* Card Action Footer */}
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5 flex-wrap">
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5 flex-wrap bot-provider-foot">
                     <div className="flex items-center gap-1.5">
                       <RuiButton
                         variant="secondary"
@@ -421,7 +421,7 @@ export function ProvidersPage(): React.ReactElement {
                         tooltip={uiText("测试连接延迟")}
                         onClick={() => scope.pingProvider(prov)}
                       >
-                        {isPinging ? uiText("测试中") : uiText("测通")}
+                        <span className="bot-mobile-hide">{isPinging ? uiText("测试中") : uiText("测通")}</span>
                       </RuiButton>
                       <RuiButton
                         variant="secondary"
@@ -431,7 +431,7 @@ export function ProvidersPage(): React.ReactElement {
                         tooltip={uiText("从远端拉取最新模型列表")}
                         onClick={() => scope.fetchModelsForProvider(prov)}
                       >
-                        {isFetching ? uiText("拉取中") : uiText("拉取")}
+                        <span className="bot-mobile-hide">{isFetching ? uiText("拉取中") : uiText("拉取")}</span>
                       </RuiButton>
                       <RuiButton
                         variant="soft"

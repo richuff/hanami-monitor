@@ -192,7 +192,7 @@ export default function ChainPage({ active, data, store, onInspect }) {
         </div>
       </div>
       <div className="rui-card__body panel-body chain-body">
-        <div className="flow-stage" id="chain-list">
+        <div className={"flow-stage" + (rows.length ? " has-rows" : "")} id="chain-list">
           {!rows.length ? (
             <Empty
               description={filtered
@@ -291,6 +291,7 @@ export default function ChainPage({ active, data, store, onInspect }) {
                 columns={[
                   {
                     title: "进程 → 域名",
+                    m: "title",
                     titleOf: (r) => `${r.proc} → ${r.host}`,
                     render: (r) => {
                       const direct = isDirect(r.proxy);
@@ -308,6 +309,7 @@ export default function ChainPage({ active, data, store, onInspect }) {
                   },
                   {
                     title: "规则",
+                    m: "hide",
                     width: "148px",
                     titleOf: (r) => (r.rulePayload ? `${r.rule}/${r.rulePayload}` : (r.rule || "Match")),
                     render: (r) => {
@@ -327,6 +329,7 @@ export default function ChainPage({ active, data, store, onInspect }) {
                   },
                   {
                     title: "出口",
+                    mLabel: false,
                     width: "112px",
                     titleOf: (r) => (isDirect(r.proxy) ? "直连" : r.proxy),
                     render: (r) => {
@@ -335,12 +338,13 @@ export default function ChainPage({ active, data, store, onInspect }) {
                       return <span className={"cell-mono " + (direct ? "dim" : "is-accent")}>{sp.main}</span>;
                     },
                   },
-                  { title: "下行", align: "right", width: "84px", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
-                  { title: "上行", align: "right", width: "84px", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
+                  { title: "下行", m: "hide", align: "right", width: "84px", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
+                  { title: "上行", m: "hide", align: "right", width: "84px", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
                   { title: "连接", align: "right", width: "48px", sortValue: (r) => r.count || 0, render: (r) => r.count },
-                  { title: "持续", align: "right", width: "56px", sortValue: (r) => r.dur || 0, render: (r) => <span className="cell-mono dim">{fmtDur(r.dur)}</span> },
+                  { title: "持续", mLabel: false, align: "right", width: "56px", sortValue: (r) => r.dur || 0, render: (r) => <span className="cell-mono dim">{fmtDur(r.dur)}</span> },
                   ...(!isServer ? [{
                     title: "操作",
+                    m: "action",
                     align: "right",
                     width: "72px",
                     sortable: false,
@@ -363,6 +367,7 @@ export default function ChainPage({ active, data, store, onInspect }) {
                   }] : []),
                 ]}
                 rows={grouped.map((g, i) => ({ ...g, __key: i }))}
+                mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>}
                 rowClick={(r) => ({
                   title: `点击按 ${r.host} 筛选`,
                   onClick: () => store.setFilters({ q: r.host }),

@@ -261,6 +261,7 @@ function GroupedNodes({ nodes, activeSet, onDetail }) {
 const flatNodeColumns = (onDetail) => [
   {
     title: "节点名",
+    m: "title",
     titleOf: (r) => r.name,
     render: (r) => (
       <span className="cell-with-dot">
@@ -269,11 +270,12 @@ const flatNodeColumns = (onDetail) => [
       </span>
     ),
   },
-  { title: "地区", width: "92px", sortValue: (r) => detectRegion(r.name).label, render: (r) => { const rg = detectRegion(r.name); return `${rg.flag} ${rg.label}`; } },
-  { title: "类型", width: "110px", sortValue: (r) => r.type || "", render: (r) => <span className="cell-tag">{r.type}</span> },
-  { title: "状态", width: "76px", sortValue: (r) => (r.alive ? 1 : 0), render: (r) => <span className={"cell-tag " + (r.alive ? "is-ok" : "is-err")}>{r.alive ? "正常" : "失效"}</span> },
+  { title: "地区", mLabel: false, width: "92px", sortValue: (r) => detectRegion(r.name).label, render: (r) => { const rg = detectRegion(r.name); return `${rg.flag} ${rg.label}`; } },
+  { title: "类型", mLabel: false, width: "110px", sortValue: (r) => r.type || "", render: (r) => <span className="cell-tag">{r.type}</span> },
+  { title: "状态", m: "hide", width: "76px", sortValue: (r) => (r.alive ? 1 : 0), render: (r) => <span className={"cell-tag " + (r.alive ? "is-ok" : "is-err")}>{r.alive ? "正常" : "失效"}</span> },
   {
     title: "延迟",
+    m: "value",
     align: "right",
     width: "88px",
     sortValue: (r) => {
@@ -287,6 +289,7 @@ const flatNodeColumns = (onDetail) => [
   },
   {
     title: "供应商",
+    m: "hide",
     width: "120px",
     titleOf: (r) => r.provider || "",
     render: (r) => <span className="dim">{r.provider || "—"}</span>,
@@ -1381,7 +1384,7 @@ export default function ClashPage({ active, store }) {
                 </button>
               ))}
             </div>
-            <Button label="刷新" variant="ghost" size="sm" icon="refresh-cw" onClick={reload} />
+            <Button label="刷新" variant="ghost" size="sm" icon="refresh-cw" className="clash-reload" aria-label="刷新" title="刷新" onClick={reload} />
           </div>
         </div>
 
@@ -1586,16 +1589,18 @@ export default function ClashPage({ active, store }) {
                     <DataTable
                       compact
                       columns={[
-                        { title: "#", align: "right", width: "48px", sortable: false, render: (_r, i) => <span className="cell-mono dim">{i + 1}</span> },
+                        { title: "#", m: "hide", align: "right", width: "48px", sortable: false, render: (_r, i) => <span className="cell-mono dim">{i + 1}</span> },
                         {
                           title: "类型",
+                          m: "title",
                           width: "136px",
                           sortValue: (r) => r.type || "",
                           render: (r) => <span className={"sig-tag " + (/^match$/i.test(r.type || "") ? "is-muted" : "is-rule")}>{r.type}</span>,
                         },
-                        { title: "匹配内容", titleOf: (r) => r.payload || "", render: (r) => <span className="cell-mono">{r.payload || "—"}</span> },
+                        { title: "匹配内容", m: "title", titleOf: (r) => r.payload || "", render: (r) => <span className="cell-mono">{r.payload || "—"}</span> },
                         {
                           title: "出口",
+                          mLabel: false,
                           width: "160px",
                           titleOf: (r) => (isDirect(r.proxy) ? (r.proxy || "DIRECT") : r.proxy),
                           render: (r) => {
@@ -1612,9 +1617,10 @@ export default function ClashPage({ active, store }) {
                           },
                         },
                         { title: "命中", align: "right", width: "76px", sortValue: (r) => r.hit || 0, render: (r) => <span className={"cell-mono " + (r.hit ? "is-ok" : "dim")}>{Number(r.hit || 0).toLocaleString("en-US")}</span> },
-                        { title: "未命中", align: "right", width: "76px", sortValue: (r) => r.miss || 0, render: (r) => <span className="cell-mono dim">{Number(r.miss || 0).toLocaleString("en-US")}</span> },
+                        { title: "未命中", m: "hide", align: "right", width: "76px", sortValue: (r) => r.miss || 0, render: (r) => <span className="cell-mono dim">{Number(r.miss || 0).toLocaleString("en-US")}</span> },
                         {
                           title: "操作",
+                          m: "action",
                           align: "right",
                           width: "76px",
                           sortable: false,
@@ -1656,7 +1662,7 @@ export default function ClashPage({ active, store }) {
           <div className={"clash-view" + (view === "quota" ? "" : " is-hidden")} id="clash-view-quota">
             {quota ? (
               <>
-                <div className="clash-kpis ribbon ribbon--compact">
+                <div className="clash-kpis ribbon ribbon--compact quota-sec--kpis">
                   {(() => {
                     const l = quota.local || {};
                     const today = l.today || {};
@@ -1677,7 +1683,7 @@ export default function ClashPage({ active, store }) {
                   })()}
                 </div>
 
-                <section className="stats-block">
+                <section className="stats-block quota-sec--budget">
                   <div className="stats-block-head">
                     <h4 className="stats-block-title">流量预算 <small>本机代理流量实测消耗；超阈值时进度条变色提醒</small></h4>
                     <Button label="设置预算" variant="ghost" size="sm" onClick={() => setBudgetOpen(true)} />
@@ -1685,17 +1691,17 @@ export default function ClashPage({ active, store }) {
                   <div className="budget-box"><BudgetBars status={budgetStatus} /></div>
                 </section>
 
-                <section className="stats-block">
+                <section className="stats-block quota-sec--local">
                   <h4 className="stats-block-title">本机代理流量消耗</h4>
                   <p className="panel-desc">来自台账数据库，按天聚合的代理流量消耗（不含直连 / 拦截）。</p>
                   <div className="table-wrap">
                     <DataTable
                       compact
                       columns={[
-                        { title: "范围", render: (r) => r.label },
-                        { title: "上行", align: "right", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
-                        { title: "下行", align: "right", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
-                        { title: "合计", align: "right", sortValue: (r) => r.total || 0, render: (r) => <b>{fmtBytes(r.total)}</b> },
+                        { title: "范围", m: "title", render: (r) => r.label },
+                        { title: "上行", mLabel: "↑", align: "right", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
+                        { title: "下行", mLabel: "↓", align: "right", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
+                        { title: "合计", m: "value", align: "right", sortValue: (r) => r.total || 0, render: (r) => <b>{fmtBytes(r.total)}</b> },
                         { title: "命中", align: "right", sortValue: (r) => r.hits || 0, render: (r) => Number(r.hits || 0).toLocaleString("en-US") },
                       ]}
                       rows={(() => {
@@ -1714,7 +1720,7 @@ export default function ClashPage({ active, store }) {
                   </div>
                 </section>
 
-                <section className="stats-block">
+                <section className="stats-block quota-sec--remote">
                   <div className="stats-block-head">
                     <h4 className="stats-block-title">机场订阅余额</h4>
                     <Button label="配置订阅" variant="ghost" size="sm" onClick={() => setSubOpen(true)} />
@@ -1723,7 +1729,7 @@ export default function ClashPage({ active, store }) {
                   <div><QuotaRemote remote={quota.remote} /></div>
                 </section>
 
-                <section className="stats-block">
+                <section className="stats-block quota-sec--checkin">
                   <div className="stats-block-head">
                     <h4 className="stats-block-title">每日签到 <small>iKuuu · 打开流量余额页自动签到</small></h4>
                     <Button label={checkin && checkin.configured ? "签到设置" : "设置签到"} variant="ghost" size="sm" onClick={() => setCheckinOpen(true)} />

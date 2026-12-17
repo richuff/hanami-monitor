@@ -842,13 +842,13 @@ export function DailyStatsPage(): React.ReactElement {
                 </h2>
                 <RuiBadge variant="brand">{uiText("近").trim()} {daysWindow} {uiText("天")}</RuiBadge>
                 {data ? (
-                  <RuiTag variant="neutral">
+                  <RuiTag variant="neutral" className="bot-mobile-hide">
                     {uiText("活跃")} {activeDaysCount}/{dailyRows.length} {uiText("天")}
                     {data.last_updated ? <> · {uiText('已更新于')} {formatUpdatedTime(data.last_updated)}</> : null}
                   </RuiTag>
                 ) : null}
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 bot-mobile-hide">
                 {uiText("实时聚合每日群聊/私聊收发、AI 回复转化、工具与表情包调用、Token 效率及缓存命中趋势")}
               </p>
             </div>
@@ -1433,17 +1433,41 @@ export function DailyStatsPage(): React.ReactElement {
                 </div>
               }
               extra={
-                <span className="text-xs font-mono text-slate-600">
+                <span className="text-xs font-mono text-slate-600 bot-mobile-hide">
                   {uiText("按调用次数与平均耗时排序")}
                 </span>
               }
             >
-              <RuiTable
-                columns={toolColumns}
-                data={toolRows}
-                striped
-                emptyText={uiText("暂无工具调用耗时记录，AI 触发工具或 MCP 后将自动统计")}
-              />
+              <div className="bot-d-only">
+                <RuiTable
+                  columns={toolColumns}
+                  data={toolRows}
+                  striped
+                  emptyText={uiText("暂无工具调用耗时记录，AI 触发工具或 MCP 后将自动统计")}
+                />
+              </div>
+              <div className="bot-m-only bot-m-cards">
+                {toolRows.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-6">
+                    {uiText("暂无工具调用耗时记录，AI 触发工具或 MCP 后将自动统计")}
+                  </p>
+                ) : (
+                  (data?.by_tool ?? []).map((t) => (
+                    <div key={t.tool_name} className="bot-m-card">
+                      <div className="bot-m-card__row1">
+                        <span className="bot-m-card__title font-mono">{t.tool_name}</span>
+                        <span className="bot-m-card__val">{t.avg_latency_ms} ms</span>
+                      </div>
+                      <div className="bot-m-card__row2">
+                        <span>{t.calls.toLocaleString()} {english ? "calls" : "次调用"}</span>
+                        <span className={t.success_rate < 0.99 ? 'text-amber-600 font-semibold' : 'text-emerald-600 font-semibold'}>
+                          {uiText("成功")} {(t.success_rate * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </RuiCard>
           </div>
 
@@ -1477,17 +1501,60 @@ export function DailyStatsPage(): React.ReactElement {
               </div>
             }
           >
-            <RuiTable
-              columns={tableColumns}
-              data={tableRows}
-              striped
-              className="daily-stats-table"
-              emptyText={
-                onlyActiveDays
-                  ? uiText("所选周期内暂无活跃数据，可关闭「仅看有数据日期」查看全部日期")
-                  : uiText("暂无每日统计记录")
-              }
-            />
+            <div className="bot-d-only">
+              <RuiTable
+                columns={tableColumns}
+                data={tableRows}
+                striped
+                className="daily-stats-table"
+                emptyText={
+                  onlyActiveDays
+                    ? uiText("所选周期内暂无活跃数据，可关闭「仅看有数据日期」查看全部日期")
+                    : uiText("暂无每日统计记录")
+                }
+              />
+            </div>
+            <div className="bot-m-only bot-m-cards">
+              {orderedDailyRows.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6">
+                  {onlyActiveDays
+                    ? uiText("所选周期内暂无活跃数据，可关闭「仅看有数据日期」查看全部日期")
+                    : uiText("暂无每日统计记录")}
+                </p>
+              ) : (
+                orderedDailyRows.map((row) => (
+                  <div
+                    key={row.date}
+                    className={
+                      'bot-m-card' +
+                      (row.errors > 0 ? ' is-err' : row.date === todayDate ? ' is-today' : '')
+                    }
+                  >
+                    <div className="bot-m-card__row1">
+                      <span className="bot-m-card__title font-mono">
+                        {row.date}
+                        {row.date === todayDate ? (
+                          <span className="bot-m-pill is-brand">{uiText("今日")}</span>
+                        ) : null}
+                        {row.errors > 0 ? (
+                          <span className="bot-m-pill is-err">⚠ {row.errors}</span>
+                        ) : null}
+                      </span>
+                      <span className="bot-m-card__val">{formatCompact(row.total_tokens)} tok</span>
+                    </div>
+                    <div className="bot-m-card__row2">
+                      <span>
+                        {uiText("消息")} {(row.group_messages + row.private_messages).toLocaleString()} · {uiText("回复")} {row.ai_replies.toLocaleString()}
+                      </span>
+                      <span>
+                        {row.requests.toLocaleString()} {english ? "req" : "次"}
+                        {(row.estimated_cost ?? 0) > 0 ? ` · ${formatCost(row.estimated_cost ?? 0, currency)}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </RuiCard>
         </>
       )}

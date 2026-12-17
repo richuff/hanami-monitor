@@ -62,42 +62,46 @@ function Sec({ title, extra, collapsible = false, defaultOpen = true, children }
 }
 
 const liveColumns = [
-  { title: "目标", render: targetCell, titleOf: (r) => [r.host, r.destIP, r.destPort].filter(Boolean).join(" ") },
-  { title: "协议", render: (r) => [r.network, r.type].filter(Boolean).join("/") || "—" },
+  { title: "目标", m: "title", render: targetCell, titleOf: (r) => [r.host, r.destIP, r.destPort].filter(Boolean).join(" ") },
+  { title: "协议", mLabel: false, render: (r) => [r.network, r.type].filter(Boolean).join("/") || "—" },
   {
     title: "出口",
+    mLabel: false,
     render: (r) => (isDirect(r.proxy) ? "直连" : splitNodeLabel(r.proxy).main),
     titleOf: (r) => (r.chains && r.chains.length ? r.chains.join(" ⇐ ") : r.proxy),
   },
   {
     title: "命中规则",
+    m: "hide",
     render: (r) => r.rule + (r.rulePayload ? ` (${r.rulePayload})` : ""),
     titleOf: (r) => r.rule + (r.rulePayload ? ` ${r.rulePayload}` : ""),
   },
-  { title: "上行", align: "right", sortValue: (r) => r.up || 0, render: (r) => fmtBytes(r.up) },
-  { title: "下行", align: "right", sortValue: (r) => r.down || 0, render: (r) => fmtBytes(r.down) },
-  { title: "持续", align: "right", sortValue: (r) => Date.now() - (Date.parse(r.start) || Date.now()), render: (r) => fmtDuration(Date.now() - (Date.parse(r.start) || Date.now())) },
+  { title: "上行", m: "hide", align: "right", sortValue: (r) => r.up || 0, render: (r) => fmtBytes(r.up) },
+  { title: "下行", m: "hide", align: "right", sortValue: (r) => r.down || 0, render: (r) => fmtBytes(r.down) },
+  { title: "持续", mLabel: false, align: "right", sortValue: (r) => Date.now() - (Date.parse(r.start) || Date.now()), render: (r) => fmtDuration(Date.now() - (Date.parse(r.start) || Date.now())) },
 ];
 
 const historyColumns = [
-  { title: "开始", width: "112px", render: (r) => <span className="cell-mono dim">{r.start ? fmtDate(r.start) + " " + fmtTime(r.start) : "—"}</span> },
-  { title: "目标", render: targetCell, titleOf: (r) => [r.host, r.destIP, r.destPort].filter(Boolean).join(" ") },
-  { title: "协议", width: "92px", render: (r) => [r.network, r.type].filter(Boolean).join("/") || "—" },
+  { title: "开始", mLabel: false, width: "112px", render: (r) => <span className="cell-mono dim">{r.start ? fmtDate(r.start) + " " + fmtTime(r.start) : "—"}</span> },
+  { title: "目标", m: "title", render: targetCell, titleOf: (r) => [r.host, r.destIP, r.destPort].filter(Boolean).join(" ") },
+  { title: "协议", mLabel: false, width: "92px", render: (r) => [r.network, r.type].filter(Boolean).join("/") || "—" },
   {
     title: "出口",
+    mLabel: false,
     width: "120px",
     render: (r) => (isDirect(r.proxy) ? "直连" : splitNodeLabel(r.proxy).main),
     titleOf: (r) => (r.chains && r.chains.length ? r.chains.join(" ⇐ ") : r.proxy),
   },
   {
     title: "命中规则",
+    m: "hide",
     width: "140px",
     render: (r) => r.rule + (r.rulePayload ? ` (${r.rulePayload})` : ""),
     titleOf: (r) => r.rule + (r.rulePayload ? ` ${r.rulePayload}` : ""),
   },
-  { title: "上行", align: "right", width: "70px", sortValue: (r) => r.up || 0, render: (r) => fmtBytes(r.up) },
-  { title: "下行", align: "right", width: "70px", sortValue: (r) => r.down || 0, render: (r) => fmtBytes(r.down) },
-  { title: "持续", align: "right", width: "64px", sortValue: (r) => (r.lastSeen || 0) - (r.start || 0), render: (r) => fmtDuration((r.lastSeen || 0) - (r.start || 0)) },
+  { title: "上行", m: "hide", align: "right", width: "70px", sortValue: (r) => r.up || 0, render: (r) => fmtBytes(r.up) },
+  { title: "下行", m: "hide", align: "right", width: "70px", sortValue: (r) => r.down || 0, render: (r) => fmtBytes(r.down) },
+  { title: "持续", mLabel: false, align: "right", width: "64px", sortValue: (r) => (r.lastSeen || 0) - (r.start || 0), render: (r) => fmtDuration((r.lastSeen || 0) - (r.start || 0)) },
 ];
 
 export default function InspectDrawer({ target, onClose }) {
@@ -165,6 +169,11 @@ export default function InspectDrawer({ target, onClose }) {
       width="1120px"
       className="inspect-modal"
       onClose={onClose}
+      footer={
+        <button type="button" className="rui-btn rui-btn--ghost inspect-m-close" onClick={onClose}>
+          关闭排查
+        </button>
+      }
     >
       {!target ? null : (
         <div className="inspect-body">
@@ -219,7 +228,7 @@ export default function InspectDrawer({ target, onClose }) {
                   <div className="table-wrap">
                     {!conns.live.length
                       ? <Empty description="该组合当前没有活跃连接。" icon="wifi-off" />
-                      : <DataTable compact columns={liveColumns} rows={conns.live.map((r, i) => ({ ...r, __key: i }))} />}
+                      : <DataTable compact columns={liveColumns} rows={conns.live.map((r, i) => ({ ...r, __key: i }))} mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>} />}
                   </div>
                   <p className="panel-desc">仅对此刻仍存活的连接可见；Clash 只提供连接元数据（目标、端口、命中规则、收发字节），HTTPS 内容端到端加密，看不到报文正文。</p>
                 </Sec>
@@ -228,7 +237,7 @@ export default function InspectDrawer({ target, onClose }) {
                   <div className="table-wrap inspect-scroll inspect-scroll--table">
                     {!conns.history.length
                       ? <Empty description="最近 7 天没有该组合的连接明细（只记录传输过数据的连接）。" icon="wifi-off" />
-                      : <DataTable compact columns={historyColumns} rows={conns.history.map((r, i) => ({ ...r, __key: i }))} />}
+                      : <DataTable compact columns={historyColumns} rows={conns.history.map((r, i) => ({ ...r, __key: i }))} mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>} />}
                   </div>
                   <p className="panel-desc">连接关闭后仍可回看具体连到了哪里、传了多少；连接元数据来自内核，不含报文正文。</p>
                 </Sec>

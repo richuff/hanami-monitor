@@ -16,7 +16,7 @@ export default function RoutesPage({ active, data, store }) {
         </div>
         <div className="panel-head-tools">
           <span id="export-routes">
-            <Button label="导出 CSV" variant="ghost" size="sm" icon="download" onClick={() => exportRoutes(store)} />
+            <Button label="导出 CSV" aria-label="导出 CSV" title="导出 CSV" className="m-icon-btn" variant="ghost" size="sm" icon="download" onClick={() => exportRoutes(store)} />
           </span>
         </div>
       </div>
@@ -32,6 +32,7 @@ export default function RoutesPage({ active, data, store }) {
               columns={[
                 {
                   title: "规则",
+                  m: "title",
                   sortValue: (r) => r.rule || "Match",
                   render: (r) => {
                     const name = r.rule || "Match";
@@ -50,11 +51,13 @@ export default function RoutesPage({ active, data, store }) {
                 },
                 {
                   title: "匹配内容",
+                  m: "title",
                   titleOf: (r) => r.rule_payload || "",
                   render: (r) => <span className="cell-mono">{r.rule_payload || "—"}</span>,
                 },
                 {
                   title: "出口",
+                  mLabel: false,
                   titleOf: (r) => (isDirect(r.proxy) ? "DIRECT（直连）" : r.proxy),
                   render: (r) => {
                     const direct = isDirect(r.proxy);
@@ -69,10 +72,11 @@ export default function RoutesPage({ active, data, store }) {
                     );
                   },
                 },
-                { title: "下行", align: "right", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
-                { title: "上行", align: "right", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
+                { title: "下行", mLabel: "↓", align: "right", sortValue: (r) => r.down || 0, render: (r) => <span className="num-down">{fmtBytes(r.down)}</span> },
+                { title: "上行", mLabel: "↑", align: "right", sortValue: (r) => r.up || 0, render: (r) => <span className="num-up">{fmtBytes(r.up)}</span> },
                 { title: "连接", align: "right", sortValue: (r) => r.hits || 0, render: (r) => Number(r.hits || 0).toLocaleString("en-US") },
               ]}
+              mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>}
               rows={rows.map((r, i) => ({ ...r, __key: i }))}
             />
           )}

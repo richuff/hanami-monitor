@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, Empty, Icon, Progress, Select, Timeline } from "./ui.jsx";
+import { Badge, Button, Empty, Icon, Progress, Select, Timeline, useIsMobile } from "./ui.jsx";
 import { Sparkline, sparkLabel } from "./charts.jsx";
 import { fmtBytes, fmtBytesParts, fmtTime, scopeDayLabel, splitNodeLabel } from "../format.js";
 import { TABS } from "../store.js";
@@ -156,12 +156,12 @@ export const Ribbon = memo(function Ribbon({ data, offline }) {
         <div className="readout-value" id="m-active">{k.active || 0}<small>条</small></div>
         <div className="readout-sub mono"><span id="m-procs">{k.procs || 0}</span> 进程 · <span id="m-hosts">{k.hosts || 0}</span> 域名</div>
       </div>
-      <div className="readout">
+      <div className="readout readout--cover">
         <div className="readout-label">采集覆盖率</div>
         <div className={"readout-value is-" + level} id="cover-pct">{pct.toFixed(1)}<small>%</small></div>
         <div className="readout-sub mono">未归因 <span id="k-gap" data-level={level}>{fmtBytes(k.gapTotal || 0)}</span> · <span id="m-hits">{Number(k.hits || 0).toLocaleString("en-US")}</span> 次</div>
       </div>
-      <div className="readout">
+      <div className="readout readout--node">
         <div className="readout-label">当前出口节点</div>
         <div className="readout-value readout-value--text" id="ribbon-node" title={s.node || ""}>{node.main || "—"}</div>
         <div className="readout-sub mono" id="ribbon-node-sub" title={s.error || s.node || ""}>{subParts.join(" · ")}</div>
@@ -172,6 +172,7 @@ export const Ribbon = memo(function Ribbon({ data, offline }) {
 
 export function FilterBar({ store }) {
   const { q, exit, rule, day, data, offline } = store;
+  const isMobile = useIsMobile();
   const [search, setSearch] = useState(q);
   const timerRef = useRef(0);
   const setFiltersRef = useRef(store.setFilters);
@@ -200,16 +201,18 @@ export function FilterBar({ store }) {
     const allDays = lastData.days || [];
     const todayRow = allDays.find((x) => x.day === today);
     const todayBytes = todayRow ? (todayRow.up || 0) + (todayRow.down || 0) : 0;
-    const todayLabel = today ? `今天（${today}）` + (todayBytes ? ` · ${fmtBytes(todayBytes)}` : "") : "今天";
+    const todayLabel = isMobile
+      ? "今天"
+      : (today ? `今天（${today}）` + (todayBytes ? ` · ${fmtBytes(todayBytes)}` : "") : "今天");
     return [
       { value: "", label: todayLabel },
-      { value: "all", label: "全部日期" },
+      { value: "all", label: isMobile ? "全部" : "全部日期" },
       ...allDays.filter((x) => x.day !== today).map((x) => ({
         value: x.day,
-        label: `${x.day} · ${fmtBytes((x.up || 0) + (x.down || 0))}`,
+        label: isMobile ? x.day.slice(5) : `${x.day} · ${fmtBytes((x.up || 0) + (x.down || 0))}`,
       })),
     ];
-  }, [lastData.today, lastData.day, lastData.days]);
+  }, [lastData.today, lastData.day, lastData.days, isMobile]);
 
   const hasFilter = Boolean(q || exit || rule);
 
@@ -260,7 +263,7 @@ export function FilterBar({ store }) {
             className={"filter-select" + (day ? " is-set" : "")}
             onChange={(v) => setFiltersRef.current({ day: v })}
           />
-          <Button label="重置" variant="ghost" size="sm" icon="rotate-ccw" onClick={store.resetFilters} />
+          <Button label="重置" variant="ghost" size="sm" icon="rotate-ccw" className="filter-reset" aria-label="重置筛选" title="重置筛选" onClick={store.resetFilters} />
         </div>
       </div>
       <FilterNote data={data} q={q} exit={exit} rule={rule} hasFilter={hasFilter} />
@@ -302,9 +305,33 @@ export const Rail = memo(function Rail({ data, theme, offline }) {
   const events = (data && data.events) || [];
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
   const alerts = events.filter((e) => e.kind === "alert" && e.ts >= todayStart.getTime()).length;
+  const latest = events[0];
+  const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="rail">
+    <div className={"rail" + (expanded ? " is-expanded" : "")}>
+      <button
+        type="button"
+        className="rail-m-summary"
+        aria-expanded={expanded}
+        aria-label="展开或收起采集诊断与事件流"
+        onClick={() => setExpanded((v) => !v)}
+      >
+        <span className={"rail-m-chip is-" + level} title="采集覆盖率">
+          <Icon name="activity" size={12} />覆盖 <b>{pct.toFixed(1)}%</b>
+        </span>
+        <span className={"rail-m-chip" + (alerts ? " is-bad" : "")} title="今日告警">
+          <Icon name="triangle-alert" size={12} />告警 <b>{alerts}</b>
+        </span>
+        {latest ? (
+          <span className="rail-m-event" title={latest.message}>
+            <span className="mono dim">{fmtTime(latest.ts)}</span> {latest.message}
+          </span>
+        ) : (
+          <span className="rail-m-event dim">暂无事件</span>
+        )}
+        <Icon name={expanded ? "chevron-up" : "chevron-down"} size={13} className="rail-m-caret" />
+      </button>
       <div className="rui-card card-spark">
         <div className="rui-card__header">
           <h3 className="rui-card__title">流量脉冲</h3>
@@ -319,7 +346,7 @@ export const Rail = memo(function Rail({ data, theme, offline }) {
         </div>
       </div>
 
-      <div className="rui-card">
+      <div className="rui-card rail-diag">
         <div className="rui-card__header">
           <h3 className="rui-card__title">采集诊断</h3>
           <b className={"cover-pct mono is-" + level} id="cover-pct-rail">{pct.toFixed(1)}%</b>
@@ -347,7 +374,7 @@ export const Rail = memo(function Rail({ data, theme, offline }) {
         </div>
       </div>
 
-      <div className="rui-card">
+      <div className="rui-card rail-events">
         <div className="rui-card__header">
           <h3 className="rui-card__title">事件流</h3>
           <span className="rui-badge rui-badge--danger event-count" id="event-count" hidden={alerts === 0} title={alerts ? `今天有 ${alerts} 条流量告警` : ""}>

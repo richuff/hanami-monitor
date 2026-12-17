@@ -144,13 +144,105 @@ function compareValues(a, b) {
   return String(a).localeCompare(String(b), "zh-Hans-CN", { numeric: true, sensitivity: "base" });
 }
 
+/** 手机断点（<= 640px）：DataTable 在此宽度下改渲染为行卡片，桌面端不受影响。 */
+const MOBILE_QUERY = "(max-width: 640px)";
+export function useIsMobile(query = MOBILE_QUERY) {
+  const get = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+  const [mobile, setMobile] = useState(get);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    const mq = window.matchMedia(query);
+    const on = () => setMobile(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return mobile;
+}
+
+/** 手机端行卡片：列定义里的 `m` 决定落位。
+ *  m: "title"（第一行左，主名称）| "value"（第一行右，核心指标）| "action"（第二行右，操作）| "hide"（手机隐藏）
+ *  未标注的列作为第二行「标签 值」元信息；整表都没标注时第 0 列自动作为 title。 */
+function MobileCards({ columns, rows, rowClick, hasSel, selected, onSelect, mobileValue }) {
+  const anyTagged = columns.some((c) => c.m);
+  const place = (c, i) => c.m || (!anyTagged && i === 0 ? "title" : "meta");
+  const titles = [], values = [], metas = [], actions = [];
+  columns.forEach((c, i) => {
+    const p = place(c, i);
+    if (p === "title") titles.push(c);
+    else if (p === "value") values.push(c);
+    else if (p === "action") actions.push(c);
+    else if (p !== "hide") metas.push(c);
+  });
+  return (
+    <div className="m-cards" role="list">
+      {rows.map((row, idx) => {
+        const click = rowClick ? rowClick(row, idx) : null;
+        const onKey = click ? (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); click.onClick(e); }
+        } : undefined;
+        return (
+          <div
+            key={row.__key ?? idx}
+            role="listitem"
+            className={"m-card" + (click ? " is-clickable" : "")}
+            tabIndex={click ? 0 : undefined}
+            title={click ? click.title : undefined}
+            onClick={click ? click.onClick : undefined}
+            onKeyDown={onKey}
+          >
+            <div className="m-card__row1">
+              {hasSel ? (
+                <input type="checkbox" className="m-card__check" aria-label="选择此行" checked={Boolean(selected?.has(row.id))}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={() => {
+                    const next = new Set(selected || []);
+                    if (next.has(row.id)) next.delete(row.id); else next.add(row.id);
+                    onSelect(next);
+                  }} />
+              ) : null}
+              <div className="m-card__title">
+                {titles.map((c, i) => <span key={i} className="m-card__title-part">{c.render(row, idx)}</span>)}
+              </div>
+              {mobileValue || values.length ? (
+                <div className="m-card__value">
+                  {mobileValue ? mobileValue(row, idx) : values.map((c, i) => <span key={i}>{c.render(row, idx)}</span>)}
+                </div>
+              ) : null}
+            </div>
+            {metas.length || actions.length ? (
+              <div className="m-card__row2">
+                <div className="m-card__meta">
+                  {metas.map((c, i) => (
+                    <span key={i} className="m-meta">
+                      {c.mLabel === false ? null : <em>{c.mLabel || c.title}</em>}
+                      {c.render(row, idx)}
+                    </span>
+                  ))}
+                </div>
+                {actions.length ? (
+                  <div className="m-card__actions" onClick={(e) => e.stopPropagation()}>
+                    {actions.map((c, i) => <span key={i}>{c.render(row, idx)}</span>)}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** 全站唯一表格：保留 richuff-ui .rui-table 样式，纯 React 渲染。
  *  表头可点击排序：一次升序、再点降序、第三次恢复默认顺序。
  *  某列是否可排序：列定义里给了 sortValue / sortBy / titleOf 任一即可，或显式 sortable:true。 */
 export function DataTable({
   columns, rows, compact = false, limitNote = "", rowClick, empty = null,
   selectable = false, selected, onSelect, sortState, onSortChange, defaultSort = null,
+  mobileValue = null, mobileCards = true,
 }) {
+  const isMobile = useIsMobile();
   const [innerSort, setInnerSort] = useState(() => (defaultSort ? { key: defaultSort.key, dir: defaultSort.dir || "asc" } : { key: -1, dir: "" }));
   const sort = sortState !== undefined ? (sortState || { key: -1, dir: "" }) : innerSort;
   const setSort = (next) => { if (onSortChange) onSortChange(next); if (sortState === undefined) setInnerSort(next); };
@@ -184,6 +276,15 @@ export function DataTable({
     if (sort.dir === "asc") { setSort({ key: i, dir: "desc" }); return; }
     setSort({ key: -1, dir: "" });
   };
+
+  if (isMobile && mobileCards) {
+    return (
+      <>
+        <MobileCards columns={columns} rows={sortedRows} rowClick={rowClick} hasSel={hasSel} selected={selected} onSelect={onSelect} mobileValue={mobileValue} />
+        {limitNote ? <div className="table-limit-note">{limitNote}</div> : null}
+      </>
+    );
+  }
 
   return (
     <>
@@ -371,7 +472,7 @@ function useAnimatedPresence(open, exitMs = 180) {
   return { mounted, closing };
 }
 
-export function Modal({ open, title, onClose, children, width = "520px", className = "" }) {
+export function Modal({ open, title, onClose, children, footer = null, width = "520px", className = "" }) {
   const { mounted, closing } = useAnimatedPresence(open, 175);
   useEffect(() => {
     if (!open) return;
@@ -397,9 +498,10 @@ export function Modal({ open, title, onClose, children, width = "520px", classNa
       >
         <div className="rui-modal__header">
           <h3 className="rui-modal__title">{title}</h3>
-          <button type="button" className="rui-btn rui-btn--ghost rui-btn--sm" style={{ padding: "5px" }} onClick={onClose}><Icon name="x" size={15} /></button>
+          <button type="button" className="rui-btn rui-btn--ghost rui-btn--sm rui-modal__close" aria-label="关闭" style={{ padding: "5px" }} onClick={onClose}><Icon name="x" size={16} /></button>
         </div>
         <div className="rui-modal__body">{children}</div>
+        {footer ? <div className="rui-modal__footer">{footer}</div> : null}
       </div>
     </div>
   );
@@ -427,8 +529,8 @@ export function Drawer({ open, title, onClose, children, footer, className = "" 
       <div className={"rui-drawer" + (closing ? " is-closing" : "")} role="dialog" aria-modal="true">
         <div className="rui-drawer__header">
           <h3 className="rui-drawer__title">{title}</h3>
-          <button type="button" className="rui-btn rui-btn--ghost rui-btn--sm" style={{ padding: "5px" }} onClick={onClose}>
-            <Icon name="x" size={15} />
+          <button type="button" className="rui-btn rui-btn--ghost rui-btn--sm rui-drawer__close" aria-label="关闭" style={{ padding: "5px" }} onClick={onClose}>
+            <Icon name="x" size={16} />
           </button>
         </div>
         <div className={"rui-drawer__body" + (className ? " " + className : "")}>{children}</div>

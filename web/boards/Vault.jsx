@@ -124,7 +124,7 @@ function ConfirmDialog({ action, busy, onClose, onConfirm }) {
 }
 
 function LogsDrawer({ open, onClose }) {
-  const { notify } = useApp()
+  const { notify, mobile } = useApp()
   const ref = useRef(null)
   const preRef = useRef(null)
   const [lines, setLines] = useState([])
@@ -251,7 +251,7 @@ function LogsDrawer({ open, onClose }) {
               type="search"
               value={query}
               aria-label={uiText('搜索日志')}
-              placeholder={uiText('搜索关键字（如 login、sync、error）')}
+              placeholder={mobile ? uiText('搜索日志…') : uiText('搜索关键字（如 login、sync、error）')}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
@@ -262,7 +262,7 @@ function LogsDrawer({ open, onClose }) {
             searchable={false}
             options={[100, 200, 500, 1000].map((n) => ({
               value: String(n),
-              label: uiText('最近 ') + n + uiText(' 行'),
+              label: mobile ? `${n}${uiText(' 行')}` : uiText('最近 ') + n + uiText(' 行'),
             }))}
             onChange={(v) => setTail(Number(v))}
           />
@@ -518,14 +518,14 @@ export default function VaultBoard() {
                 <span>{vaultUrl}</span>
                 {data?.container?.image && (
                   <>
-                    <span>·</span>
-                    <span>{data.container.image}</span>
+                    <span className="vault-sub-extra">·</span>
+                    <span className="vault-sub-extra">{data.container.image}</span>
                   </>
                 )}
                 {data?.checkedAt && (
                   <>
-                    <span>·</span>
-                    <span>
+                    <span className="vault-sub-extra">·</span>
+                    <span className="vault-sub-extra">
                       {uiText('更新于')} {time(data.checkedAt, 'clock')}
                     </span>
                   </>
@@ -577,7 +577,7 @@ export default function VaultBoard() {
             </button>
             <button
               type="button"
-              className="icon"
+              className="icon vault-hero__refresh"
               title={uiText('刷新状态')}
               aria-label={uiText('刷新状态')}
               disabled={refreshing}
