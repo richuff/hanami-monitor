@@ -867,7 +867,7 @@ export function renderBotViews(_ctx, _cache) {
     (_ctx.currentTab === 'memories')
       ? (_openBlock(), _createElementBlock("div", {
           key: 1,
-          class: "space-y-6 ui-tab-enter"
+          class: "space-y-4 ui-tab-enter bot-memories-view"
         }, [
           _createCommentVNode(" Search & Control Header "),
           _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-4" }, [
@@ -877,8 +877,8 @@ export function renderBotViews(_ctx, _cache) {
                   _createElementVNode("i", { class: "fa-solid fa-brain text-brand-600" }),
                   _createElementVNode("span", null, uiText("长期记忆检索库"))
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText("基于 PostgreSQL 向量引擎的语义检索库，支持自然语言联想召回与人工增删校对")),
-                _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 mt-2.5" }, [
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mem-desc" }, uiText("基于 PostgreSQL 向量引擎的语义检索库，支持自然语言联想召回与人工增删校对")),
+                _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 mt-2.5 bot-mem-infra" }, [
                   _createElementVNode("span", {
                     class: _normalizeClass(["inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono border", _ctx.infra.postgres.status === 'running' ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80' : 'bg-rose-50 text-rose-700 border-rose-200'])
                   }, [
@@ -901,9 +901,9 @@ export function renderBotViews(_ctx, _cache) {
                   ], 2 /* CLASS */)
                 ])
               ]),
-              _createElementVNode("div", { class: "flex items-center space-x-2 shrink-0" }, [
+              _createElementVNode("div", { class: "flex items-center space-x-2 shrink-0 bot-mem-head-actions" }, [
                 _createCommentVNode(" Mode Switcher "),
-                _createElementVNode("div", { class: "p-0.5 rounded-xl bg-slate-100 border border-slate-200/80 flex text-xs" }, [
+                _createElementVNode("div", { class: "p-0.5 rounded-xl bg-slate-100 border border-slate-200/80 flex text-xs bot-mem-modes" }, [
                   _createElementVNode("button", {
                     type: "button",
                     onClick: $event => (_ctx.memoryMode = 'semantic'),
@@ -963,7 +963,7 @@ export function renderBotViews(_ctx, _cache) {
                     ], 8 /* PROPS */, ["onClick", "disabled"])
                   ]),
                   _createCommentVNode(" Sliders & Filters "),
-                  _createElementVNode("div", { class: "flex flex-wrap items-center gap-6 text-xs text-slate-600 pt-1" }, [
+                  _createElementVNode("div", { class: "flex flex-wrap items-center gap-4 text-xs text-slate-600 pt-1 bot-mem-sliders" }, [
                     _createElementVNode("div", { class: "flex items-center space-x-2" }, [
                       _createElementVNode("span", null, uiText("召回条数：")),
                       _withDirectives(_createElementVNode("input", {
@@ -1001,7 +1001,7 @@ export function renderBotViews(_ctx, _cache) {
                       ]),
                       _createElementVNode("span", { class: "font-mono text-brand-700 font-bold" }, _toDisplayString(_ctx.semanticMinScore), 1 /* TEXT */)
                     ]),
-                    _createElementVNode("div", { class: "text-slate-500" }, [
+                    _createElementVNode("div", { class: "text-slate-500 bot-mem-score-hint" }, [
                       _createElementVNode("i", { class: "fa-solid fa-circle-info mr-1 text-brand-500" }),
                       _createTextVNode(uiText("评分 ≥ 0.45 通常表示高度相关 "))
                     ])
