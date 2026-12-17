@@ -3,6 +3,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { Fault } from './protocol.js'
+import { handleVaultBoard } from './vault.js'
 import routes from './bot-routes.json' with { type: 'json' }
 
 const traffic = {
@@ -54,9 +55,10 @@ const services = {
   },
 }
 export async function forwardBoard(req, res, url, audit) {
-  const match = /^\/api\/boards\/(bot|traffic)(\/.+)$/.exec(url.pathname)
+  const match = /^\/api\/boards\/(bot|traffic|vault)(\/.+)$/.exec(url.pathname)
   if (!match) throw new Fault('看板不存在', 404)
   const [, name, route] = match
+  if (name === 'vault') return handleVaultBoard(req, res, route, url, audit)
   const service = services[name]
   const target = name === 'bot' && !service.paths[route] ? dynamic.find((d) => d.regex.test(route)) : null
   const methods = service.paths[route] || target?.methods

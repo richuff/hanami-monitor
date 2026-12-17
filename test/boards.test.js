@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { app, temp, listen } from './fixtures.js'
 
 test('board endpoints require the admin session and configured integration', async (t) => {
@@ -21,6 +22,11 @@ test('board endpoints require the admin session and configured integration', asy
   })
   headers.Cookie = login.headers.get('set-cookie').split(';')[0]
   assert.equal((await fetch(endpoint, { headers })).status, 503)
+  const vaultRes = await fetch(url + '/api/boards/vault/api/status', { headers })
+  assert.equal(vaultRes.status, 200)
+  const vaultJson = await vaultRes.json()
+  assert.ok('health' in vaultJson && 'db' in vaultJson)
+  assert.equal((await fetch(url + '/api/boards/vault/api/unknown', { headers })).status, 404)
   assert.equal((await fetch(url + '/api/boards/traffic/api/login', { headers })).status, 404)
   assert.equal(
     (
@@ -64,4 +70,101 @@ test('native boards relay only selected service credentials and preserve request
   assert.equal(seen[0].headers['x-manage-token'], 'test-bot')
   assert.equal(seen[1].headers['x-hanami-service'], 'test-traffic')
   assert.ok(seen.every((x) => x.body === '{"x":1}' && !JSON.stringify(x.headers).includes('unrelated')))
+})
+
+test('vault board exposes safe metadata only and never leaks secrets', async (t) => {
+  const dir = temp(t)
+  const vwData = path.join(dir, 'vw-data')
+  fs.mkdirSync(vwData, { recursive: true })
+  fs.writeFileSync(
+    path.join(dir, '.env'),
+    [
+      'DOMAIN=https://vault.example.test',
+      'SIGNUPS_ALLOWED=false',
+      'WEBSOCKET_ENABLED=true',
+      'ADMIN_TOKEN=super-secret-admin-token-do-not-leak',
+    ].join('\n') + '\n',
+  )
+  const db = new DatabaseSync(path.join(vwData, 'db.sqlite3'))
+  db.exec(`
+    CREATE TABLE users (uuid TEXT PRIMARY KEY, email TEXT, name TEXT, created_at TEXT, updated_at TEXT, enabled INTEGER, password_hash TEXT);
+    CREATE TABLE twofactor (uuid TEXT PRIMARY KEY, user_uuid TEXT, atype INTEGER, enabled INTEGER, data TEXT);
+    CREATE TABLE ciphers (uuid TEXT PRIMARY KEY, deleted_at TEXT, data TEXT);
+    CREATE TABLE folders (uuid TEXT PRIMARY KEY, name TEXT);
+    CREATE TABLE attachments (id TEXT PRIMARY KEY, cipher_uuid TEXT, file_name TEXT, file_size INTEGER);
+    INSERT INTO users VALUES ('u1', 'alice@example.test', 'Alice', '2026-12-15 07:00:00', '2026-12-15 08:00:00', 1, 'secret-password-hash-never-expose');
+    INSERT INTO twofactor VALUES ('tf1', 'u1', 0, 1, 'secret-totp-seed');
+    INSERT INTO ciphers VALUES ('c1', NULL, 'encrypted-cipher-blob-1');
+    INSERT INTO ciphers VALUES ('c2', NULL, 'encrypted-cipher-blob-2');
+    INSERT INTO ciphers VALUES ('c3', '2026-12-15 07:30:00', 'encrypted-cipher-trashed');
+    INSERT INTO folders VALUES ('f1', 'Personal');
+    INSERT INTO attachments VALUES ('a1', 'c1', 'key.txt', 2048);
+  `)
+  db.close()
+
+  const mockVault = await listen(t, (req, res) => {
+    if (req.url === '/alive') {
+      res.setHeader('Content-Type', 'application/json')
+      return res.end('"2026-12-15T08:00:00Z"')
+    }
+    if (req.url === '/api/config') {
+      res.setHeader('Content-Type', 'application/json')
+      return res.end(JSON.stringify({ version: '2026.10.1', server: { name: 'Vaultwarden', version: '1.37.5' } }))
+    }
+    res.statusCode = 404
+    res.end()
+  })
+
+  const key = 'test-read-'.repeat(4)
+  const url = await app(t, {
+    HANAMI_PASSWORD: 'test-vault-password',
+    HANAMI_API_TOKEN: key,
+    HANAMI_VAULT_DIR: dir,
+    HANAMI_VAULT_URL: 'https://vault.example.test',
+    HANAMI_VAULT_ALIVE: mockVault + '/alive',
+  })
+  const headers = { 'X-Hanami': '1' }
+  assert.equal((await fetch(url + '/api/boards/vault/api/status', { headers })).status, 401)
+  assert.equal(
+    (await fetch(url + '/api/boards/vault/api/status', { headers: { ...headers, Authorization: 'Bearer ' + key } })).status,
+    403,
+  )
+
+  const login = await fetch(url + '/api/login', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ password: 'test-vault-password' }),
+  })
+  headers.Cookie = login.headers.get('set-cookie').split(';')[0]
+
+  const res = await fetch(url + '/api/boards/vault/api/status', { headers })
+  assert.equal(res.status, 200)
+  const raw = await res.text()
+  assert.ok(!raw.includes('super-secret-admin-token-do-not-leak'))
+  assert.ok(!raw.includes('secret-password-hash-never-expose'))
+  assert.ok(!raw.includes('secret-totp-seed'))
+  assert.ok(!raw.includes('encrypted-cipher-blob'))
+
+  const body = JSON.parse(raw)
+  assert.equal(body.health.alive, true)
+  assert.equal(body.version, '1.37.5')
+  assert.equal(body.settings.signupsAllowed, false)
+  assert.equal(body.settings.websocketEnabled, true)
+  assert.equal(body.settings.hasAdminToken, true)
+  assert.equal(body.db.exists, true)
+  assert.equal(body.db.userCount, 1)
+  assert.equal(body.db.cipherCount, 2)
+  assert.equal(body.db.trashedCount, 1)
+  assert.equal(body.db.folderCount, 1)
+  assert.equal(body.db.attachmentCount, 1)
+  assert.equal(body.db.attachmentBytes, 2048)
+  assert.equal(body.db.users[0].email, 'alice@example.test')
+  assert.equal(body.db.users[0].twoFactorEnabled, true)
+
+  const badSignups = await fetch(url + '/api/boards/vault/api/signups', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled: 'yes' }),
+  })
+  assert.equal(badSignups.status, 400)
 })
