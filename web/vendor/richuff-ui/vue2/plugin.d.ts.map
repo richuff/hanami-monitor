@@ -1,0 +1,1 @@
+{"version":3,"file":"plugin.d.ts","sourceRoot":"","sources":["../../src/vue2/plugin.ts"],"names":[],"mappings":"AAEA,OAAO,KAAK,EAAsC,UAAU,EAAE,MAAM,YAAY,CAAC;AA4CjF,MAAM,WAAW,sBAAsB;IACrC,WAAW,CAAC,EAAE,OAAO,CAAC;CACvB;AAED,eAAO,MAAM,eAAe,EAAE,UAAU,CAAC,sBAAsB,CAsD9D,CAAC"}
