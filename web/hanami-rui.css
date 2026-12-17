@@ -3990,5 +3990,265 @@ dialog.share-modal {
   }
 }
 
+/* ===== Native Linux Terminal Modal & Launcher ===== */
+.docker-terminal-launcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.docker-terminal-launcher__info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.docker-terminal-launcher__info > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.docker-terminal-launcher__info strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.docker-terminal-launcher__info small {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+dialog.linux-terminal-modal {
+  width: min(920px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  height: min(640px, 84dvh);
+  max-height: 86dvh;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  background: #0d1117;
+  color: #e6edf3;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+dialog.linux-terminal-modal::backdrop {
+  background: rgba(8, 11, 18, 0.72);
+  backdrop-filter: blur(5px);
+}
+.linux-term {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #0d1117;
+}
+.linux-term__titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: #161b22;
+  border-bottom: 1px solid #262c36;
+  flex-shrink: 0;
+}
+.linux-term__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.linux-term__dots .dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.linux-term__dots .dot.red {
+  background: #ff5f56;
+  cursor: pointer;
+}
+.linux-term__dots .dot.yellow {
+  background: #ffbd2e;
+}
+.linux-term__dots .dot.green {
+  background: #27c93f;
+}
+.linux-term__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+.linux-term__title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linux-term__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.linux-term__presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.linux-term__chip {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #21262d;
+  border: 1px solid #30363d;
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+}
+.linux-term__chip:hover:not(:disabled) {
+  background: #30363d;
+  color: #fff;
+}
+.linux-term__close {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #94a3b8;
+}
+.linux-term__close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.linux-term__screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 20px;
+  font-family: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #e6edf3;
+  cursor: text;
+  -webkit-overflow-scrolling: touch;
+}
+.linux-term__banner {
+  color: #8b949e;
+  font-size: 12px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #21262d;
+}
+.linux-term__banner code {
+  color: #79c0ff;
+}
+.linux-term__entry {
+  margin-bottom: 8px;
+}
+.linux-term__prompt-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.linux-term__prompt-line.is-active {
+  flex-wrap: nowrap;
+  margin-top: 4px;
+}
+.linux-term__prompt {
+  flex-shrink: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.linux-term__prompt .p-user {
+  color: #3fb950;
+}
+.linux-term__prompt .p-sep {
+  color: #8b949e;
+}
+.linux-term__prompt .p-dir {
+  color: #58a6ff;
+}
+.linux-term__prompt .p-hash {
+  color: #f0883e;
+}
+.linux-term__cmd-text {
+  color: #f0f6fc;
+  word-break: break-all;
+}
+.linux-term__exit {
+  margin-left: auto;
+  font-size: 11px;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+  padding: 0 6px;
+  border-radius: 4px;
+}
+.linux-term__out {
+  margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+  max-height: none;
+  background: transparent;
+  color: #e6edf3;
+  font-family: inherit;
+  font-size: 12.8px;
+  line-height: 1.52;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.linux-term__out.is-err {
+  color: #fda4af;
+}
+.linux-term__input {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #f0f6fc !important;
+  font-family: inherit;
+  font-size: 13px;
+  caret-color: #3fb950;
+}
+.linux-term__input:focus {
+  outline: none;
+  box-shadow: none !important;
+}
+@media (max-width: 640px) {
+  dialog.linux-terminal-modal {
+    width: calc(100vw - 12px);
+    max-width: calc(100vw - 12px);
+    height: 86dvh;
+    border-radius: 12px;
+  }
+  .linux-term__screen {
+    padding: 10px 11px 16px;
+    font-size: 12px;
+  }
+  .linux-term__out {
+    font-size: 12px;
+  }
+  .linux-term__input {
+    font-size: 13px;
+  }
+}
+
 
 

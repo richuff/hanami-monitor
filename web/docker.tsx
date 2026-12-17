@@ -454,46 +454,74 @@ function ContainerFiles({
   )
 }
 
-function ContainerTerminal({ c, workdir }: { c: Container; workdir?: string }) {
-  const { state } = useApp()
-  const [dir, setDir] = useState(workdir || '/')
+function ContainerTerminalModal({
+  c,
+  initialDir,
+  onClose,
+}: {
+  c: Container
+  initialDir?: string
+  onClose: () => void
+}) {
+  const hostName = c.service || c.name
+  const [dir, setDir] = useState(initialDir || '/')
   const [cmd, setCmd] = useState('')
   const [busy, setBusy] = useState(false)
   const [history, setHistory] = useState<string[]>([])
   const [histIdx, setHistIdx] = useState(-1)
-  const [blocks, setBlocks] = useState<{ id: number; cmd: string; dir: string; out: string; code: number; err?: string }[]>([])
-  const outRef = useRef<HTMLDivElement>(null)
+  const [blocks, setBlocks] = useState<
+    { id: number; cmd: string; dir: string; out: string; code: number; err?: string }[]
+  >([])
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const screenRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
-    if (workdir) setDir(workdir)
-  }, [workdir])
+    const el = dialogRef.current
+    if (el && !el.open) el.showModal()
+    const t = window.setTimeout(() => inputRef.current?.focus(), 60)
+    return () => window.clearTimeout(t)
+  }, [])
+
   useEffect(() => {
-    if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight
-  }, [blocks])
-  if (!state.config.allowControl || c.state !== 'running') return null
+    if (screenRef.current) screenRef.current.scrollTop = screenRef.current.scrollHeight
+  }, [blocks, busy])
+
   async function runCmd(raw?: string) {
     const line = (raw ?? cmd).trim()
     if (!line || busy) return
-    setBusy(true)
     if (!raw) setCmd('')
-    setHistory((prev) => [line, ...prev.filter((x) => x !== line)].slice(0, 30))
+    if (line === 'clear' || line === 'cls') {
+      setBlocks([])
+      setHistIdx(-1)
+      return
+    }
+    if (line === 'exit') {
+      onClose()
+      return
+    }
+    setBusy(true)
+    setHistory((prev) => [line, ...prev.filter((x) => x !== line)].slice(0, 40))
     setHistIdx(-1)
+    const runDir = dir || '/'
     try {
       const res = await request<{ stdout: string; exitCode: number; workdir: string; truncated?: boolean }>(
         `docker/${c.id}/exec`,
         'POST',
-        { cmd: line, workdir: dir || '/' },
+        { cmd: line, workdir: runDir },
       )
+      if (res.workdir) setDir(res.workdir)
       setBlocks((prev) => [
-        ...prev.slice(-24),
-        { id: Date.now() + Math.random(), cmd: line, dir: res.workdir || dir, out: res.stdout || '', code: res.exitCode },
+        ...prev.slice(-40),
+        { id: Date.now() + Math.random(), cmd: line, dir: runDir, out: res.stdout || '', code: res.exitCode },
       ])
     } catch (e) {
       setBlocks((prev) => [
-        ...prev.slice(-24),
+        ...prev.slice(-40),
         {
           id: Date.now() + Math.random(),
           cmd: line,
-          dir,
+          dir: runDir,
           out: '',
           code: 1,
           err: e instanceof Error ? e.message : String(e),
@@ -501,106 +529,178 @@ function ContainerTerminal({ c, workdir }: { c: Container; workdir?: string }) {
       ])
     } finally {
       setBusy(false)
+      window.setTimeout(() => inputRef.current?.focus(), 20)
     }
   }
+
   return (
-    <details className="docker-terminal">
-      <summary className="docker-terminal__summary">
-        <span className="docker-terminal__title">
-          <TerminalIcon size={15} />
-          <strong>{uiText('交互终端')}</strong>
-          <code className="docker-terminal__dir" title={dir}>
-            {dir}
-          </code>
-        </span>
-        <ChevronDown size={15} className="docker-terminal__chev" />
-      </summary>
-      <div className="docker-terminal__body">
-        <div className="docker-terminal__bar">
-          <div className="docker-terminal__presets">
-            {['ls -la', 'ps aux', 'df -h', 'env'].map((q) => (
-              <button key={q} className="btn compact docker-terminal__preset" type="button" disabled={busy} onClick={() => runCmd(q)}>
-                {q}
-              </button>
-            ))}
+    <dialog
+      ref={dialogRef}
+      className="linux-terminal-modal"
+      aria-label={`Terminal ${hostName}`}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose()
+      }}
+    >
+      <div className="linux-term">
+        <div className="linux-term__titlebar">
+          <div className="linux-term__dots" aria-hidden="true">
+            <button type="button" className="dot red" title={uiText('关闭')} onClick={onClose} />
+            <span className="dot yellow" />
+            <span className="dot green" />
           </div>
-          <div className="docker-terminal__meta">
-            <input
-              type="text"
-              className="docker-terminal__cwd"
-              value={dir}
-              onChange={(e) => setDir(e.target.value)}
-              placeholder={uiText('工作目录 /')}
-              aria-label={uiText('工作目录')}
-            />
-            {blocks.length > 0 && (
-              <button className="btn compact" type="button" onClick={() => setBlocks([])}>
-                {uiText('清屏')}
-              </button>
-            )}
+          <div className="linux-term__title" title={`root@${hostName}:${dir}`}>
+            <TerminalIcon size={13} />
+            <span>
+              root@{hostName}:{dir}
+            </span>
+          </div>
+          <div className="linux-term__tools">
+            <div className="linux-term__presets mobile-hide">
+              {['ls -la', 'ps aux', 'df -h', 'env'].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  className="linux-term__chip"
+                  disabled={busy}
+                  onClick={() => void runCmd(q)}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="linux-term__chip"
+              title="Ctrl+L"
+              onClick={() => setBlocks([])}
+            >
+              {uiText('清屏')}
+            </button>
+            <button
+              type="button"
+              className="linux-term__close"
+              aria-label={uiText('关闭')}
+              onClick={onClose}
+            >
+              <X size={15} />
+            </button>
           </div>
         </div>
-        {blocks.length > 0 && (
-          <div className="terminal-out" ref={outRef}>
-            {blocks.map((b) => (
-              <div key={b.id} className="terminal-block">
-                <div className="terminal-cmd">
-                  <span className="terminal-cmd__line">
-                    {b.dir} $ {b.cmd}
-                  </span>
-                  <small className={b.code === 0 ? 'ok' : 'err'}>exit {b.code}</small>
-                </div>
-                {b.err ? (
-                  <pre className="terminal-err">{b.err}</pre>
-                ) : b.out ? (
-                  <pre>
-                    {b.out.split('\n').map((line, i) => (
-                      <span key={i}>
-                        {renderAnsiLine(line, '', i)}
-                        {'\n'}
-                      </span>
-                    ))}
-                  </pre>
-                ) : (
-                  <small className="terminal-empty">{uiText('(无输出)')}</small>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <form
-          className="docker-terminal__form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            runCmd()
-          }}
+
+        <div
+          className="linux-term__screen"
+          ref={screenRef}
+          onClick={() => inputRef.current?.focus()}
         >
-          <input
-            type="text"
-            value={cmd}
-            onChange={(e) => setCmd(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowUp' && history.length) {
-                e.preventDefault()
-                const next = Math.min(history.length - 1, histIdx + 1)
-                setHistIdx(next)
-                setCmd(history[next])
-              } else if (e.key === 'ArrowDown' && histIdx >= 0) {
-                e.preventDefault()
-                const next = histIdx - 1
-                setHistIdx(next)
-                setCmd(next >= 0 ? history[next] : '')
-              }
+          <div className="linux-term__banner">
+            Connected to <b>{c.name}</b> ({c.id.slice(0, 12)}) · /bin/sh · 支持 <code>cd</code>、<code>clear</code>、<code>↑/↓</code> 历史与 <code>Ctrl+L</code> 清屏
+          </div>
+
+          {blocks.map((b) => (
+            <div key={b.id} className="linux-term__entry">
+              <div className="linux-term__prompt-line">
+                <span className="linux-term__prompt">
+                  <span className="p-user">root@{hostName}</span>
+                  <span className="p-sep">:</span>
+                  <span className="p-dir">{b.dir}</span>
+                  <span className="p-hash"> #</span>
+                </span>
+                <span className="linux-term__cmd-text">{b.cmd}</span>
+                {b.code !== 0 && <span className="linux-term__exit">exit {b.code}</span>}
+              </div>
+              {b.err ? (
+                <pre className="linux-term__out is-err">{b.err}</pre>
+              ) : b.out ? (
+                <pre className="linux-term__out">
+                  {b.out.split('\n').map((line, i) => (
+                    <span key={i}>
+                      {renderAnsiLine(line, '', i)}
+                      {'\n'}
+                    </span>
+                  ))}
+                </pre>
+              ) : null}
+            </div>
+          ))}
+
+          <form
+            className="linux-term__prompt-line is-active"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void runCmd()
             }}
-            placeholder={uiText('输入 Shell 命令，如 ls -la')}
-            disabled={busy}
-          />
-          <button className="btn primary compact" type="submit" disabled={busy || !cmd.trim()}>
-            {busy ? uiText('执行中…') : uiText('执行')}
-          </button>
-        </form>
+          >
+            <span className="linux-term__prompt">
+              <span className="p-user">root@{hostName}</span>
+              <span className="p-sep">:</span>
+              <span className="p-dir">{dir}</span>
+              <span className="p-hash"> #</span>
+            </span>
+            <input
+              ref={inputRef}
+              type="text"
+              className="linux-term__input"
+              value={cmd}
+              onChange={(e) => setCmd(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+                  e.preventDefault()
+                  setBlocks([])
+                } else if (e.key === 'ArrowUp' && history.length) {
+                  e.preventDefault()
+                  const next = Math.min(history.length - 1, histIdx + 1)
+                  setHistIdx(next)
+                  setCmd(history[next])
+                } else if (e.key === 'ArrowDown' && histIdx >= 0) {
+                  e.preventDefault()
+                  const next = histIdx - 1
+                  setHistIdx(next)
+                  setCmd(next >= 0 ? history[next] : '')
+                }
+              }}
+              placeholder={busy ? uiText('命令执行中…') : ''}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              disabled={busy}
+            />
+          </form>
+        </div>
       </div>
-    </details>
+    </dialog>
+  )
+}
+
+function ContainerTerminal({ c, workdir }: { c: Container; workdir?: string }) {
+  const { state } = useApp()
+  const [openTerm, setOpenTerm] = useState(false)
+  if (!state.config.allowControl || c.state !== 'running') return null
+  return (
+    <>
+      <div className="docker-terminal-launcher">
+        <div className="docker-terminal-launcher__info">
+          <TerminalIcon size={16} />
+          <div>
+            <strong>{uiText('Linux 交互终端')}</strong>
+            <small>
+              root@{c.service || c.name}:{workdir || '/'}
+            </small>
+          </div>
+        </div>
+        <button className="btn primary compact" type="button" onClick={() => setOpenTerm(true)}>
+          <TerminalIcon size={14} />
+          {uiText('打开命令行')}
+        </button>
+      </div>
+      {openTerm && (
+        <ContainerTerminalModal c={c} initialDir={workdir} onClose={() => setOpenTerm(false)} />
+      )}
+    </>
   )
 }
 
@@ -728,6 +828,7 @@ export function Docker({ list }: { list: Container[] }) {
   const [q, search] = useState('')
   const [collapsed, toggle] = useState<string[]>([])
   const [imgKey, setImgKey] = useState(0)
+  const [termContainer, setTermContainer] = useState<Container | null>(null)
   const [statsMap, setStatsMap] = useState<Record<string, { cpuPercent: number | null; memUsed: number | null; memPercent: number | null }>>({})
   const { value: images } = useData<{ totalCount: number; totalSize: number; danglingCount: number; danglingSize: number }>('docker/images', imgKey)
   const runningIds = useMemo(
@@ -944,6 +1045,11 @@ export function Docker({ list }: { list: Container[] }) {
                               <button className="link muted" onClick={show}>
                                 {uiText('详情')}
                               </button>
+                              {control && c.state === 'running' && (
+                                <button className="link" onClick={() => setTermContainer(c)}>
+                                  {uiText('终端')}
+                                </button>
+                              )}
                               {control && canRestart(c) && (
                                 <>
                                   {project && siblings.length > 1 && siblings.find(canRestart) === c && (
@@ -979,6 +1085,9 @@ export function Docker({ list }: { list: Container[] }) {
           </section>
         )
       })}
+      {termContainer && (
+        <ContainerTerminalModal c={termContainer} onClose={() => setTermContainer(null)} />
+      )}
     </section>
   )
 }

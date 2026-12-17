@@ -570,13 +570,16 @@ export async function dockerExecCommand(socket, id, cmd, workdir = '/') {
   const command = String(cmd || '').trim()
   if (!command) throw new Fault('请输入要执行的命令', 400)
   if (command.length > 4000) throw new Fault('命令过长', 400)
-  const dir = normalizeContainerPath(workdir || '/')
+  let dir = normalizeContainerPath(workdir || '/')
+  const marker = '__HANAMI_PWD__:'
+  const wrapped = `${command}\n__hc=$?\nprintf '\\n${marker}%s\\n' "$(pwd)"\nexit $__hc`
   const created = await dockerRequest(socket, `/containers/${id}/exec`, 'POST', false, {
     AttachStdout: true,
     AttachStderr: true,
     Tty: false,
     WorkingDir: dir,
-    Cmd: ['/bin/sh', '-c', command],
+    Env: ['TERM=xterm-256color'],
+    Cmd: ['/bin/sh', '-c', wrapped],
   })
   if (!created?.Id) throw new Fault('无法在容器中创建执行会话', 502)
   const raw = await dockerRequest(socket, `/exec/${created.Id}/start`, 'POST', true, {
@@ -585,6 +588,16 @@ export async function dockerExecCommand(socket, id, cmd, workdir = '/') {
   })
   const status = await dockerRequest(socket, `/exec/${created.Id}/json`)
   let text = decodeLogs(raw)
+  const idx = text.lastIndexOf(marker)
+  if (idx !== -1) {
+    const pwdLine = text.slice(idx + marker.length).trim().split(/\r?\n/)[0]
+    if (pwdLine && pwdLine.startsWith('/')) {
+      try {
+        dir = normalizeContainerPath(pwdLine)
+      } catch {}
+    }
+    text = text.slice(0, idx).replace(/\r?\n$/, '')
+  }
   const maxBytes = 128 * 1024
   let truncated = false
   if (Buffer.byteLength(text, 'utf8') > maxBytes) {
