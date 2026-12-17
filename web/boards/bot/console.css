@@ -132,7 +132,7 @@
   .bot-body .flex > .shrink-0:not(svg):not([class*='w-']) {
     flex-shrink: 1;
   }
-  .bot-body .flex > .flex-1:not(.truncate) {
+  .bot-body .flex:not(.flex-col) > .flex-1:not(.truncate) {
     flex-basis: 145px;
   }
   .bot-body .flex > .space-y-1,
@@ -1346,6 +1346,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+    margin-top: 8px !important;
   }
   .bot-memories-view .bot-mem-sliders > div {
     display: flex;
