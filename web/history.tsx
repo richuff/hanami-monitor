@@ -14,10 +14,15 @@ import {
   Eye,
   FileSpreadsheet,
   GitCompareArrows,
+  Globe,
+  Laptop,
   LogOut,
+  Monitor,
   Moon,
   Save,
+  Send,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   RefreshCw,
   RotateCcw,
@@ -549,6 +554,7 @@ function Operations() {
   }
   const [security, setSecurity] = useState<Security>()
   const [error, setError] = useState('')
+  const [testing, setTesting] = useState(false)
   async function check() {
     try {
       setSecurity(await request<Security>('settings/security'))
@@ -569,13 +575,17 @@ function Operations() {
             <button
               className="btn compact"
               type="button"
+              disabled={testing}
               onClick={() => {
+                setTesting(true)
                 void request('alerts/test', 'POST')
                   .then(() => notify(uiText('已发送测试告警推送')))
                   .catch((e) => notify(errorText(e), true))
+                  .finally(() => setTesting(false))
               }}
             >
-              {uiText('测试告警推送')}
+              {testing ? <RefreshCw size={14} className="spin" /> : <Send size={14} />}
+              {testing ? uiText('发送中…') : uiText('测试告警推送')}
             </button>
           )}
           <ExportButton />
@@ -634,29 +644,33 @@ function Operations() {
   )
 }
 type SessionRow = { id: string; current: boolean; created: number; expires: number; ua: string; ip: string }
-function shortUa(ua: string) {
-  if (!ua) return uiText('未知设备')
-  if (/HanamiAndroid|Android/i.test(ua)) return 'Android'
-  if (/iPhone|iPad/i.test(ua)) return 'iOS'
-  if (/Windows/i.test(ua)) return 'Windows'
-  if (/Mac/i.test(ua)) return 'Mac'
-  return ua.slice(0, 28)
+function sessionDevice(ua: string) {
+  if (!ua) return { label: uiText('未知设备'), icon: Globe }
+  if (/HanamiAndroid|Android/i.test(ua)) return { label: /HanamiAndroid/i.test(ua) ? 'Hanami Android' : 'Android', icon: Smartphone }
+  if (/iPhone|iPad/i.test(ua)) return { label: 'iOS', icon: Smartphone }
+  if (/Windows/i.test(ua)) return { label: 'Windows', icon: Monitor }
+  if (/Mac/i.test(ua)) return { label: 'Mac', icon: Laptop }
+  return { label: ua.slice(0, 24), icon: Globe }
 }
 function SessionsManager() {
   const { notify, open } = useApp()
   const [tick, setTick] = useState(0)
+  const [revokingId, setRevokingId] = useState('')
   const { value } = useData<{ sessions: SessionRow[] }>('sessions', tick, true)
   const list = value?.sessions || []
   if (!list.length) return null
   const others = list.filter((s) => !s.current).length
   return (
-    <div className="stack" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-      <div className="row wrap">
-        <strong>{uiText('在线登录会话')} ({list.length})</strong>
+    <div className="sessions-manager">
+      <div className="sessions-head">
+        <span className="sessions-head__title">
+          <strong>{uiText('在线登录会话')}</strong>
+          <span className="badge">{list.length}</span>
+        </span>
         {others > 0 && (
           <button
             type="button"
-            className="btn compact danger push"
+            className="btn compact danger"
             onClick={() =>
               open({
                 kind: 'confirm',
@@ -671,38 +685,63 @@ function SessionsManager() {
               })
             }
           >
+            <LogOut size={13} />
             {uiText('下线其他设备')}
           </button>
         )}
       </div>
-      <div className="stack" style={{ gap: 6 }}>
-        {list.map((s) => (
-          <div className="host-service-row" key={s.id}>
-            <div className="host-service-row__info">
-              <strong style={{ fontSize: 13 }}>
-                {shortUa(s.ua)} {s.current ? uiText('（当前设备）') : ''}
-              </strong>
-              <small>
-                {s.ip || '—'} · {s.created ? time(s.created) + ' 登录 · ' : ''}
-                {uiText('过期 ')}
-                {time(s.expires)}
-              </small>
+      <div className="host-services sessions-list">
+        {list.map((s) => {
+          const { label, icon: DevIcon } = sessionDevice(s.ua)
+          return (
+            <div className="host-service-row is-session" key={s.id}>
+              <div className="session-row__lead">
+                <span className={'session-device-icon' + (s.current ? ' is-current' : '')}>
+                  <DevIcon size={15} />
+                </span>
+                <div className="host-service-row__info">
+                  <strong className="host-row-title">
+                    <span>{label}</span>
+                    {s.current && (
+                      <span className="badge ok session-current-badge">
+                        <i />
+                        {uiText('当前设备')}
+                      </span>
+                    )}
+                  </strong>
+                  <div className="session-meta">
+                    <span>{s.ip || '—'}</span>
+                    {s.created ? <span>{time(s.created)} {uiText('登录')}</span> : null}
+                    <span>
+                      {uiText('过期')} {time(s.expires)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              {!s.current && (
+                <button
+                  type="button"
+                  className="btn compact danger session-revoke-btn"
+                  disabled={revokingId === s.id}
+                  onClick={async () => {
+                    setRevokingId(s.id)
+                    try {
+                      await request(`sessions/${s.id}`, 'DELETE')
+                      notify(uiText('已下线该会话'))
+                      setTick((n) => n + 1)
+                    } catch (e) {
+                      notify(errorText(e), true)
+                    } finally {
+                      setRevokingId('')
+                    }
+                  }}
+                >
+                  {revokingId === s.id ? uiText('处理中…') : uiText('下线')}
+                </button>
+              )}
             </div>
-            {!s.current && (
-              <button
-                type="button"
-                className="btn compact danger"
-                onClick={async () => {
-                  await request(`sessions/${s.id}`, 'DELETE')
-                  notify(uiText('已下线该会话'))
-                  setTick((n) => n + 1)
-                }}
-              >
-                {uiText('下线')}
-              </button>
-            )}
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

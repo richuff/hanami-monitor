@@ -1,6 +1,22 @@
 import { uiText, fieldLabel, displayName } from './i18n'
 import { useState } from 'react'
-import { Server, Cpu, HardDrive, MemoryStick, Globe, RotateCw, ShieldCheck, Plus, Trash2, Play, Terminal as TerminalIcon, Activity } from 'lucide-react'
+import {
+  Server,
+  Cpu,
+  HardDrive,
+  MemoryStick,
+  Globe,
+  RotateCw,
+  ShieldCheck,
+  Plus,
+  Trash2,
+  Play,
+  Terminal as TerminalIcon,
+  Activity,
+  ChevronDown,
+  Copy,
+  X,
+} from 'lucide-react'
 import {
   useApp,
   Header,
@@ -9,6 +25,8 @@ import {
   SaveError,
   SourceIcon,
   bytes,
+  copyText,
+  errorText,
   format,
   duration,
   time,
@@ -22,7 +40,7 @@ import {
 
 import { Docker } from './docker'
 import type { Container } from './lib'
-import { RichSortableTable, RuiProgress, type SortableColumn } from './rui'
+import { RichSortableTable, RuiCheckbox, RuiProgress, type SortableColumn } from './rui'
 export function Facts({ rows }: { rows: Record<string, string | number | undefined> }) {
   return (
     <dl className="facts">
@@ -381,34 +399,36 @@ function HostEndpoints() {
     }
   }
   return (
-    <section className="panel">
+    <section className="panel host-endpoints-panel">
       <Header title={uiText('SSL 证书与端口巡检')}>
-        <button
-          type="button"
-          className="icon"
-          title={uiText('立即巡检')}
-          aria-label={uiText('立即巡检')}
-          onClick={() => {
-            setForce(true)
-            setTick((n) => n + 1)
-          }}
-        >
-          <RotateCw size={15} />
-        </button>
-        <button
-          type="button"
-          className="icon"
-          title={uiText('添加巡检目标')}
-          aria-label={uiText('添加巡检目标')}
-          onClick={() => setAdding((v) => !v)}
-        >
-          <Plus size={16} />
-        </button>
+        <div className="section-actions">
+          <button
+            type="button"
+            className="icon"
+            title={uiText('立即巡检')}
+            aria-label={uiText('立即巡检')}
+            disabled={busy}
+            onClick={() => {
+              setForce(true)
+              setTick((n) => n + 1)
+            }}
+          >
+            <RotateCw size={15} className={busy ? 'spin' : ''} />
+          </button>
+          <button
+            type="button"
+            className={'icon' + (adding ? ' is-active' : '')}
+            title={adding ? uiText('收起表单') : uiText('添加巡检目标')}
+            aria-label={adding ? uiText('收起表单') : uiText('添加巡检目标')}
+            onClick={() => setAdding((v) => !v)}
+          >
+            {adding ? <X size={15} /> : <Plus size={16} />}
+          </button>
+        </div>
       </Header>
       {adding && (
         <form
-          className="row wrap"
-          style={{ marginBottom: 12, gap: 8 }}
+          className="endpoint-form"
           onSubmit={(e) => {
             e.preventDefault()
             if (!host.trim()) return
@@ -432,33 +452,36 @@ function HostEndpoints() {
         >
           <input
             type="text"
+            className="endpoint-form__name"
             placeholder={uiText('名称（可选）')}
+            aria-label={uiText('巡检名称')}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            style={{ width: 120 }}
           />
           <input
             type="text"
+            className="endpoint-form__host"
             required
             placeholder={uiText('域名或 IP，如 richuff.top')}
+            aria-label={uiText('域名或 IP')}
             value={host}
             onChange={(e) => setHost(e.target.value)}
-            style={{ flex: 1, minWidth: 150 }}
           />
           <input
             type="number"
+            className="endpoint-form__port"
             min={1}
             max={65535}
+            aria-label={uiText('端口')}
+            placeholder="443"
             value={port}
             onChange={(e) => setPort(e.target.value)}
-            style={{ width: 84 }}
           />
-          <label className="row" style={{ gap: 4, fontSize: 13 }}>
-            <input type="checkbox" checked={tls} onChange={(e) => setTls(e.target.checked)} />
-            TLS/SSL
-          </label>
-          <button className="btn primary compact" type="submit" disabled={busy}>
-            {uiText('保存')}
+          <div className="endpoint-form__tls">
+            <RuiCheckbox checked={tls} onChange={setTls} label="TLS/SSL" />
+          </div>
+          <button className="btn primary compact endpoint-form__submit" type="submit" disabled={busy}>
+            {busy ? uiText('保存中…') : uiText('保存')}
           </button>
         </form>
       )}
@@ -468,15 +491,15 @@ function HostEndpoints() {
         <div className="host-services">
           {results.map((r) => {
             const warnSsl = r.tls && typeof r.daysLeft === 'number' && r.daysLeft <= 14
-            const badgeClass = !r.ok ? 'error' : warnSsl ? 'warn' : 'ok'
+            const badgeClass = !r.ok ? 'error' : warnSsl ? 'degraded' : 'ok'
             return (
-              <div className="host-service-row" key={r.id}>
+              <div className="host-service-row is-endpoint" key={r.id}>
                 <div className="host-service-row__info">
-                  <strong className="row" style={{ gap: 6 }}>
-                    <ShieldCheck size={14} />
-                    {r.name}
+                  <strong className="host-row-title">
+                    {r.tls ? <ShieldCheck size={14} /> : <Globe size={14} />}
+                    <span>{r.name}</span>
                   </strong>
-                  <small>
+                  <small title={`${r.host}:${r.port} · ${r.tls ? 'TLS' : 'TCP'} · ${r.latencyMs}ms${r.issuer ? ` · ${r.issuer}` : ''}`}>
                     {r.host}:{r.port} · {r.tls ? 'TLS' : 'TCP'} · {r.latencyMs}ms
                     {r.issuer ? ` · ${r.issuer}` : ''}
                   </small>
@@ -524,47 +547,95 @@ function HostRunbooks() {
       setResult(res)
       notify(uiText('指令执行完成：') + rb.name)
     } catch (e) {
-      notify(e instanceof Error ? e.message : String(e), true)
+      notify(errorText(e), true)
     } finally {
       setBusyId('')
     }
   }
   return (
-    <section className="panel">
+    <section className="panel host-runbooks-panel">
       <Header title={uiText('快捷运维指令')}>
-        <small>{uiText('白名单安全执行')}</small>
+        <small className="muted">{uiText('白名单安全执行')}</small>
       </Header>
-      <div className="row wrap" style={{ gap: 8 }}>
-        {list.map((rb) => (
-          <button
-            key={rb.id}
-            type="button"
-            className="btn compact"
-            disabled={!!busyId || (rb.write && !value?.canControl)}
-            title={rb.desc + (rb.write && !value?.canControl ? uiText('（只读模式不可用）') : '')}
-            onClick={() => {
-              if (rb.write) {
-                open({
-                  kind: 'confirm',
-                  title: rb.name,
-                  description: rb.desc + uiText('，确认执行吗？'),
-                  action: () => exec(rb),
-                })
-              } else {
-                void exec(rb)
-              }
-            }}
-          >
-            {rb.write ? <TerminalIcon size={13} /> : <Play size={13} />}
-            {busyId === rb.id ? uiText('执行中…') : rb.name}
-          </button>
-        ))}
+      <div className="runbook-grid">
+        {list.map((rb) => {
+          const running = busyId === rb.id
+          const disabled = !!busyId || (rb.write && !value?.canControl)
+          return (
+            <button
+              key={rb.id}
+              type="button"
+              className={'runbook-btn' + (rb.write ? ' is-write' : '') + (running ? ' is-running' : '')}
+              disabled={disabled}
+              title={rb.desc + (rb.write && !value?.canControl ? uiText('（只读模式不可用）') : '')}
+              onClick={() => {
+                if (rb.write) {
+                  open({
+                    kind: 'confirm',
+                    title: rb.name,
+                    description: rb.desc + uiText('，确认执行吗？'),
+                    action: () => exec(rb),
+                  })
+                } else {
+                  void exec(rb)
+                }
+              }}
+            >
+              <span className="runbook-btn__head">
+                <span className="runbook-btn__icon">
+                  {running ? (
+                    <RotateCw size={14} className="spin" />
+                  ) : rb.write ? (
+                    <TerminalIcon size={14} />
+                  ) : (
+                    <Play size={14} />
+                  )}
+                </span>
+                <strong className="runbook-btn__name">{running ? uiText('执行中…') : rb.name}</strong>
+                {rb.write && <span className="runbook-btn__tag">{uiText('运维')}</span>}
+              </span>
+              <small className="runbook-btn__desc">{rb.desc}</small>
+            </button>
+          )
+        })}
       </div>
       {result && (
-        <div className="docker-terminal" style={{ marginTop: 12 }}>
-          <div className="terminal-cmd">
-            <span>{result.name} · {result.elapsedMs}ms</span>
-            <small className={result.exitCode === 0 ? 'ok' : 'err'}>exit {result.exitCode}</small>
+        <div className="runbook-result docker-terminal">
+          <div className="runbook-result__head">
+            <div className="runbook-result__title">
+              <strong>{result.name}</strong>
+              <small className="muted">{result.elapsedMs} ms</small>
+            </div>
+            <div className="runbook-result__actions">
+              <span className={'badge ' + (result.exitCode === 0 ? 'ok' : 'error')}>
+                <i />
+                exit {result.exitCode}
+              </span>
+              {result.output && (
+                <button
+                  type="button"
+                  className="icon"
+                  title={uiText('复制输出')}
+                  aria-label={uiText('复制输出')}
+                  onClick={() =>
+                    void copyText(result.output)
+                      .then(() => notify(uiText('已复制指令输出')))
+                      .catch((e) => notify(errorText(e), true))
+                  }
+                >
+                  <Copy size={14} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon"
+                title={uiText('关闭输出')}
+                aria-label={uiText('关闭输出')}
+                onClick={() => setResult(null)}
+              >
+                <X size={14} />
+              </button>
+            </div>
           </div>
           <div className="terminal-out">
             <pre>{result.output || uiText('(无输出)')}</pre>
@@ -591,66 +662,100 @@ function HostNginxSnapshot() {
   const { value } = useData<NginxSnap>('host/nginx-logs', tick, true)
   if (!value) return null
   return (
-    <section className="panel">
+    <section className="panel host-nginx-panel">
       <Header title={uiText('Nginx 访问与异常快照')}>
-        <button
-          type="button"
-          className="icon"
-          title={uiText('刷新日志快照')}
-          aria-label={uiText('刷新日志快照')}
-          onClick={() => setTick((n) => n + 1)}
-        >
-          <RotateCw size={15} />
-        </button>
+        <div className="section-actions">
+          {value.available && (
+            <small className="muted mobile-hide">{uiText(`最近 ${value.total} 条访问记录`)}</small>
+          )}
+          <button
+            type="button"
+            className="icon"
+            title={uiText('刷新日志快照')}
+            aria-label={uiText('刷新日志快照')}
+            onClick={() => setTick((n) => n + 1)}
+          >
+            <RotateCw size={15} />
+          </button>
+        </div>
       </Header>
       {!value.available ? (
         <Empty>{value.error || uiText('无法读取 Nginx 日志')}</Empty>
       ) : (
-        <div className="stack" style={{ gap: 12 }}>
-          <div className="row wrap" style={{ gap: 8 }}>
-            <span className="badge ok"><i />2xx: {value.status2xx}</span>
-            <span className="badge"><i />3xx: {value.status3xx}</span>
-            <span className={'badge ' + (value.status4xx > 50 ? 'warn' : '')}><i />4xx: {value.status4xx}</span>
-            <span className={'badge ' + (value.status5xx > 0 ? 'error' : 'ok')}><i />5xx: {value.status5xx}</span>
-            <small className="muted">{uiText(`最近 ${value.total} 条访问记录`)}</small>
+        <div className="stack nginx-snap">
+          <div className="nginx-kpi-grid">
+            <div className="nginx-kpi is-ok">
+              <span>2xx</span>
+              <strong>{value.status2xx}</strong>
+            </div>
+            <div className="nginx-kpi is-info">
+              <span>3xx</span>
+              <strong>{value.status3xx}</strong>
+            </div>
+            <div className={'nginx-kpi' + (value.status4xx > 50 ? ' is-warn' : '')}>
+              <span>4xx</span>
+              <strong>{value.status4xx}</strong>
+            </div>
+            <div className={'nginx-kpi' + (value.status5xx > 0 ? ' is-error' : ' is-ok')}>
+              <span>5xx</span>
+              <strong>{value.status5xx}</strong>
+            </div>
           </div>
           {value.topErrors.length > 0 && (
-            <details open>
-              <summary className="row" style={{ gap: 6, cursor: 'pointer' }}>
-                <Activity size={14} />
-                <strong>{uiText('高频 4xx / 5xx 路径')} ({value.topErrors.length})</strong>
+            <details className="nginx-details" open>
+              <summary className="nginx-details__summary">
+                <span className="nginx-details__label">
+                  <Activity size={14} />
+                  <strong>{uiText('高频 4xx / 5xx 路径')}</strong>
+                  <span className="badge">{value.topErrors.length}</span>
+                </span>
+                <ChevronDown size={15} className="nginx-details__chev" />
               </summary>
-              <div className="stack" style={{ marginTop: 8, gap: 4 }}>
+              <div className="nginx-err-list">
                 {value.topErrors.map((e, i) => (
-                  <small key={i} className="mono-cell">
-                    [{e.status}] {e.method} {e.path} · {e.count} 次
-                  </small>
+                  <div key={i} className="nginx-err-row">
+                    <span className={'nginx-code ' + (e.status >= 500 ? 'is-error' : 'is-warn')}>
+                      {e.status}
+                    </span>
+                    <span className="nginx-method">{e.method}</span>
+                    <span className="nginx-path">{e.path}</span>
+                    <span className="nginx-count">{e.count}</span>
+                  </div>
                 ))}
               </div>
             </details>
           )}
           {value.topIps.length > 0 && (
-            <details>
-              <summary style={{ cursor: 'pointer' }}>
-                <strong>{uiText('来源 IP Top')} ({value.topIps.length})</strong>
+            <details className="nginx-details">
+              <summary className="nginx-details__summary">
+                <span className="nginx-details__label">
+                  <Globe size={14} />
+                  <strong>{uiText('来源 IP Top')}</strong>
+                  <span className="badge">{value.topIps.length}</span>
+                </span>
+                <ChevronDown size={15} className="nginx-details__chev" />
               </summary>
-              <div className="row wrap" style={{ marginTop: 8, gap: 8 }}>
+              <div className="nginx-ip-grid">
                 {value.topIps.map((item) => (
-                  <small key={item.ip} className="badge">
-                    {item.ip} · {item.count}
-                  </small>
+                  <span key={item.ip} className="nginx-ip-chip">
+                    <code>{item.ip}</code>
+                    <b>{item.count}</b>
+                  </span>
                 ))}
               </div>
             </details>
           )}
           {value.errorLines.length > 0 && (
-            <details>
-              <summary style={{ cursor: 'pointer' }}>
-                <strong>{uiText('最近 Error 日志')} ({value.errorLines.length})</strong>
+            <details className="nginx-details">
+              <summary className="nginx-details__summary">
+                <span className="nginx-details__label">
+                  <TerminalIcon size={14} />
+                  <strong>{uiText('最近 Error 日志')}</strong>
+                  <span className="badge error">{value.errorLines.length}</span>
+                </span>
+                <ChevronDown size={15} className="nginx-details__chev" />
               </summary>
-              <pre style={{ marginTop: 8, maxHeight: 200, overflow: 'auto', fontSize: 12 }}>
-                {value.errorLines.join('\n')}
-              </pre>
+              <pre className="nginx-error-pre">{value.errorLines.join('\n')}</pre>
             </details>
           )}
         </div>

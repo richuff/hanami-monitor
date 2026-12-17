@@ -138,6 +138,7 @@ export function ClipboardPage() {
   const [lastSyncedAt, setLastSyncedAt] = useState<number>(0)
   const [recentFiles, setRecentFiles] = useState<string[]>([])
   const [previewImg, setPreviewImg] = useState<ClipboardItem | null>(null)
+  const [lightboxStatus, setLightboxStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
   const imgInputRef = useRef<HTMLInputElement>(null)
   const lastRefreshRef = useRef(0)
   const copiedTimerRef = useRef<number | null>(null)
@@ -146,6 +147,21 @@ export function ClipboardPage() {
     const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 220)
     return () => window.clearTimeout(timer)
   }, [query])
+
+  useEffect(() => {
+    if (!previewImg) return
+    setLightboxStatus('loading')
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewImg(null)
+    }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [previewImg])
 
   const [clipData, setClipData] = useState<ClipboardInfo | undefined>(undefined)
   const [clipError, setClipError] = useState<string | undefined>(undefined)
@@ -513,18 +529,25 @@ export function ClipboardPage() {
             const blob = await resp.blob()
             const pngBlob = blob.type === 'image/png' ? blob : await new Promise<Blob>((resolve, reject) => {
               const img = new window.Image()
+              const objUrl = URL.createObjectURL(blob)
               img.onload = () => {
+                URL.revokeObjectURL(objUrl)
                 const canvas = document.createElement('canvas')
                 canvas.width = img.naturalWidth
                 canvas.height = img.naturalHeight
                 canvas.getContext('2d')?.drawImage(img, 0, 0)
                 canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('转换 PNG 失败'))), 'image/png')
               }
-              img.onerror = () => reject(new Error('加载图片失败'))
-              img.src = URL.createObjectURL(blob)
+              img.onerror = () => {
+                URL.revokeObjectURL(objUrl)
+                reject(new Error('加载图片失败'))
+              }
+              img.src = objUrl
             })
             await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': pngBlob })])
             setCopiedId(item.id)
+            if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current)
+            copiedTimerRef.current = window.setTimeout(() => setCopiedId(''), 1800)
             notify(uiText('已复制图片到剪贴板'))
             return
           }
@@ -899,13 +922,21 @@ export function ClipboardPage() {
                             {uiText('链接')}
                           </span>
                         )}
+                        {item.kind === 'image' && (
+                          <span className="clip-badge is-link">
+                            <ImageIcon size={11} />
+                            {uiText('图片')}
+                          </span>
+                        )}
                         <span className="clip-badge">
                           <HighlightText text={item.device} terms={searchTerms} />
                         </span>
                         <span className="clip-meta-text">{time(item.time)}</span>
-                        <span className="clip-meta-text">
-                          {item.content.length} {uiText('字')}
-                        </span>
+                        {item.kind !== 'image' && (
+                          <span className="clip-meta-text">
+                            {item.content.length} {uiText('字')}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -1045,9 +1076,63 @@ export function ClipboardPage() {
           className="clip-img-lightbox"
           role="dialog"
           aria-modal="true"
+          aria-label={uiText('图片预览')}
           onClick={() => setPreviewImg(null)}
         >
-          <img src={`/api/clipboard/${previewImg.id}/image`} alt={previewImg.content} />
+          <button
+            type="button"
+            className="clip-img-lightbox__close"
+            title={uiText('关闭预览')}
+            aria-label={uiText('关闭预览')}
+            onClick={() => setPreviewImg(null)}
+          >
+            <X size={20} />
+          </button>
+          <div className="clip-img-lightbox__stage">
+            {lightboxStatus === 'error' ? (
+              <div className="clip-img-lightbox__status">{uiText('图片加载失败，请尝试下载查看')}</div>
+            ) : (
+              <>
+                {lightboxStatus === 'loading' && (
+                  <div className="clip-img-lightbox__status">{uiText('正在加载图片…')}</div>
+                )}
+                <img
+                  src={`/api/clipboard/${previewImg.id}/image`}
+                  alt={previewImg.content}
+                  className={lightboxStatus === 'loaded' ? 'is-loaded' : 'is-loading'}
+                  onLoad={() => setLightboxStatus('loaded')}
+                  onError={() => setLightboxStatus('error')}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </>
+            )}
+          </div>
+          <div className="clip-img-lightbox__bar" onClick={(e) => e.stopPropagation()}>
+            <div className="clip-img-lightbox__meta">
+              <strong title={previewImg.content}>{previewImg.content.replace(/^\[图片\]\s*/, '')}</strong>
+              <small>
+                {previewImg.device} · {time(previewImg.time)}
+              </small>
+            </div>
+            <div className="clip-img-lightbox__actions">
+              <button
+                type="button"
+                className="btn compact clip-img-lightbox__btn"
+                onClick={() => void handleCopy(previewImg)}
+              >
+                {copiedId === previewImg.id ? <Check size={15} /> : <ClipboardCopy size={15} />}
+                <span>{copiedId === previewImg.id ? uiText('已复制') : uiText('复制图片')}</span>
+              </button>
+              <a
+                className="btn compact primary clip-img-lightbox__btn"
+                href={`/api/clipboard/${previewImg.id}/image`}
+                download={`hanami-clip-${previewImg.id.slice(0, 8)}.png`}
+              >
+                <Download size={15} />
+                <span>{uiText('下载')}</span>
+              </a>
+            </div>
+          </div>
         </div>
       )}
     </>

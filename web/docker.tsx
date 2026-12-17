@@ -505,40 +505,49 @@ function ContainerTerminal({ c, workdir }: { c: Container; workdir?: string }) {
   }
   return (
     <details className="docker-terminal">
-      <summary>
-        <span className="row">
+      <summary className="docker-terminal__summary">
+        <span className="docker-terminal__title">
           <TerminalIcon size={15} />
           <strong>{uiText('交互终端')}</strong>
-          <small>{dir}</small>
+          <code className="docker-terminal__dir" title={dir}>
+            {dir}
+          </code>
         </span>
+        <ChevronDown size={15} className="docker-terminal__chev" />
       </summary>
-      <div className="stack" style={{ marginTop: 10 }}>
-        <div className="row wrap">
-          {['ls -la', 'ps aux', 'df -h', 'env'].map((q) => (
-            <button key={q} className="btn compact" type="button" disabled={busy} onClick={() => runCmd(q)}>
-              {q}
-            </button>
-          ))}
-          <input
-            type="text"
-            style={{ width: 130, marginLeft: 'auto' }}
-            value={dir}
-            onChange={(e) => setDir(e.target.value)}
-            placeholder={uiText('工作目录 /')}
-            aria-label={uiText('工作目录')}
-          />
-          {blocks.length > 0 && (
-            <button className="btn compact" type="button" onClick={() => setBlocks([])}>
-              {uiText('清屏')}
-            </button>
-          )}
+      <div className="docker-terminal__body">
+        <div className="docker-terminal__bar">
+          <div className="docker-terminal__presets">
+            {['ls -la', 'ps aux', 'df -h', 'env'].map((q) => (
+              <button key={q} className="btn compact docker-terminal__preset" type="button" disabled={busy} onClick={() => runCmd(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+          <div className="docker-terminal__meta">
+            <input
+              type="text"
+              className="docker-terminal__cwd"
+              value={dir}
+              onChange={(e) => setDir(e.target.value)}
+              placeholder={uiText('工作目录 /')}
+              aria-label={uiText('工作目录')}
+            />
+            {blocks.length > 0 && (
+              <button className="btn compact" type="button" onClick={() => setBlocks([])}>
+                {uiText('清屏')}
+              </button>
+            )}
+          </div>
         </div>
         {blocks.length > 0 && (
           <div className="terminal-out" ref={outRef}>
             {blocks.map((b) => (
               <div key={b.id} className="terminal-block">
                 <div className="terminal-cmd">
-                  <span>{b.dir} $ {b.cmd}</span>
+                  <span className="terminal-cmd__line">
+                    {b.dir} $ {b.cmd}
+                  </span>
                   <small className={b.code === 0 ? 'ok' : 'err'}>exit {b.code}</small>
                 </div>
                 {b.err ? (
@@ -553,14 +562,14 @@ function ContainerTerminal({ c, workdir }: { c: Container; workdir?: string }) {
                     ))}
                   </pre>
                 ) : (
-                  <small className="muted">{uiText('(无输出)')}</small>
+                  <small className="terminal-empty">{uiText('(无输出)')}</small>
                 )}
               </div>
             ))}
           </div>
         )}
         <form
-          className="row"
+          className="docker-terminal__form"
           onSubmit={(e) => {
             e.preventDefault()
             runCmd()
@@ -583,7 +592,7 @@ function ContainerTerminal({ c, workdir }: { c: Container; workdir?: string }) {
                 setCmd(next >= 0 ? history[next] : '')
               }
             }}
-            placeholder={uiText('输入容器内 Shell 命令，如 ls -la /app')}
+            placeholder={uiText('输入 Shell 命令，如 ls -la')}
             disabled={busy}
           />
           <button className="btn primary compact" type="submit" disabled={busy || !cmd.trim()}>
@@ -801,37 +810,41 @@ export function Docker({ list }: { list: Container[] }) {
   return (
     <section className="panel docker-panel">
       <Header title={uiText('容器列表 · ') + list.length}>
-        {images && (
-          <small className="muted">
-            {uiText('镜像')} {images.totalCount} · {bytes(images.totalSize)}
-          </small>
-        )}
-        {control && images && images.danglingCount > 0 && (
-          <button
-            className="btn compact"
-            type="button"
-            onClick={() =>
-              confirm(
-                uiText('清理悬空镜像'),
-                uiText(`将删除 ${images.danglingCount} 个未使用的悬空镜像，预计释放 ${bytes(images.danglingSize)}。`),
-                {},
-                false,
-                'docker/images/prune',
-              )
-            }
-          >
-            <Trash2 size={14} />
-            {uiText('清理镜像')} ({images.danglingCount})
-          </button>
-        )}
-        <input
-          className="search"
-          type="search"
-          placeholder={uiText('搜索项目、服务或镜像')}
-          aria-label={uiText('搜索容器或镜像')}
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
+        <div className="docker-header-tools">
+          {images && (
+            <div className="docker-header-tools__images">
+              <span className="docker-images-meta">
+                {uiText('镜像')} {images.totalCount} · {bytes(images.totalSize)}
+              </span>
+              {control && images.danglingCount > 0 && (
+                <button
+                  className="btn compact"
+                  type="button"
+                  onClick={() =>
+                    confirm(
+                      uiText('清理悬空镜像'),
+                      uiText(`将删除 ${images.danglingCount} 个未使用的悬空镜像，预计释放 ${bytes(images.danglingSize)}。`),
+                      {},
+                      false,
+                      'docker/images/prune',
+                    )
+                  }
+                >
+                  <Trash2 size={14} />
+                  {uiText('清理镜像')} ({images.danglingCount})
+                </button>
+              )}
+            </div>
+          )}
+          <input
+            className="search"
+            type="search"
+            placeholder={uiText('搜索项目、服务或镜像')}
+            aria-label={uiText('搜索容器或镜像')}
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
       </Header>
       {!control && (
         <div className="notice">
@@ -904,25 +917,27 @@ export function Docker({ list }: { list: Container[] }) {
                             <Ports c={c} />
                           </td>
                           <td>
-                            {!english && c.state && c.status !== c.state ? (
-                              <>
-                                {fieldLabel(c.state)}
-                                <small>{c.status}</small>
-                              </>
-                            ) : (
-                              fieldLabel(c.status)
-                            )}
-                            {statsMap[c.id] && (
-                              <small className="muted">
-                                CPU {statsMap[c.id].cpuPercent ?? '—'}% ·{' '}
-                                {statsMap[c.id].memUsed != null ? bytes(statsMap[c.id].memUsed!) : '—'}
-                              </small>
-                            )}
-                            {c.protected && (
-                              <small className="protected">
-                                <LockKeyhole size={12} /> {uiText('受保护')}
-                              </small>
-                            )}
+                            <div className="container-status-cell">
+                              {!english && c.state && c.status !== c.state ? (
+                                <>
+                                  <span className="container-status-cell__main">{fieldLabel(c.state)}</span>
+                                  <small>{c.status}</small>
+                                </>
+                              ) : (
+                                <span className="container-status-cell__main">{fieldLabel(c.status)}</span>
+                              )}
+                              {statsMap[c.id] && (
+                                <span className="container-stats-pill">
+                                  CPU {statsMap[c.id].cpuPercent ?? '—'}% ·{' '}
+                                  {statsMap[c.id].memUsed != null ? bytes(statsMap[c.id].memUsed!) : '—'}
+                                </span>
+                              )}
+                              {c.protected && (
+                                <small className="protected">
+                                  <LockKeyhole size={12} /> {uiText('受保护')}
+                                </small>
+                              )}
+                            </div>
                           </td>
                           <td>
                             <div className="row">

@@ -587,7 +587,7 @@ export function createMonitor({
   function inspectFileShare(token) {
     if (!/^[A-Za-z0-9_-]{8,32}$/.test(token)) return null
     const row = one(
-      'SELECT s.token,s.fileId,s.expiresAt,s.maxDownloads,s.downloadCount,s.codeHash,s.createdAt,f.name,f.size,f.mime FROM file_shares s JOIN files f ON f.id=s.fileId WHERE s.token=?',
+      'SELECT s.token,s.fileId,s.expiresAt,s.maxDownloads,s.downloadCount,s.codeHash,s.createdAt,f.name,f.size,f.type AS mime FROM file_shares s JOIN files f ON f.id=s.fileId WHERE s.token=?',
       token,
     )
     if (!row) return null
@@ -673,17 +673,18 @@ export function createMonitor({
     return { ...item, kind: 'text', mime: '' }
   }
   function addClipImage(item) {
+    const content = item.content || '[图片] ' + (item.name || 'image.png')
     run(
       "INSERT INTO clipboard(id,content,device,time,pinned,kind,mime) VALUES(?,?,?,?,?,'image',?)",
       item.id,
-      item.content,
+      content,
       item.device,
       item.time,
       item.pinned ? 1 : 0,
       item.mime || 'image/png',
     )
-    event('已保存剪贴板图片 · ' + item.device + ' · ' + item.content)
-    return { ...item, kind: 'image' }
+    event('已保存剪贴板图片 · ' + item.device + ' · ' + content)
+    return { ...item, content, kind: 'image' }
   }
   function pinClip(id, pinned) {
     const row = clip(id)

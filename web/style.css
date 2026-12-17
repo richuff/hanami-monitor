@@ -1420,6 +1420,18 @@ dialog > section {
   padding: 23px 25px calc(23px + env(safe-area-inset-bottom, 0px));
   background: var(--panel);
 }
+dialog:not(.container-drawer) > section {
+  padding-top: 0;
+}
+dialog:not(.container-drawer) > section > .dialog-title {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  margin: 0 -25px 18px;
+  padding: 18px 25px 14px;
+  border-bottom: 1px solid var(--line);
+}
 .dialog-title {
   margin-bottom: 21px;
 }
@@ -1468,6 +1480,7 @@ pre {
   bottom: 32px;
   left: 50%;
   margin: auto;
+  pointer-events: none;
   background: #242638;
   color: white;
   border-radius: 12px;

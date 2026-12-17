@@ -11,6 +11,8 @@ import {
   FileImage,
   FileText,
   HardDrive,
+  Link2,
+  LockKeyhole,
   RefreshCw,
   Share2,
   CheckSquare,
@@ -461,44 +463,10 @@ export function Files() {
             }
           >
             {value && value.files.length > 0 && (
-              <>
-                {selecting && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn compact"
-                      onClick={() =>
-                        setSelected(
-                          selected.length === value.files.length ? [] : value.files.map((f) => f.id),
-                        )
-                      }
-                    >
-                      {selected.length === value.files.length ? uiText('全不选') : uiText('全选')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn compact primary"
-                      disabled={!selected.length || batchBusy}
-                      onClick={() => void batchDownload()}
-                    >
-                      <Package size={14} />
-                      {batchBusy ? uiText('打包中…') : `${uiText('打包')} (${selected.length})`}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon danger"
-                      title={uiText('批量删除')}
-                      aria-label={uiText('批量删除')}
-                      disabled={!selected.length || batchBusy}
-                      onClick={batchDelete}
-                    >
-                      <Trash size={15} />
-                    </button>
-                  </>
-                )}
+              <div className="section-actions">
                 <button
                   type="button"
-                  className={'icon' + (selecting ? ' active' : '')}
+                  className={'icon' + (selecting ? ' is-active' : '')}
                   title={selecting ? uiText('退出多选') : uiText('多选操作')}
                   aria-label={selecting ? uiText('退出多选') : uiText('多选操作')}
                   onClick={() => {
@@ -518,9 +486,50 @@ export function Files() {
                 >
                   <Eraser size={15} />
                 </button>
-              </>
+              </div>
             )}
           </Header>
+          {selecting && value && value.files.length > 0 && (
+            <div className="files-batch-bar">
+              <div className="files-batch-bar__left">
+                <button
+                  type="button"
+                  className="btn compact"
+                  onClick={() =>
+                    setSelected(
+                      selected.length === value.files.length ? [] : value.files.map((f) => f.id),
+                    )
+                  }
+                >
+                  {selected.length === value.files.length ? uiText('全不选') : uiText('全选')}
+                </button>
+                <small className="muted">
+                  {uiText(`已选 ${selected.length} / ${value.files.length}`)}
+                </small>
+              </div>
+              <div className="files-batch-bar__right">
+                <button
+                  type="button"
+                  className="btn compact primary"
+                  disabled={!selected.length || batchBusy}
+                  onClick={() => void batchDownload()}
+                >
+                  <Package size={14} />
+                  {batchBusy ? uiText('打包中…') : `${uiText('打包')} (${selected.length})`}
+                </button>
+                <button
+                  type="button"
+                  className="icon danger"
+                  title={uiText('批量删除')}
+                  aria-label={uiText('批量删除')}
+                  disabled={!selected.length || batchBusy}
+                  onClick={batchDelete}
+                >
+                  <Trash size={15} />
+                </button>
+              </div>
+            </div>
+          )}
           <SaveError msg={error || ''} />
           {value ? (
             <>
@@ -553,12 +562,27 @@ export function Files() {
                   {value.files.map((file) => {
                     const Icon = fileIcon(file.type)
                     const dl = downloads[file.id]
+                    const checked = selected.includes(file.id)
                     return (
-                      <div className="file-row" key={file.id}>
+                      <div
+                        className={'file-row' + (selecting ? ' is-selecting' : '') + (checked ? ' is-selected' : '')}
+                        key={file.id}
+                        onClick={
+                          selecting
+                            ? (e) => {
+                                if ((e.target as Element).closest('button,a,input,label')) return
+                                setSelected((prev) =>
+                                  prev.includes(file.id) ? prev.filter((id) => id !== file.id) : [...prev, file.id],
+                                )
+                              }
+                            : undefined
+                        }
+                      >
                         {selecting && (
                           <input
                             type="checkbox"
-                            checked={selected.includes(file.id)}
+                            className="ui-checkbox"
+                            checked={checked}
                             aria-label={uiText('选择 ') + file.name}
                             onChange={(e) =>
                               setSelected((prev) =>
@@ -735,7 +759,7 @@ export function Files() {
       </dialog>
       <dialog
         ref={shareDialogRef}
-        className="container-file-modal"
+        className="container-file-modal share-modal"
         aria-label={shareTarget ? uiText('文件外链分享 · ') + shareTarget.name : uiText('文件外链分享')}
         onCancel={(e) => {
           e.preventDefault()
@@ -746,12 +770,15 @@ export function Files() {
         }}
       >
         {shareTarget && (
-          <section className="container-file-modal__section" style={{ padding: 18 }}>
+          <section className="container-file-modal__section">
             <div className="container-file-viewer__head">
-              <strong title={shareTarget.name}>
-                {uiText('外链分享 · ')}
-                {shareTarget.name}
-              </strong>
+              <span className="share-modal__title">
+                <Link2 size={15} />
+                <strong title={shareTarget.name}>
+                  {uiText('外链分享 · ')}
+                  {shareTarget.name}
+                </strong>
+              </span>
               <button
                 type="button"
                 className="icon"
@@ -761,78 +788,120 @@ export function Files() {
                 <X size={16} />
               </button>
             </div>
-            <div className="stack" style={{ marginTop: 12 }}>
-              <div className="row wrap" style={{ gap: 8 }}>
-                <select value={shareTtl} onChange={(e) => setShareTtl(e.target.value)} aria-label={uiText('有效期')}>
-                  <option value="1">{uiText('1 小时有效')}</option>
-                  <option value="24">{uiText('24 小时有效')}</option>
-                  <option value="168">{uiText('7 天有效')}</option>
-                </select>
-                <select value={shareMaxDl} onChange={(e) => setShareMaxDl(e.target.value)} aria-label={uiText('下载次数')}>
-                  <option value="0">{uiText('不限次数')}</option>
-                  <option value="1">{uiText('限 1 次')}</option>
-                  <option value="5">{uiText('限 5 次')}</option>
-                  <option value="20">{uiText('限 20 次')}</option>
-                </select>
-                <input
-                  type="text"
-                  placeholder={uiText('提取码（可选）')}
-                  value={shareCode}
-                  onChange={(e) => setShareCode(e.target.value)}
-                  style={{ width: 130 }}
-                />
+            <div className="share-modal__body">
+              <form
+                className="share-form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void createShare()
+                }}
+              >
+                <label className="share-field">
+                  <span>{uiText('有效期')}</span>
+                  <select className="ui-select" value={shareTtl} onChange={(e) => setShareTtl(e.target.value)}>
+                    <option value="1">{uiText('1 小时')}</option>
+                    <option value="24">{uiText('24 小时')}</option>
+                    <option value="168">{uiText('7 天')}</option>
+                  </select>
+                </label>
+                <label className="share-field">
+                  <span>{uiText('下载次数')}</span>
+                  <select className="ui-select" value={shareMaxDl} onChange={(e) => setShareMaxDl(e.target.value)}>
+                    <option value="0">{uiText('不限次数')}</option>
+                    <option value="1">{uiText('限 1 次')}</option>
+                    <option value="5">{uiText('限 5 次')}</option>
+                    <option value="20">{uiText('限 20 次')}</option>
+                  </select>
+                </label>
+                <label className="share-field share-field--code">
+                  <span>{uiText('提取码（可选）')}</span>
+                  <input
+                    type="text"
+                    placeholder={uiText('留空免提取码')}
+                    value={shareCode}
+                    onChange={(e) => setShareCode(e.target.value)}
+                  />
+                </label>
                 <button
-                  type="button"
-                  className="btn primary compact"
+                  type="submit"
+                  className="btn primary share-form__submit"
                   disabled={shareBusy}
-                  onClick={() => void createShare()}
                 >
                   {shareBusy ? uiText('生成中…') : uiText('生成外链')}
                 </button>
-              </div>
-              {shareList.length > 0 ? (
-                <div className="stack" style={{ gap: 8 }}>
-                  {shareList.map((s) => {
-                    const url = `${window.location.origin}/s/${s.token}`
-                    return (
-                      <div className="host-service-row" key={s.token}>
-                        <div className="host-service-row__info">
-                          <strong style={{ fontSize: 13 }}>{url}</strong>
-                          <small>
-                            {uiText('有效期至')} {time(s.expiresAt)} ·{' '}
-                            {s.maxDownloads > 0 ? `${s.downloadCount}/${s.maxDownloads} 次` : uiText('不限次数')}
-                            {s.hasCode ? uiText(' · 需提取码') : ''}
-                          </small>
-                        </div>
-                        <div className="host-service-row__actions">
-                          <button
-                            type="button"
-                            className="icon"
-                            title={uiText('复制链接')}
-                            onClick={() =>
-                              void copyText(url)
-                                .then(() => notify(uiText('已复制外链')))
-                                .catch((e) => notify(errorText(e), true))
-                            }
-                          >
-                            <Copy size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon danger"
-                            title={uiText('撤销')}
-                            onClick={() => void revokeShare(s.token)}
-                          >
-                            <Trash size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
+              </form>
+              <div className="share-list-section">
+                <div className="share-list-section__head">
+                  <strong>{uiText('生效中的外链')}</strong>
+                  <span className="badge">{shareList.length}</span>
                 </div>
-              ) : (
-                <small className="muted">{uiText('当前暂无生效中的外链，点击上方「生成外链」创建。')}</small>
-              )}
+                {shareList.length > 0 ? (
+                  <div className="share-list">
+                    {shareList.map((s) => {
+                      const url = `${window.location.origin}/s/${s.token}`
+                      return (
+                        <div className="share-item" key={s.token}>
+                          <div className="share-item__info">
+                            <button
+                              type="button"
+                              className="share-item__url"
+                              title={uiText('点击复制链接')}
+                              onClick={() =>
+                                void copyText(url)
+                                  .then(() => notify(uiText('已复制外链')))
+                                  .catch((e) => notify(errorText(e), true))
+                              }
+                            >
+                              {url}
+                            </button>
+                            <div className="share-item__meta">
+                              <span>
+                                {uiText('至')} {time(s.expiresAt)}
+                              </span>
+                              <span>·</span>
+                              <span>
+                                {s.maxDownloads > 0 ? `${s.downloadCount}/${s.maxDownloads} 次` : uiText('不限次数')}
+                              </span>
+                              {s.hasCode && (
+                                <span className="share-item__lock">
+                                  <LockKeyhole size={11} />
+                                  {uiText('提取码')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="share-item__actions">
+                            <button
+                              type="button"
+                              className="icon"
+                              title={uiText('复制链接')}
+                              aria-label={uiText('复制链接')}
+                              onClick={() =>
+                                void copyText(url)
+                                  .then(() => notify(uiText('已复制外链')))
+                                  .catch((e) => notify(errorText(e), true))
+                              }
+                            >
+                              <Copy size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon danger"
+                              title={uiText('撤销')}
+                              aria-label={uiText('撤销')}
+                              onClick={() => void revokeShare(s.token)}
+                            >
+                              <Trash size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="share-empty">{uiText('当前暂无生效中的外链，点击上方「生成外链」创建。')}</p>
+                )}
+              </div>
             </div>
           </section>
         )}
