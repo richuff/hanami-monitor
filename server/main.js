@@ -9,7 +9,7 @@ import path from 'node:path'
 import { crc32 } from 'node:zlib'
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
 import { createMonitor } from './monitor.js'
-import { hostServices, restartHostService } from './probes.js'
+import { hostServices, restartHostService, listRunbooks, runRunbook, nginxLogSnapshot } from './probes.js'
 import { alertOptions } from './alerts.js'
 import { Fault, tcpOrigin } from './protocol.js'
 
@@ -198,6 +198,50 @@ async function uploadFile(req, res, url) {
   }
   return send(res, { file: item }, 201)
 }
+async function uploadClipImage(req, res, url) {
+  const maxImg = 10 * 1024 * 1024
+  const declared = Number(req.headers['content-length'])
+  const known = Number.isFinite(declared) && declared >= 0
+  if (known && !declared) throw new Fault('请选择图片', 400)
+  if (known && declared > maxImg) throw new Fault('剪贴板图片超过 10 MB 上限', 413)
+  const type =
+    String(req.headers['content-type'] || 'image/png')
+      .split(';')[0]
+      .trim()
+      .slice(0, 64) || 'image/png'
+  if (!type.startsWith('image/')) throw new Fault('仅支持图片格式', 400)
+  const name = safeFilename(url.searchParams.get('name') || 'screenshot.png')
+  const device = String(url.searchParams.get('device') || 'Web').trim().slice(0, 32) || 'Web'
+  const id = randomBytes(16).toString('hex')
+  const temp = path.join(monitor.clipImagesDir, id + '.part')
+  const target = path.join(monitor.clipImagesDir, id)
+  let received = 0
+  try {
+    const counter = new Transform({
+      transform(chunk, _encoding, callback) {
+        received += chunk.length
+        if (received > maxImg) return callback(new Fault('剪贴板图片超过 10 MB 上限', 413))
+        callback(null, chunk)
+      },
+    })
+    await pipeline(req, counter, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }))
+    if (known && received !== declared) throw new Fault('上传中断，请重试', 400)
+    fs.renameSync(temp, target)
+  } catch (error) {
+    fs.rmSync(temp, { force: true })
+    throw error
+  }
+  const item = monitor.addClipImage({
+    id,
+    name: `${name} (${Math.max(1, Math.round(received / 1024))} KB)`,
+    mime: type,
+    size: received,
+    device,
+    time: Date.now(),
+  })
+  broadcastClip('add')
+  return send(res, { item }, 201)
+}
 
 async function api(req, res, url) {
   const route = url.pathname,
@@ -254,7 +298,10 @@ async function api(req, res, url) {
     const remember = body.remember !== false
     const ttlMs = remember ? 30 * 86400000 : 12 * 3600000
     const sid = randomBytes(32).toString('hex')
-    monitor.createSession(hexHash(sid), ttlMs, pwDigest)
+    monitor.createSession(hexHash(sid), ttlMs, pwDigest, {
+      ua: req.headers['user-agent'] || '',
+      ip: requester.getStore() || '',
+    })
     res.setHeader(
       'Set-Cookie',
       'hanami_sid=' +
@@ -274,6 +321,7 @@ async function api(req, res, url) {
     throw new Fault('请先登录', 401)
   }
   if (method === 'POST' && route === '/api/files') return uploadFile(req, res, url)
+  if (method === 'POST' && route === '/api/clipboard/image') return uploadClipImage(req, res, url)
   const body = method === 'GET' || route.startsWith('/api/boards/') ? {} : await parse(req)
   if (method === 'POST' && route === '/api/logout') {
     if (token) monitor.deleteSession(hexHash(token))
@@ -355,6 +403,24 @@ async function api(req, res, url) {
       req.on('close', () => clipStreams.delete(res))
       return
     }
+    const clipImg = route.match(/^\/api\/clipboard\/([0-9a-f]{32})\/image$/)
+    if (clipImg) {
+      const item = monitor.clip(clipImg[1])
+      if (!item || item.kind !== 'image') throw new Fault('剪贴板图片不存在', 404)
+      const full = path.join(monitor.clipImagesDir, item.id)
+      let size
+      try {
+        size = fs.statSync(full).size
+      } catch {
+        throw new Fault('图片文件已丢失', 404)
+      }
+      res.writeHead(200, {
+        'Content-Type': item.mime || 'image/png',
+        'Content-Length': size,
+        'Cache-Control': 'public, max-age=86400',
+      })
+      return pipeline(fs.createReadStream(full), res)
+    }
     if (route === '/api/clipboard') {
       return send(res, { items: monitor.clips(url.searchParams.get('q') || '') })
     }
@@ -366,6 +432,15 @@ async function api(req, res, url) {
     }
     if (route === '/api/host/endpoints') {
       return send(res, await monitor.runEndpointProbes(params.force === '1'))
+    }
+    if (route === '/api/host/runbooks') {
+      return send(res, { runbooks: listRunbooks(), canControl: env.HANAMI_DOCKER_CONTROL === '1' })
+    }
+    if (route === '/api/host/nginx-logs') {
+      return send(res, nginxLogSnapshot())
+    }
+    if (route === '/api/sessions') {
+      return send(res, { sessions: monitor.listSessions(token ? hexHash(token) : '') })
     }
     if (route === '/api/docker/images') return send(res, await monitor.dockerImages())
     if (route === '/api/docker/stats-batch') {
@@ -535,6 +610,22 @@ async function api(req, res, url) {
   if (method === 'PUT' && route === '/api/host/endpoints') {
     monitor.saveEndpoints(body?.targets)
     return send(res, await monitor.runEndpointProbes(true))
+  }
+  const runbookMatch = route.match(/^\/api\/host\/runbooks\/([a-z0-9-]+)$/)
+  if (method === 'POST' && runbookMatch) {
+    const result = await runRunbook(runbookMatch[1], env.HANAMI_DOCKER_CONTROL === '1')
+    monitor.boardEvent(`执行运维指令 · ${result.name} (exit ${result.exitCode})`)
+    return send(res, result)
+  }
+  if (method === 'POST' && route === '/api/sessions/revoke-others') {
+    const removed = monitor.revokeOtherSessions(token ? hexHash(token) : '')
+    return send(res, { removed })
+  }
+  const sessionDel = route.match(/^\/api\/sessions\/([0-9a-f]{16})$/)
+  if (method === 'DELETE' && sessionDel) {
+    const ok = monitor.revokeSession(sessionDel[1], token ? hexHash(token) : '')
+    if (!ok) throw new Fault('会话不存在', 404)
+    return send(res, { ok: true })
   }
   if (method === 'PUT' && route === '/api/settings') {
     monitor.configure(body)

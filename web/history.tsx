@@ -628,8 +628,83 @@ function Operations() {
             <small>{uiText('检查当前配置与浏览器来源，无法验证防火墙或代理的实际认证策略。')}</small>
           </>
         )}
+        <SessionsManager />
       </div>
     </section>
+  )
+}
+type SessionRow = { id: string; current: boolean; created: number; expires: number; ua: string; ip: string }
+function shortUa(ua: string) {
+  if (!ua) return uiText('未知设备')
+  if (/HanamiAndroid|Android/i.test(ua)) return 'Android'
+  if (/iPhone|iPad/i.test(ua)) return 'iOS'
+  if (/Windows/i.test(ua)) return 'Windows'
+  if (/Mac/i.test(ua)) return 'Mac'
+  return ua.slice(0, 28)
+}
+function SessionsManager() {
+  const { notify, open } = useApp()
+  const [tick, setTick] = useState(0)
+  const { value } = useData<{ sessions: SessionRow[] }>('sessions', tick, true)
+  const list = value?.sessions || []
+  if (!list.length) return null
+  const others = list.filter((s) => !s.current).length
+  return (
+    <div className="stack" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+      <div className="row wrap">
+        <strong>{uiText('在线登录会话')} ({list.length})</strong>
+        {others > 0 && (
+          <button
+            type="button"
+            className="btn compact danger push"
+            onClick={() =>
+              open({
+                kind: 'confirm',
+                danger: true,
+                title: uiText('下线其他设备'),
+                description: uiText(`确定强制下线除当前设备外的 ${others} 个会话吗？`),
+                action: async () => {
+                  const res = await request<{ removed: number }>('sessions/revoke-others', 'POST')
+                  notify(uiText(`已下线 ${res.removed} 个会话`))
+                  setTick((n) => n + 1)
+                },
+              })
+            }
+          >
+            {uiText('下线其他设备')}
+          </button>
+        )}
+      </div>
+      <div className="stack" style={{ gap: 6 }}>
+        {list.map((s) => (
+          <div className="host-service-row" key={s.id}>
+            <div className="host-service-row__info">
+              <strong style={{ fontSize: 13 }}>
+                {shortUa(s.ua)} {s.current ? uiText('（当前设备）') : ''}
+              </strong>
+              <small>
+                {s.ip || '—'} · {s.created ? time(s.created) + ' 登录 · ' : ''}
+                {uiText('过期 ')}
+                {time(s.expires)}
+              </small>
+            </div>
+            {!s.current && (
+              <button
+                type="button"
+                className="btn compact danger"
+                onClick={async () => {
+                  await request(`sessions/${s.id}`, 'DELETE')
+                  notify(uiText('已下线该会话'))
+                  setTick((n) => n + 1)
+                }}
+              >
+                {uiText('下线')}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 function StorageManager() {

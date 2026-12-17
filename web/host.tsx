@@ -1,6 +1,6 @@
 import { uiText, fieldLabel, displayName } from './i18n'
 import { useState } from 'react'
-import { Server, Cpu, HardDrive, MemoryStick, Globe, RotateCw, ShieldCheck, Plus, Trash2 } from 'lucide-react'
+import { Server, Cpu, HardDrive, MemoryStick, Globe, RotateCw, ShieldCheck, Plus, Trash2, Play, Terminal as TerminalIcon, Activity } from 'lucide-react'
 import {
   useApp,
   Header,
@@ -268,6 +268,8 @@ function Runtime({ source: s }: { source: Source }) {
         <>
           <HostServices />
           <HostEndpoints />
+          <HostRunbooks />
+          <HostNginxSnapshot />
         </>
       )}
       {p && s.id === 'node' && Array.isArray(data.processes) && (
@@ -502,6 +504,155 @@ function HostEndpoints() {
               </div>
             )
           })}
+        </div>
+      )}
+    </section>
+  )
+}
+type RunbookItem = { id: string; name: string; desc: string; write: boolean }
+function HostRunbooks() {
+  const { open, notify } = useApp()
+  const { value } = useData<{ runbooks: RunbookItem[]; canControl: boolean }>('host/runbooks', 0, true)
+  const [busyId, setBusyId] = useState('')
+  const [result, setResult] = useState<{ id: string; name: string; exitCode: number; elapsedMs: number; output: string } | null>(null)
+  const list = value?.runbooks || []
+  if (!list.length) return null
+  async function exec(rb: RunbookItem) {
+    setBusyId(rb.id)
+    try {
+      const res = await request<NonNullable<typeof result>>(`host/runbooks/${rb.id}`, 'POST')
+      setResult(res)
+      notify(uiText('指令执行完成：') + rb.name)
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), true)
+    } finally {
+      setBusyId('')
+    }
+  }
+  return (
+    <section className="panel">
+      <Header title={uiText('快捷运维指令')}>
+        <small>{uiText('白名单安全执行')}</small>
+      </Header>
+      <div className="row wrap" style={{ gap: 8 }}>
+        {list.map((rb) => (
+          <button
+            key={rb.id}
+            type="button"
+            className="btn compact"
+            disabled={!!busyId || (rb.write && !value?.canControl)}
+            title={rb.desc + (rb.write && !value?.canControl ? uiText('（只读模式不可用）') : '')}
+            onClick={() => {
+              if (rb.write) {
+                open({
+                  kind: 'confirm',
+                  title: rb.name,
+                  description: rb.desc + uiText('，确认执行吗？'),
+                  action: () => exec(rb),
+                })
+              } else {
+                void exec(rb)
+              }
+            }}
+          >
+            {rb.write ? <TerminalIcon size={13} /> : <Play size={13} />}
+            {busyId === rb.id ? uiText('执行中…') : rb.name}
+          </button>
+        ))}
+      </div>
+      {result && (
+        <div className="docker-terminal" style={{ marginTop: 12 }}>
+          <div className="terminal-cmd">
+            <span>{result.name} · {result.elapsedMs}ms</span>
+            <small className={result.exitCode === 0 ? 'ok' : 'err'}>exit {result.exitCode}</small>
+          </div>
+          <div className="terminal-out">
+            <pre>{result.output || uiText('(无输出)')}</pre>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+type NginxSnap = {
+  available: boolean
+  error?: string
+  total: number
+  status2xx: number
+  status3xx: number
+  status4xx: number
+  status5xx: number
+  topIps: { ip: string; count: number }[]
+  topErrors: { status: number; method: string; path: string; count: number }[]
+  errorLines: string[]
+}
+function HostNginxSnapshot() {
+  const [tick, setTick] = useState(0)
+  const { value } = useData<NginxSnap>('host/nginx-logs', tick, true)
+  if (!value) return null
+  return (
+    <section className="panel">
+      <Header title={uiText('Nginx 访问与异常快照')}>
+        <button
+          type="button"
+          className="icon"
+          title={uiText('刷新日志快照')}
+          aria-label={uiText('刷新日志快照')}
+          onClick={() => setTick((n) => n + 1)}
+        >
+          <RotateCw size={15} />
+        </button>
+      </Header>
+      {!value.available ? (
+        <Empty>{value.error || uiText('无法读取 Nginx 日志')}</Empty>
+      ) : (
+        <div className="stack" style={{ gap: 12 }}>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <span className="badge ok"><i />2xx: {value.status2xx}</span>
+            <span className="badge"><i />3xx: {value.status3xx}</span>
+            <span className={'badge ' + (value.status4xx > 50 ? 'warn' : '')}><i />4xx: {value.status4xx}</span>
+            <span className={'badge ' + (value.status5xx > 0 ? 'error' : 'ok')}><i />5xx: {value.status5xx}</span>
+            <small className="muted">{uiText(`最近 ${value.total} 条访问记录`)}</small>
+          </div>
+          {value.topErrors.length > 0 && (
+            <details open>
+              <summary className="row" style={{ gap: 6, cursor: 'pointer' }}>
+                <Activity size={14} />
+                <strong>{uiText('高频 4xx / 5xx 路径')} ({value.topErrors.length})</strong>
+              </summary>
+              <div className="stack" style={{ marginTop: 8, gap: 4 }}>
+                {value.topErrors.map((e, i) => (
+                  <small key={i} className="mono-cell">
+                    [{e.status}] {e.method} {e.path} · {e.count} 次
+                  </small>
+                ))}
+              </div>
+            </details>
+          )}
+          {value.topIps.length > 0 && (
+            <details>
+              <summary style={{ cursor: 'pointer' }}>
+                <strong>{uiText('来源 IP Top')} ({value.topIps.length})</strong>
+              </summary>
+              <div className="row wrap" style={{ marginTop: 8, gap: 8 }}>
+                {value.topIps.map((item) => (
+                  <small key={item.ip} className="badge">
+                    {item.ip} · {item.count}
+                  </small>
+                ))}
+              </div>
+            </details>
+          )}
+          {value.errorLines.length > 0 && (
+            <details>
+              <summary style={{ cursor: 'pointer' }}>
+                <strong>{uiText('最近 Error 日志')} ({value.errorLines.length})</strong>
+              </summary>
+              <pre style={{ marginTop: 8, maxHeight: 200, overflow: 'auto', fontSize: 12 }}>
+                {value.errorLines.join('\n')}
+              </pre>
+            </details>
+          )}
         </div>
       )}
     </section>

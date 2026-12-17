@@ -847,3 +847,36 @@ dialog .stack p {
   border: 0;
   padding: 0;
 }
+
+.clip-card__image-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 4px;
+}
+.clip-card__img {
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  object-fit: contain;
+  cursor: zoom-in;
+  background: var(--bg);
+}
+.clip-img-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 23, 42, 0.78);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  cursor: zoom-out;
+}
+.clip-img-lightbox img {
+  max-width: 96vw;
+  max-height: 90vh;
+  border-radius: 12px;
+  object-fit: contain;
+}

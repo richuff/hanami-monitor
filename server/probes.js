@@ -705,3 +705,125 @@ export async function probeEndpoints(targets = []) {
   const valid = (Array.isArray(targets) ? targets : []).slice(0, 30)
   return Promise.all(valid.map(probeSingleEndpoint))
 }
+
+const RUNBOOKS = [
+  { id: 'disk-top', name: '磁盘与大目录排行', desc: '查看根分区用量与占用前 12 的目录', write: false, cmd: 'df -h / && echo "---" && du -sh /* 2>/dev/null | sort -hr | head -n 12' },
+  { id: 'memory-top', name: '内存占用 Top 15', desc: '查看当前物理内存占用最高的进程', write: false, cmd: 'ps -eo pid,ppid,comm,%mem,%cpu --sort=-%mem | head -n 16' },
+  { id: 'ports', name: '监听端口状态', desc: '查看本机 TCP 监听端口与进程', write: false, cmd: 'ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null' },
+  { id: 'nginx-test', name: 'Nginx 配置校验', desc: '检查 Nginx 配置语法是否正确', write: false, cmd: 'nginx -t 2>&1 || sudo -n nginx -t 2>&1' },
+  { id: 'journal-size', name: '系统日志体积', desc: '查看 systemd journal 日志磁盘占用', write: false, cmd: 'journalctl --disk-usage 2>&1' },
+  { id: 'journal-vacuum', name: '清理 7 天前系统日志', desc: '释放过期 systemd journal 磁盘空间', write: true, cmd: 'sudo -n journalctl --vacuum-time=7d 2>&1' },
+  { id: 'nginx-reload', name: '重载 Nginx 配置', desc: '校验配置并平滑重载 Nginx', write: true, cmd: 'sudo -n nginx -t 2>&1 && sudo -n systemctl reload nginx 2>&1 && echo "Nginx reloaded"' },
+]
+
+export function listRunbooks() {
+  return RUNBOOKS.map(({ id, name, desc, write }) => ({ id, name, desc, write }))
+}
+
+export async function runRunbook(id, allowControl = false) {
+  const rb = RUNBOOKS.find((x) => x.id === id)
+  if (!rb) throw new Fault('运维指令不存在', 404)
+  if (rb.write && !allowControl) throw new Fault('当前为只读模式，无法执行修改类运维指令', 403)
+  const start = performance.now()
+  try {
+    const { stdout, stderr } = await execFileAsync('sh', ['-c', rb.cmd], {
+      timeout: 15000,
+      maxBuffer: 512 * 1024,
+    })
+    return {
+      id: rb.id,
+      name: rb.name,
+      exitCode: 0,
+      elapsedMs: Math.round(performance.now() - start),
+      output: [stdout, stderr].filter(Boolean).join('\n').trim(),
+    }
+  } catch (e) {
+    return {
+      id: rb.id,
+      name: rb.name,
+      exitCode: typeof e.code === 'number' ? e.code : 1,
+      elapsedMs: Math.round(performance.now() - start),
+      output: [e.stdout, e.stderr, e.message].filter(Boolean).join('\n').trim(),
+    }
+  }
+}
+
+function readTail(filePath, maxBytes) {
+  if (!fs.existsSync(filePath)) return ''
+  const stat = fs.statSync(filePath)
+  const len = Math.min(stat.size, maxBytes)
+  const buf = Buffer.alloc(len)
+  const fd = fs.openSync(filePath, 'r')
+  try {
+    fs.readSync(fd, buf, 0, len, stat.size - len)
+  } finally {
+    fs.closeSync(fd)
+  }
+  const text = buf.toString('utf8')
+  if (stat.size > maxBytes) {
+    const nl = text.indexOf('\n')
+    return nl >= 0 ? text.slice(nl + 1) : text
+  }
+  return text
+}
+
+export function nginxLogSnapshot() {
+  const accessPath = '/var/log/nginx/access.log'
+  const errorPath = '/var/log/nginx/error.log'
+  let unreadable = ''
+  let accessLines = []
+  let errorLines = []
+  try {
+    accessLines = readTail(accessPath, 256 * 1024).split(/\r?\n/).filter(Boolean).slice(-2000)
+  } catch (e) {
+    unreadable = e?.message || '无法读取 Nginx 访问日志'
+  }
+  try {
+    errorLines = readTail(errorPath, 64 * 1024).split(/\r?\n/).filter(Boolean).slice(-20).reverse()
+  } catch {}
+  let status2xx = 0
+  let status3xx = 0
+  let status4xx = 0
+  let status5xx = 0
+  const ipCounts = new Map()
+  const errPaths = new Map()
+  const re = /^(\S+) \S+ \S+ \[[^\]]+\] "([A-Z]+) ([^"\s]+)[^"]*" (\d{3}) (\d+|-)/
+  for (const line of accessLines) {
+    const m = re.exec(line)
+    if (!m) continue
+    const [, ip, method, reqPath, codeStr] = m
+    const code = Number(codeStr)
+    ipCounts.set(ip, (ipCounts.get(ip) || 0) + 1)
+    if (code >= 200 && code < 300) status2xx++
+    else if (code >= 300 && code < 400) status3xx++
+    else if (code >= 400 && code < 500) status4xx++
+    else if (code >= 500) status5xx++
+    if (code >= 400) {
+      const k = `${code}\0${method}\0${reqPath}`
+      errPaths.set(k, (errPaths.get(k) || 0) + 1)
+    }
+  }
+  const topIps = [...ipCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([ip, count]) => ({ ip, count }))
+  const topErrors = [...errPaths.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([k, count]) => {
+      const [status, method, reqPath] = k.split('\0')
+      return { status: Number(status), method, path: reqPath, count }
+    })
+  return {
+    available: !unreadable,
+    error: unreadable,
+    total: accessLines.length,
+    status2xx,
+    status3xx,
+    status4xx,
+    status5xx,
+    topIps,
+    topErrors,
+    errorLines,
+  }
+}

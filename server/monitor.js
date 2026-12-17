@@ -44,6 +44,8 @@ export function createMonitor({
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const filesDir = path.join(dir, 'files')
   fs.mkdirSync(filesDir, { recursive: true, mode: 0o700 })
+  const clipImagesDir = path.join(dir, 'clip_images')
+  fs.mkdirSync(clipImagesDir, { recursive: true, mode: 0o700 })
   const backupsDir = path.join(dir, 'backups')
   fs.mkdirSync(backupsDir, { recursive: true, mode: 0o700 })
   const secrets = vault(dir)
@@ -84,6 +86,11 @@ export function createMonitor({
   }
   addColumn('points', 'swap', 'REAL')
   addColumn('clipboard', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn('clipboard', 'kind', "TEXT NOT NULL DEFAULT 'text'")
+  addColumn('clipboard', 'mime', "TEXT NOT NULL DEFAULT ''")
+  addColumn('sessions', 'created', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn('sessions', 'ua', "TEXT NOT NULL DEFAULT ''")
+  addColumn('sessions', 'ip', "TEXT NOT NULL DEFAULT ''")
   db.exec('CREATE INDEX IF NOT EXISTS by_clip_order ON clipboard(pinned DESC, time DESC, id DESC);')
   db.exec(
     'CREATE TABLE IF NOT EXISTS file_shares (token TEXT PRIMARY KEY,fileId TEXT NOT NULL,expiresAt INTEGER NOT NULL,maxDownloads INTEGER NOT NULL DEFAULT 0,downloadCount INTEGER NOT NULL DEFAULT 0,codeHash TEXT NOT NULL DEFAULT \'\',createdAt INTEGER NOT NULL);',
@@ -621,9 +628,10 @@ export function createMonitor({
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 8)
+    const cols = "id,content,device,time,COALESCE(pinned,0) AS pinned,COALESCE(kind,'text') AS kind,COALESCE(mime,'') AS mime"
     if (!terms.length) {
       return all(
-        'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC',
+        `SELECT ${cols} FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC`,
       )
     }
     const where = terms
@@ -631,13 +639,19 @@ export function createMonitor({
       .join(' AND ')
     const args = terms.flatMap((t) => [t, t])
     return all(
-      `SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE ${where} ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC`,
+      `SELECT ${cols} FROM clipboard WHERE ${where} ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC`,
       ...args,
+    )
+  }
+  function clip(id) {
+    return one(
+      "SELECT id,content,device,time,COALESCE(pinned,0) AS pinned,COALESCE(kind,'text') AS kind,COALESCE(mime,'') AS mime FROM clipboard WHERE id=?",
+      id,
     )
   }
   function addClip(item) {
     const existing = all(
-      'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE content=? ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC',
+      "SELECT id,content,device,time,COALESCE(pinned,0) AS pinned,COALESCE(kind,'text') AS kind,COALESCE(mime,'') AS mime FROM clipboard WHERE COALESCE(kind,'text')='text' AND content=? ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC",
       item.content,
     )
     if (existing.length) {
@@ -648,7 +662,7 @@ export function createMonitor({
       return { ...keep, device: item.device, time: item.time }
     }
     run(
-      'INSERT INTO clipboard(id,content,device,time,pinned) VALUES(?,?,?,?,?)',
+      "INSERT INTO clipboard(id,content,device,time,pinned,kind,mime) VALUES(?,?,?,?,?,'text','')",
       item.id,
       item.content,
       item.device,
@@ -656,10 +670,23 @@ export function createMonitor({
       item.pinned ? 1 : 0,
     )
     event('已保存剪贴板内容 · ' + item.device + ' · ' + item.content.length + ' 字')
-    return item
+    return { ...item, kind: 'text', mime: '' }
+  }
+  function addClipImage(item) {
+    run(
+      "INSERT INTO clipboard(id,content,device,time,pinned,kind,mime) VALUES(?,?,?,?,?,'image',?)",
+      item.id,
+      item.content,
+      item.device,
+      item.time,
+      item.pinned ? 1 : 0,
+      item.mime || 'image/png',
+    )
+    event('已保存剪贴板图片 · ' + item.device + ' · ' + item.content)
+    return { ...item, kind: 'image' }
   }
   function pinClip(id, pinned) {
-    const row = one('SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE id=?', id)
+    const row = clip(id)
     if (!row) return null
     const next = pinned ? 1 : 0
     run('UPDATE clipboard SET pinned=? WHERE id=?', next, id)
@@ -667,16 +694,21 @@ export function createMonitor({
     return { ...row, pinned: next }
   }
   function removeClip(id) {
-    const row = one('SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE id=?', id)
+    const row = clip(id)
     if (!row) return null
     run('DELETE FROM clipboard WHERE id=?', id)
+    if (row.kind === 'image') fs.rmSync(path.join(clipImagesDir, id), { force: true })
     event('已删除剪贴板内容 · ' + row.id)
     return row
   }
   function clearClips(includePinned = false) {
+    const imgRows = includePinned
+      ? all("SELECT id FROM clipboard WHERE kind='image'")
+      : all("SELECT id FROM clipboard WHERE COALESCE(pinned,0)=0 AND kind='image'")
     const res = includePinned
       ? run('DELETE FROM clipboard')
       : run('DELETE FROM clipboard WHERE COALESCE(pinned,0)=0')
+    for (const r of imgRows) fs.rmSync(path.join(clipImagesDir, r.id), { force: true })
     const removed = Number(res?.changes || 0)
     if (removed > 0) event('已清空剪贴板记录 · ' + removed + ' 条')
     return { removed }
@@ -685,7 +717,9 @@ export function createMonitor({
     const d = Math.max(1, Math.min(3650, Math.floor(Number(days) || 0)))
     if (!d) throw new Fault('清理天数须为正整数', 400)
     const cutoff = Date.now() - d * 86400000
+    const imgRows = all("SELECT id FROM clipboard WHERE COALESCE(pinned,0)=0 AND time < ? AND kind='image'", cutoff)
     const res = run('DELETE FROM clipboard WHERE COALESCE(pinned,0)=0 AND time < ?', cutoff)
+    for (const r of imgRows) fs.rmSync(path.join(clipImagesDir, r.id), { force: true })
     const removed = Number(res?.changes || 0)
     if (removed > 0) event(`已清理 ${d} 天前未置顶剪贴板 · ${removed} 条`)
     return { removed, days: d }
@@ -1161,13 +1195,21 @@ export function createMonitor({
     await notifier.close()
     db.close()
   }
-  function createSession(tokenHash, ttlMs, pwDigest) {
+  function createSession(tokenHash, ttlMs, pwDigest, meta = {}) {
     const now = Date.now()
     run('DELETE FROM sessions WHERE expires<=?', now)
     run(
       'DELETE FROM sessions WHERE token IN (SELECT token FROM sessions ORDER BY expires DESC LIMIT -1 OFFSET 31)',
     )
-    run('INSERT OR REPLACE INTO sessions(token,expires,pw) VALUES(?,?,?)', tokenHash, now + ttlMs, pwDigest)
+    run(
+      'INSERT OR REPLACE INTO sessions(token,expires,pw,created,ua,ip) VALUES(?,?,?,?,?,?)',
+      tokenHash,
+      now + ttlMs,
+      pwDigest,
+      now,
+      String(meta.ua || '').slice(0, 120),
+      String(meta.ip || '').slice(0, 64),
+    )
   }
   function checkSession(tokenHash, pwDigest) {
     if (!tokenHash) return false
@@ -1183,10 +1225,40 @@ export function createMonitor({
   function deleteSession(tokenHash) {
     if (tokenHash) run('DELETE FROM sessions WHERE token=?', tokenHash)
   }
+  function listSessions(currentTokenHash = '') {
+    run('DELETE FROM sessions WHERE expires<=?', Date.now())
+    return all('SELECT token,expires,COALESCE(created,0) AS created,COALESCE(ua,\'\') AS ua,COALESCE(ip,\'\') AS ip FROM sessions ORDER BY expires DESC').map(
+      (r) => ({
+        id: r.token.slice(0, 16),
+        current: !!currentTokenHash && r.token === currentTokenHash,
+        created: r.created,
+        expires: r.expires,
+        ua: r.ua,
+        ip: r.ip,
+      }),
+    )
+  }
+  function revokeSession(prefix, currentTokenHash = '') {
+    if (!/^[0-9a-f]{16}$/.test(prefix)) return false
+    const row = one('SELECT token FROM sessions WHERE substr(token,1,16)=?', prefix)
+    if (!row) return false
+    if (currentTokenHash && row.token === currentTokenHash) throw new Fault('不能在此踢出当前登录会话，请使用退出登录', 400)
+    run('DELETE FROM sessions WHERE token=?', row.token)
+    event('已下线旧登录会话 · ' + prefix.slice(0, 8))
+    return true
+  }
+  function revokeOtherSessions(currentTokenHash = '') {
+    if (!currentTokenHash) return 0
+    const res = run('DELETE FROM sessions WHERE token!=?', currentTokenHash)
+    const count = Number(res?.changes || 0)
+    if (count > 0) event('已下线其余登录会话 · ' + count + ' 个')
+    return count
+  }
   return {
     start,
     close,
     filesDir,
+    clipImagesDir,
     files,
     filesUsed,
     file,
@@ -1194,7 +1266,9 @@ export function createMonitor({
     removeFile,
     pruneFilesOlderThan,
     clips,
+    clip,
     addClip,
+    addClipImage,
     pinClip,
     removeClip,
     clearClips,
@@ -1202,6 +1276,9 @@ export function createMonitor({
     createSession,
     checkSession,
     deleteSession,
+    listSessions,
+    revokeSession,
+    revokeOtherSessions,
     collect,
     collectAll,
     save,

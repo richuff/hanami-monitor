@@ -146,6 +146,8 @@ export type ClipboardItem = {
   device: string
   time: number
   pinned?: number | boolean
+  kind?: 'text' | 'image'
+  mime?: string
 }
 export type ClipboardInfo = {
   items: ClipboardItem[]

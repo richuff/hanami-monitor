@@ -7,10 +7,12 @@ import {
   ChevronUp,
   Clipboard,
   ClipboardCopy,
+  Download,
   Eraser,
   ExternalLink,
   FilePlus2,
   FolderUp,
+  Image as ImageIcon,
   Link2,
   Pin,
   RefreshCw,
@@ -135,6 +137,8 @@ export function ClipboardPage() {
   const [copiedId, setCopiedId] = useState('')
   const [lastSyncedAt, setLastSyncedAt] = useState<number>(0)
   const [recentFiles, setRecentFiles] = useState<string[]>([])
+  const [previewImg, setPreviewImg] = useState<ClipboardItem | null>(null)
+  const imgInputRef = useRef<HTMLInputElement>(null)
   const lastRefreshRef = useRef(0)
   const copiedTimerRef = useRef<number | null>(null)
 
@@ -271,6 +275,45 @@ export function ClipboardPage() {
       }
     },
     [notify],
+  )
+
+  const uploadClipImages = useCallback(
+    async (files: File[]) => {
+      if (!files.length) return
+      setBusy(true)
+      let okCount = 0
+      try {
+        for (const file of files) {
+          const resp = await fetch(
+            `/api/clipboard/image?name=${encodeURIComponent(file.name || 'screenshot.png')}&device=${encodeURIComponent(detectDeviceLabel())}`,
+            {
+              method: 'POST',
+              headers: {
+                'X-Hanami': '1',
+                'Content-Type': file.type || 'image/png',
+              },
+              body: file,
+            },
+          )
+          if (resp.status === 401) window.dispatchEvent(new Event('unauthorized'))
+          if (!resp.ok) {
+            const err = (await resp.json().catch(() => null)) as { error?: string } | null
+            throw new Error(err?.error || uiText('图片上传失败'))
+          }
+          okCount++
+        }
+        if (okCount > 0) {
+          triggerRefresh(true)
+          notify(okCount === 1 ? uiText('已同步剪贴板图片') : uiText(`已同步 ${okCount} 张剪贴板图片`))
+        }
+      } catch (e) {
+        notify(errorText(e), true)
+      } finally {
+        setBusy(false)
+        if (imgInputRef.current) imgInputRef.current.value = ''
+      }
+    },
+    [notify, triggerRefresh],
   )
 
   const saveTextAsFile = useCallback(
@@ -426,7 +469,10 @@ export function ClipboardPage() {
           const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
           return new File([f], `paste-${ts}-${idx + 1}.${ext}`, { type: f.type || 'application/octet-stream' })
         })
-        void uploadFiles(normalized)
+        const images = normalized.filter((f) => f.type.startsWith('image/'))
+        const others = normalized.filter((f) => !f.type.startsWith('image/'))
+        if (images.length) void uploadClipImages(images)
+        if (others.length) void uploadFiles(others)
         return
       }
       const target = event.target as HTMLElement | null
@@ -439,7 +485,7 @@ export function ClipboardPage() {
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [uploadFiles, saveClip])
+  }, [uploadFiles, uploadClipImages, saveClip])
 
   const togglePin = useCallback(
     async (item: ClipboardItem) => {
@@ -461,6 +507,30 @@ export function ClipboardPage() {
   const handleCopy = useCallback(
     async (item: ClipboardItem) => {
       try {
+        if (item.kind === 'image') {
+          if (typeof navigator !== 'undefined' && navigator.clipboard?.write && typeof window.ClipboardItem === 'function') {
+            const resp = await fetch(`/api/clipboard/${item.id}/image`)
+            const blob = await resp.blob()
+            const pngBlob = blob.type === 'image/png' ? blob : await new Promise<Blob>((resolve, reject) => {
+              const img = new window.Image()
+              img.onload = () => {
+                const canvas = document.createElement('canvas')
+                canvas.width = img.naturalWidth
+                canvas.height = img.naturalHeight
+                canvas.getContext('2d')?.drawImage(img, 0, 0)
+                canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('转换 PNG 失败'))), 'image/png')
+              }
+              img.onerror = () => reject(new Error('加载图片失败'))
+              img.src = URL.createObjectURL(blob)
+            })
+            await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': pngBlob })])
+            setCopiedId(item.id)
+            notify(uiText('已复制图片到剪贴板'))
+            return
+          }
+          notify(uiText('当前环境不支持直接复制图片，请点击下载或长按保存'), true)
+          return
+        }
         await copyTextSafe(item.content)
         setCopiedId(item.id)
         if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current)
@@ -615,6 +685,27 @@ export function ClipboardPage() {
                   <Send size={14} />
                   <span>{uiText('保存')}</span>
                 </button>
+                <button
+                  type="button"
+                  className="icon"
+                  title={uiText('发送图片/截图')}
+                  aria-label={uiText('发送图片/截图')}
+                  disabled={busy}
+                  onClick={() => imgInputRef.current?.click()}
+                >
+                  <ImageIcon size={15} />
+                </button>
+                <input
+                  ref={imgInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const list = e.target.files ? Array.from(e.target.files) : []
+                    if (list.length) void uploadClipImages(list)
+                  }}
+                />
                 <button
                   type="button"
                   className="icon"
@@ -818,15 +909,28 @@ export function ClipboardPage() {
                       </div>
                     </div>
 
-                    <div
-                      className={
-                        'clip-card__text' +
-                        (isLong && !isExpanded ? ' is-collapsed' : '') +
-                        (pureUrl ? ' is-url' : '')
-                      }
-                    >
-                      <HighlightText text={item.content} terms={searchTerms} />
-                    </div>
+                    {item.kind === 'image' ? (
+                      <div className="clip-card__image-wrap">
+                        <img
+                          className="clip-card__img"
+                          src={`/api/clipboard/${item.id}/image`}
+                          alt={item.content}
+                          loading="lazy"
+                          onClick={() => setPreviewImg(item)}
+                        />
+                        <small className="clip-meta-text">{item.content}</small>
+                      </div>
+                    ) : (
+                      <div
+                        className={
+                          'clip-card__text' +
+                          (isLong && !isExpanded ? ' is-collapsed' : '') +
+                          (pureUrl ? ' is-url' : '')
+                        }
+                      >
+                        <HighlightText text={item.content} terms={searchTerms} />
+                      </div>
+                    )}
 
                     {isLong && (
                       <button
@@ -888,16 +992,28 @@ export function ClipboardPage() {
                         <Pin size={15} />
                       </button>
 
-                      <button
-                        type="button"
-                        className="icon"
-                        disabled={busy}
-                        title={uiText('存为 .txt 文件到「文件中转」')}
-                        aria-label={uiText('存为文件')}
-                        onClick={() => void saveTextAsFile(item.content)}
-                      >
-                        <FilePlus2 size={15} />
-                      </button>
+                      {item.kind === 'image' ? (
+                        <a
+                          className="icon"
+                          href={`/api/clipboard/${item.id}/image`}
+                          download={`hanami-clip-${item.id.slice(0, 8)}.png`}
+                          title={uiText('下载图片')}
+                          aria-label={uiText('下载图片')}
+                        >
+                          <Download size={15} />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="icon"
+                          disabled={busy}
+                          title={uiText('存为 .txt 文件到「文件中转」')}
+                          aria-label={uiText('存为文件')}
+                          onClick={() => void saveTextAsFile(item.content)}
+                        >
+                          <FilePlus2 size={15} />
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -924,6 +1040,16 @@ export function ClipboardPage() {
           )}
         </section>
       </div>
+      {previewImg && (
+        <div
+          className="clip-img-lightbox"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewImg(null)}
+        >
+          <img src={`/api/clipboard/${previewImg.id}/image`} alt={previewImg.content} />
+        </div>
+      )}
     </>
   )
 }
