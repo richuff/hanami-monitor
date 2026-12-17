@@ -572,27 +572,95 @@ dialog .stack p {
   min-width: 160px;
   overflow-wrap: anywhere;
 }
-.history-filters input {
-  flex: 1;
-  min-width: 170px;
+.toolbar.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.history-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.history-search {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.history-search > svg {
+  position: absolute;
+  left: 11px;
+  color: var(--dim);
+  pointer-events: none;
+}
+.history-search > input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding-left: 32px;
+  border-radius: 10px;
+}
+.history-reset {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+}
+.history-reset:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.history-selects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.history-selects .rui-select {
+  min-width: 114px;
+}
+.history-selects .rui-select__trigger {
+  height: 36px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  padding: 0 10px;
+}
+.history-selects .rui-select.is-filtered .rui-select__trigger {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--rose);
+  color: var(--accent);
 }
 @media (max-width: 760px) {
   .toolbar.history-filters {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .history-search-row {
+    flex: none;
+    width: 100%;
+  }
+  .history-selects {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-  .toolbar.history-filters input {
-    grid-column: 1/-1;
     width: 100%;
-    min-width: 0;
   }
-  .toolbar.history-filters .rui-select {
+  .history-selects .rui-select {
     min-width: 0;
     width: 100%;
   }
-  .history-filters .link {
-    justify-self: start;
+  .history-selects .rui-select__trigger {
+    width: 100%;
+    height: 34px;
+    font-size: 12px;
   }
   .record-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

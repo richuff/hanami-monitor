@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Sparkles,
   RefreshCw,
+  RotateCcw,
+  Search,
   Wind,
 } from 'lucide-react'
 import {
@@ -190,94 +192,109 @@ export function Records() {
       </div>
       <section className="panel">
         <div className="toolbar history-filters">
-          <input
-            type="search"
-            aria-label={uiText('搜索采集记录')}
-            placeholder={uiText('搜索系统名称或消息')}
-            maxLength={80}
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              setPage(1)
-              setSelectedIds([])
-            }}
-          />
-          <RuiSelect
-            ariaLabel={uiText('采集时间范围')}
-            value={hours}
-            searchable={false}
-            options={[
-              { value: '', label: uiText('全部时间') },
-              { value: '1', label: uiText('近 1 小时') },
-              { value: '6', label: uiText('近 6 小时') },
-              { value: '24', label: uiText('近 24 小时') },
-              { value: '168', label: uiText('近 7 天') },
-            ]}
-            onChange={(v) => {
-              setHours(v)
-              setPage(1)
-              setSelectedIds([])
-            }}
-          />
-          <RuiSelect
-            ariaLabel={uiText('系统筛选')}
-            value={id}
-            searchable={state.sources.length > 6}
-            options={[
-              { value: '', label: uiText('全部系统') },
-              ...state.sources.map((s) => ({ value: s.id, label: s.name })),
-            ]}
-            onChange={(v) => {
-              setId(v)
-              setPage(1)
-              setSelectedIds([])
-            }}
-          />
-          <RuiSelect
-            ariaLabel={uiText('采集方式')}
-            value={trigger}
-            searchable={false}
-            options={[
-              { value: '', label: uiText('全部方式') },
-              ...Object.entries(triggers).map(([k, v]) => ({ value: k, label: v })),
-            ]}
-            onChange={(v) => {
-              setTrigger(v)
-              setPage(1)
-              setSelectedIds([])
-            }}
-          />
-          <RuiSelect
-            ariaLabel={uiText('采集状态')}
-            value={status}
-            searchable={false}
-            options={[
-              { value: '', label: uiText('全部状态') },
-              { value: 'abnormal', label: uiText('仅异常') },
-              ...Object.entries(statuses)
-                .slice(0, 4)
-                .map(([k, v]) => ({ value: k, label: v })),
-            ]}
-            onChange={(v) => {
-              setStatus(v)
-              setPage(1)
-              setSelectedIds([])
-            }}
-          />
-          <button
-            className="link"
-            onClick={() => {
-              setId('')
-              setStatus('')
-              setTrigger('')
-              setQ('')
-              setHours('')
-              setPage(1)
-              setSelectedIds([])
-            }}
-          >
-            {uiText('重置')}
-          </button>
+          <div className="history-search-row">
+            <div className="history-search">
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={uiText('搜索采集记录')}
+                placeholder={uiText('搜索系统名称或消息')}
+                maxLength={80}
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value)
+                  setPage(1)
+                  setSelectedIds([])
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              className={'icon history-reset' + (id || status || trigger || q || hours ? ' is-active' : '')}
+              title={uiText('重置筛选')}
+              aria-label={uiText('重置筛选')}
+              disabled={!id && !status && !trigger && !q && !hours}
+              onClick={() => {
+                setId('')
+                setStatus('')
+                setTrigger('')
+                setQ('')
+                setHours('')
+                setPage(1)
+                setSelectedIds([])
+              }}
+            >
+              <RotateCcw size={15} />
+            </button>
+          </div>
+          <div className="history-selects">
+            <RuiSelect
+              ariaLabel={uiText('采集时间范围')}
+              className={hours ? 'is-filtered' : ''}
+              value={hours}
+              searchable={false}
+              options={[
+                { value: '', label: uiText('全部时间') },
+                { value: '1', label: uiText('近 1 小时') },
+                { value: '6', label: uiText('近 6 小时') },
+                { value: '24', label: uiText('近 24 小时') },
+                { value: '168', label: uiText('近 7 天') },
+              ]}
+              onChange={(v) => {
+                setHours(v)
+                setPage(1)
+                setSelectedIds([])
+              }}
+            />
+            <RuiSelect
+              ariaLabel={uiText('系统筛选')}
+              className={id ? 'is-filtered' : ''}
+              value={id}
+              searchable={state.sources.length > 6}
+              options={[
+                { value: '', label: uiText('全部系统') },
+                ...state.sources.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+              onChange={(v) => {
+                setId(v)
+                setPage(1)
+                setSelectedIds([])
+              }}
+            />
+            <RuiSelect
+              ariaLabel={uiText('采集方式')}
+              className={trigger ? 'is-filtered' : ''}
+              value={trigger}
+              searchable={false}
+              options={[
+                { value: '', label: uiText('全部方式') },
+                ...Object.entries(triggers).map(([k, v]) => ({ value: k, label: v })),
+              ]}
+              onChange={(v) => {
+                setTrigger(v)
+                setPage(1)
+                setSelectedIds([])
+              }}
+            />
+            <RuiSelect
+              ariaLabel={uiText('采集状态')}
+              className={status ? 'is-filtered' : ''}
+              value={status}
+              searchable={false}
+              options={[
+                { value: '', label: uiText('全部状态') },
+                { value: 'abnormal', label: uiText('仅异常') },
+                ...Object.entries(statuses)
+                  .slice(0, 4)
+                  .map(([k, v]) => ({ value: k, label: v })),
+              ]}
+              onChange={(v) => {
+                setStatus(v)
+                setPage(1)
+                setSelectedIds([])
+              }}
+            />
+          </div>
         </div>
         {summary && value?.total ? (
           <>
