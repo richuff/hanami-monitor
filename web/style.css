@@ -1637,15 +1637,23 @@ pre {
     display: none;
   }
   .live {
-    font-size: 11px;
-    gap: 6px;
-    margin-right: 6px;
+    font-size: 0;
+    gap: 0;
+    margin-right: 4px;
+    padding: 4px;
+  }
+  header .icon {
+    width: 32px;
+    height: 32px;
   }
   .panorama {
     align-items: flex-start;
-    min-height: 224px;
-    border-radius: 14px;
+    min-height: 148px;
+    border-radius: 16px;
     background: linear-gradient(#fff0f1, #fff0ec);
+  }
+  :root[data-theme='dark'] .panorama {
+    background: linear-gradient(180deg, rgba(25, 31, 46, 0.92), rgba(20, 25, 38, 0.96));
   }
   .scenery,
   [data-theme='dark'] .scenery {
@@ -1656,7 +1664,7 @@ pre {
     background-position: 70% bottom;
   }
   .greeting {
-    padding: 17px 18px 96px;
+    padding: 16px 18px 36px;
     max-width: 100%;
   }
   .greeting h1 {

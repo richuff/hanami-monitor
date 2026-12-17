@@ -34,6 +34,11 @@
   min-width: 0;
   max-width: 100%;
 }
+.bot-body :is(.glass-card, .rui-card) {
+  border-radius: 16px;
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
 .bot-body .rui-select__trigger {
   width: 100%;
 }

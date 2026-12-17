@@ -1,6 +1,6 @@
 import { uiText } from './i18n'
 import { useMemo } from 'react'
-import { Activity, ArrowUpRight, ExternalLink } from 'lucide-react'
+import { Activity, ExternalLink } from 'lucide-react'
 import {
   Badge,
   Empty,
@@ -45,45 +45,14 @@ export function Apps() {
             return (
               <article className="panel app-tile" key={s.id}>
                 <div className="app-tile__top">
-                  {href ? (
-                    <a
-                      className={'app-icon ' + theme}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`${uiText('打开')} ${s.name} (${href})`}
-                    >
-                      <SourceIcon name={s.name} id={s.id} kind={s.kind} icon={s.icon} />
-                      <i className={'app-dot ' + st} title={statuses[st]} />
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      className={'app-icon ' + theme}
-                      onClick={() => open({ kind: 'source', id: s.id })}
-                      title={`${uiText('查看')} ${s.name} ${uiText('数据看板')}`}
-                    >
-                      <SourceIcon name={s.name} id={s.id} kind={s.kind} icon={s.icon} />
-                      <i className={'app-dot ' + st} title={statuses[st]} />
-                    </button>
-                  )}
+                  <div className={'app-icon ' + theme}>
+                    <SourceIcon name={s.name} id={s.id} kind={s.kind} icon={s.icon} />
+                    <i className={'app-dot ' + st} title={statuses[st]} />
+                  </div>
 
                   <div className="app-tile__info">
                     <div className="app-tile__title-row">
-                      {href ? (
-                        <a className="app-tile__name" href={href} target="_blank" rel="noopener noreferrer">
-                          {s.name}
-                          <ArrowUpRight size={15} />
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          className="app-tile__name"
-                          onClick={() => open({ kind: 'source', id: s.id })}
-                        >
-                          {s.name}
-                        </button>
-                      )}
+                      <span className="app-tile__name">{s.name}</span>
                       <Badge status={st} />
                     </div>
                     <div className="app-tile__sub">
