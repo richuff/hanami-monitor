@@ -646,7 +646,30 @@ dialog .stack p {
   }
   .rui-table.history-rows tr td:nth-child(4) {
     grid-area: 2/2/3/5;
-    justify-self: start;
+    justify-self: stretch;
+    width: 100%;
+  }
+  .history-rows .record-subline {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  .history-rows .record-subline .record-reading {
+    margin-top: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-rows .record-subline .mono-cell {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--dim);
   }
   .rui-table.history-rows tr td:last-child {
     display: none;

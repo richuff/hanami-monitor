@@ -578,7 +578,7 @@ export function Table({
           <SourceIcon name={r.name} id={r.source} kind={r.kind} />
           <span>
             {displayName(r)}
-            {selectedIds && <small className="record-reading">{reading(r)}</small>}
+            {selectedIds && !mobile && <small className="record-reading">{reading(r)}</small>}
           </span>
         </span>
       ),
@@ -618,7 +618,15 @@ export function Table({
       title: uiText('采集时间'),
       sortable: true,
       sortValue: (r) => r.time,
-      render: (r) => <span className="mono-cell">{time(r.time)}</span>,
+      render: (r) =>
+        mobile && selectedIds ? (
+          <div className="record-subline">
+            <small className="record-reading">{reading(r)}</small>
+            <span className="mono-cell">{time(r.time)}</span>
+          </div>
+        ) : (
+          <span className="mono-cell">{time(r.time)}</span>
+        ),
     },
     {
       key: 'action',
