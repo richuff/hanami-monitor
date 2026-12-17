@@ -29,6 +29,7 @@ export function createMonitor({
   allowed = new Set(),
   displayName = '管理员',
   auth = false,
+  entryHost = '',
   requester = () => '',
   botStack = false,
   alerts,
@@ -73,6 +74,13 @@ export function createMonitor({
   }
   addColumn('points', 'swap', 'REAL')
   addColumn('clipboard', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
+  {
+    const seenClip = new Set()
+    for (const row of all('SELECT id,content FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC')) {
+      if (seenClip.has(row.content)) run('DELETE FROM clipboard WHERE id=?', row.id)
+      else seenClip.add(row.content)
+    }
+  }
   for (const [id, name] of Object.entries(builtins))
     run(
       'INSERT OR IGNORE INTO sources(id,kind,name,url,secret,interval,enabled) VALUES(?,?,?,?,?,?,?)',
@@ -508,7 +516,7 @@ export function createMonitor({
       .slice(0, 8)
     if (!terms.length) {
       return all(
-        'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC LIMIT 200',
+        'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC',
       )
     }
     const where = terms
@@ -516,11 +524,22 @@ export function createMonitor({
       .join(' AND ')
     const args = terms.flatMap((t) => [t, t])
     return all(
-      `SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE ${where} ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC LIMIT 200`,
+      `SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE ${where} ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC`,
       ...args,
     )
   }
   function addClip(item) {
+    const existing = all(
+      'SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE content=? ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC',
+      item.content,
+    )
+    if (existing.length) {
+      const keep = existing[0]
+      run('UPDATE clipboard SET device=?, time=? WHERE id=?', item.device, item.time, keep.id)
+      for (const dup of existing.slice(1)) run('DELETE FROM clipboard WHERE id=?', dup.id)
+      event('已更新剪贴板记录（自动去重） · ' + item.device + ' · ' + item.content.length + ' 字')
+      return { ...keep, device: item.device, time: item.time }
+    }
     run(
       'INSERT INTO clipboard(id,content,device,time,pinned) VALUES(?,?,?,?,?)',
       item.id,
@@ -530,6 +549,7 @@ export function createMonitor({
       item.pinned ? 1 : 0,
     )
     event('已保存剪贴板内容 · ' + item.device + ' · ' + item.content.length + ' 字')
+    return item
   }
   function pinClip(id, pinned) {
     const row = one('SELECT id,content,device,time,COALESCE(pinned,0) AS pinned FROM clipboard WHERE id=?', id)
@@ -859,7 +879,7 @@ export function createMonitor({
       point,
       today,
       activity,
-      config: { ...config, allowControl, auth, alerts: notifier.summary },
+      config: { ...config, allowControl, auth, entryHost, alerts: notifier.summary },
       recent: records({}, false, false, true).rows.slice(0, 5),
       events: events(100),
     }

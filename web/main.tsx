@@ -51,6 +51,7 @@ import {
   usePref,
   pages,
   request,
+  setEntryHost,
   errorText,
   statusOf,
   time,
@@ -249,6 +250,7 @@ function App() {
             Date.now(),
         )
         if (n === sequence.current) {
+          setEntryHost(data.config.entryHost)
           setState(data)
           setOffline(false)
           if (feedback) notify(uiText('已刷新数据'))

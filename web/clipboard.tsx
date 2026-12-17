@@ -307,7 +307,7 @@ export function ClipboardPage() {
           const raw = String(bridge.readAllItems() || '[]')
           const parsed = JSON.parse(raw)
           if (Array.isArray(parsed)) {
-            nativeTexts = parsed.map((v) => String(v ?? '').trim()).filter(Boolean)
+            nativeTexts = [...new Set(parsed.map((v) => String(v ?? '').trim()).filter(Boolean))]
           }
         } else if (bridge.readText) {
           const single = String(bridge.readText() || '').trim()

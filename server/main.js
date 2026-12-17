@@ -68,6 +68,7 @@ const monitor = createMonitor({
   allowed,
   displayName: env.HANAMI_NAME,
   auth: !!password,
+  entryHost: (env.HANAMI_ENTRY_HOST || '').trim(),
   botStack: env.HANAMI_BOT_STACK === '1',
   alerts: alertOptions(env),
 })
@@ -316,8 +317,8 @@ async function api(req, res, url) {
     if (Buffer.byteLength(content, 'utf8') > 512 * 1024) throw new Fault('剪贴板文本过大（上限 512 KB）', 413)
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 32) : 'Web'
     const item = { id: randomBytes(16).toString('hex'), content, device, time: Date.now(), pinned: 0 }
-    monitor.addClip(item)
-    return send(res, { item })
+    const saved = monitor.addClip(item)
+    return send(res, { item: saved, deduplicated: saved.id !== item.id })
   }
   if (method === 'POST' && route === '/api/clipboard/clear') {
     return send(res, monitor.clearClips(Boolean(body?.all)))

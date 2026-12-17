@@ -80,6 +80,7 @@ export type Config = {
   retention: 'forever'
   auth: boolean
   allowControl: boolean
+  entryHost?: string
   alerts: { webhook: boolean; cooldown: number; memory: number; swap: number }
 }
 export type State = {
@@ -249,10 +250,15 @@ export const statusOf = (s: Source, now: number) => {
 }
 export const sourceTitle = (s: Source) => (s.url ? new URL(s.url).host : s.message || kinds[s.kind])
 
+let configuredEntryHost = ''
+export function setEntryHost(host?: string) {
+  configuredEntryHost = (host || '').trim()
+}
 export function entryHref(raw: string) {
   if (!raw) return ''
   try {
-    const url = new URL(raw.replace('{host}', window.location.hostname))
+    const host = configuredEntryHost || window.location.hostname
+    const url = new URL(raw.replace('{host}', host))
     if (!url.username && !url.password && ['http:', 'https:'].includes(url.protocol)) return url.href
   } catch {}
   return ''
