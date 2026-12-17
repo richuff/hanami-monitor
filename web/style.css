@@ -1282,14 +1282,18 @@ dd {
   color: var(--text);
 }
 .event span {
+  min-width: 0;
+  flex: 1;
   overflow-wrap: anywhere;
 }
 .event small {
   margin-left: auto;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .event svg {
   width: 18px;
+  flex-shrink: 0;
 }
 .event svg:not(.danger) {
   color: var(--green);
@@ -1820,18 +1824,30 @@ pre {
     padding: 0 6px;
     font-size: 12px;
   }
-  .toolbar select {
-    max-width: 47%;
+  .toolbar select,
+  .toolbar .rui-select {
+    min-width: 0;
+    flex: 1 1 130px;
+    max-width: 100%;
+  }
+  .toolbar > input[type='search'] {
+    flex: 1 1 100%;
+    min-width: 0;
   }
   .section-title > .push {
     width: 100%;
   }
   .event {
     gap: 8px;
+    padding: 13px 2px;
+    align-items: flex-start;
     font-size: 13px;
   }
+  .event svg {
+    margin-top: 2px;
+  }
   .event small {
-    font-size: 10px;
+    font-size: 10.5px;
   }
   .page-title {
     gap: 7px;

@@ -991,6 +991,9 @@ dialog.dialog-compare {
     color: var(--accent);
     font-weight: 650;
   }
+  .is-mobile main {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
   button,
   a {
     touch-action: manipulation;
