@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import {
   useApp,
+  copyText,
   CollectButton,
   SourceIcon,
   Badge,
@@ -674,7 +675,7 @@ function Json({ value }: { value: unknown }) {
   const text = JSON.stringify(value, null, 2)
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text)
+      await copyText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 1800)
     } catch {

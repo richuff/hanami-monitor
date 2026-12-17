@@ -272,6 +272,39 @@ export function EntryLink({ s }: { s: Source }) {
     </a>
   ) : null
 }
+export async function copyText(text: string) {
+  const bridge = (
+    window as Window & { HanamiAndroid?: { copyText?: (value: string) => boolean | void } }
+  ).HanamiAndroid
+  if (bridge?.copyText) {
+    try {
+      if (bridge.copyText(text) !== false) return
+    } catch {
+      // Fall back to standard Clipboard API below
+    }
+  }
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return
+    } catch {
+      // Fallback for non-HTTPS or restricted WebView contexts
+    }
+  }
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.position = 'fixed'
+  ta.style.top = '-9999px'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.focus()
+  ta.select()
+  ta.setSelectionRange(0, text.length)
+  const ok = document.execCommand('copy')
+  ta.remove()
+  if (!ok) throw new Error(uiText('复制失败，请长按文本手动复制'))
+}
 export async function downloadJSON(path: string, name: string) {
   // Keep large archives out of the JS heap and allow slow downloads to finish.
   const response = await fetch('/api/' + path, { headers: { 'X-Hanami': '1' } })

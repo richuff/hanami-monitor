@@ -69,7 +69,7 @@ import { Overview } from './overview'
 import { Dashboard } from './dashboard'
 import { Host } from './host'
 import { Modals, Systems, Collection } from './systems'
-import { Records, Events, Settings as Preferences } from './history'
+import { Records, Events } from './history'
 import { Files } from './files'
 import { ClipboardPage } from './clipboard'
 import { RuiCheckbox, RuiTooltipProvider } from './rui'
@@ -108,7 +108,7 @@ const views = {
   clipboard: ClipboardPage,
   collection: Collection,
   events: Events,
-  settings: Preferences,
+  settings: Overview,
 }
 const icons = {
   overview: LayoutDashboard,
@@ -133,6 +133,7 @@ const mobileTabs: [Page, string][] = [
 ]
 function route() {
   const [page, filter = ''] = location.hash.slice(1).split('/')
+  if (page === 'settings') return { page: 'overview' as Page, filter: '' }
   return { page: (Object.hasOwn(pages, page) ? page : 'overview') as Page, filter }
 }
 function LanguageButton() {
@@ -282,11 +283,18 @@ function App() {
     setState(undefined)
   }
   useEffect(() => {
+    const syncSettingsHash = () => {
+      if (location.hash.slice(1).split('/')[0] !== 'settings') return false
+      history.replaceState(null, '', '#overview')
+      open({ kind: 'settings' })
+      return true
+    }
+    syncSettingsHash()
     const change = () => {
       setPage(route())
       setNavOpen(false)
       setScrolled(false)
-      open(null)
+      if (!syncSettingsHash()) open(null)
       window.scrollTo(0, 0)
     }
     const key = (e: KeyboardEvent) => {

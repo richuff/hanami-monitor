@@ -72,7 +72,16 @@ const monitor = createMonitor({
   botStack: env.HANAMI_BOT_STACK === '1',
   alerts: alertOptions(env),
 })
-let attempts = []
+const attempts = new Map()
+function clientKey(req) {
+  if (env.HANAMI_TRUST_PROXY === '1') {
+    const fwd = String(req.headers['x-forwarded-for'] || '')
+      .split(',')[0]
+      .trim()
+    if (fwd) return fwd
+  }
+  return req.socket.remoteAddress || 'unknown'
+}
 const hash = (str) => createHash('sha256').update(str).digest()
 const hexHash = (str) => createHash('sha256').update(str).digest('hex')
 const pwDigest = password ? hexHash('hanami-pw:' + password) : ''
@@ -199,13 +208,18 @@ async function api(req, res, url) {
   const token = req.headers.cookie?.match(/(?:^|;\s*)hanami_sid=([0-9a-f]+)/)?.[1]
   if (method === 'POST' && route === '/api/login' && password) {
     const body = await parse(req)
+    const ip = clientKey(req)
     const now = Date.now()
-    attempts = attempts.filter((t) => now - t < 60000)
-    if (attempts.length >= 10) throw new Fault('尝试过于频繁，请稍后再试', 429)
+    const recent = (attempts.get(ip) || []).filter((t) => now - t < 60000)
+    if (recent.length) attempts.set(ip, recent)
+    else attempts.delete(ip)
+    if (recent.length >= 10) throw new Fault('尝试过于频繁，请稍后再试', 429)
     if (typeof body.password !== 'string' || !timingSafeEqual(hash(password), hash(body.password))) {
-      attempts.push(now)
+      recent.push(now)
+      attempts.set(ip, recent)
       throw new Fault('管理密码不正确', 401)
     }
+    attempts.delete(ip)
     const remember = body.remember !== false
     const ttlMs = remember ? 30 * 86400000 : 12 * 3600000
     const sid = randomBytes(32).toString('hex')
@@ -428,7 +442,10 @@ const server = http.createServer(async (req, res) => {
     const type = types[path.extname(file)]
     if (!type || !/^([a-zA-Z0-9_-]+\/)*[\w.-]+$/.test(file) || !fs.existsSync(path.join(dist, file)))
       throw new Fault('资源不存在，请执行 npm run build', 404)
-    res.writeHead(200, { 'Content-Type': type })
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Cache-Control': file.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
+    })
     fs.createReadStream(path.join(dist, file))
       .on('error', () => res.destroy())
       .pipe(res)

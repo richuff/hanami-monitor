@@ -24,6 +24,7 @@ import {
   Empty,
   Header,
   SaveError,
+  copyText as copyTextSafe,
   errorText,
   request,
   time,
@@ -103,39 +104,6 @@ function formatClock(ms: number) {
   const d = new Date(ms)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
-
-async function copyTextSafe(text: string) {
-  const bridge = typeof window !== 'undefined' ? window.HanamiAndroid : undefined
-  if (bridge?.copyText) {
-    try {
-      const result = bridge.copyText(text)
-      if (result !== false) return
-    } catch {
-      // Fall back to standard Clipboard API below
-    }
-  }
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text)
-      return
-    } catch {
-      // Fallback for non-HTTPS or restricted WebView contexts
-    }
-  }
-  const ta = document.createElement('textarea')
-  ta.value = text
-  ta.setAttribute('readonly', '')
-  ta.style.position = 'fixed'
-  ta.style.top = '-9999px'
-  ta.style.opacity = '0'
-  document.body.appendChild(ta)
-  ta.focus()
-  ta.select()
-  ta.setSelectionRange(0, text.length)
-  const ok = document.execCommand('copy')
-  ta.remove()
-  if (!ok) throw new Error(uiText('复制失败，请长按文本手动复制'))
 }
 
 async function uploadToRelay(file: File) {

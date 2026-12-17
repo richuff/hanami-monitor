@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import { uiText } from '../i18n'
-import { Badge, Busy, Empty, bytes, duration, ms, time, useApp } from '../lib'
+import { Badge, Busy, Empty, bytes, copyText, duration, ms, time, useApp } from '../lib'
 import { RuiSelect } from '../rui'
 import { boardFetch, downloadBoard } from './client.js'
 import { renderAnsiLine, stripAnsi } from '../log-highlight'
@@ -204,7 +204,7 @@ function LogsDrawer({ open, onClose }) {
     const text = filtered.map((item) => item.text).join('\n')
     if (!text) return
     try {
-      await navigator.clipboard.writeText(text)
+      await copyText(text)
       setCopied(true)
       notify(uiText('已复制当前显示的日志'))
       setTimeout(() => setCopied(false), 1800)
