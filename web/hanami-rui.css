@@ -4196,6 +4196,7 @@ dialog.linux-terminal-modal::backdrop {
   padding: 0 6px;
   border-radius: 4px;
 }
+dialog.linux-terminal-modal pre.linux-term__out,
 .linux-term__out {
   margin: 3px 0 0;
   padding: 0;
@@ -4209,6 +4210,7 @@ dialog.linux-terminal-modal::backdrop {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+dialog.linux-terminal-modal pre.linux-term__out.is-err,
 .linux-term__out.is-err {
   color: #fda4af;
 }
