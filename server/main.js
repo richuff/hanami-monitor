@@ -571,7 +571,7 @@ async function api(req, res, url) {
     return send(res, { ok: true })
   }
   if (method === 'POST' && route === '/api/clipboard') {
-    const content = typeof body.content === 'string' ? body.content.trim() : ''
+    const content = typeof body.content === 'string' ? body.content.replace(/\r\n?/g, '\n').trim() : ''
     if (!content) throw new Fault('剪贴板内容不能为空', 400)
     if (Buffer.byteLength(content, 'utf8') > 512 * 1024) throw new Fault('剪贴板文本过大（上限 512 KB）', 413)
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 32) : 'Web'

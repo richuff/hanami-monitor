@@ -98,9 +98,14 @@ export function createMonitor({
   db.exec('CREATE INDEX IF NOT EXISTS by_share_file ON file_shares(fileId, createdAt DESC);')
   {
     const seenClip = new Set()
-    for (const row of all('SELECT id,content FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC')) {
-      if (seenClip.has(row.content)) run('DELETE FROM clipboard WHERE id=?', row.id)
-      else seenClip.add(row.content)
+    for (const row of all("SELECT id,content,COALESCE(kind,'text') AS kind FROM clipboard ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC")) {
+      if (row.kind !== 'text') continue
+      const norm = row.content.replace(/\r\n?/g, '\n').trim()
+      if (seenClip.has(norm)) run('DELETE FROM clipboard WHERE id=?', row.id)
+      else {
+        seenClip.add(norm)
+        if (norm !== row.content) run('UPDATE clipboard SET content=? WHERE id=?', norm, row.id)
+      }
     }
   }
   for (const [id, name] of Object.entries(builtins))
@@ -650,27 +655,28 @@ export function createMonitor({
     )
   }
   function addClip(item) {
+    const content = String(item.content || '').replace(/\r\n?/g, '\n').trim()
     const existing = all(
       "SELECT id,content,device,time,COALESCE(pinned,0) AS pinned,COALESCE(kind,'text') AS kind,COALESCE(mime,'') AS mime FROM clipboard WHERE COALESCE(kind,'text')='text' AND content=? ORDER BY COALESCE(pinned,0) DESC, time DESC, id DESC",
-      item.content,
+      content,
     )
     if (existing.length) {
       const keep = existing[0]
       run('UPDATE clipboard SET device=?, time=? WHERE id=?', item.device, item.time, keep.id)
       for (const dup of existing.slice(1)) run('DELETE FROM clipboard WHERE id=?', dup.id)
-      event('已更新剪贴板记录（自动去重） · ' + item.device + ' · ' + item.content.length + ' 字')
+      event('已更新剪贴板记录（自动去重） · ' + item.device + ' · ' + content.length + ' 字')
       return { ...keep, device: item.device, time: item.time }
     }
     run(
       "INSERT INTO clipboard(id,content,device,time,pinned,kind,mime) VALUES(?,?,?,?,?,'text','')",
       item.id,
-      item.content,
+      content,
       item.device,
       item.time,
       item.pinned ? 1 : 0,
     )
-    event('已保存剪贴板内容 · ' + item.device + ' · ' + item.content.length + ' 字')
-    return { ...item, kind: 'text', mime: '' }
+    event('已保存剪贴板内容 · ' + item.device + ' · ' + content.length + ' 字')
+    return { ...item, content, kind: 'text', mime: '' }
   }
   function addClipImage(item) {
     const content = item.content || '[图片] ' + (item.name || 'image.png')
