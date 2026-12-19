@@ -1,22 +1,24 @@
-# 花见 · Hanami Monitor
+English | [简体中文](README.zh-CN.md)
 
-![花见山景](public/spring.webp)
+# Hanami Monitor (花见)
 
-[PNG 插画](artwork/spring.png) · [SVG 矢量图](artwork/spring.svg) · [绘图源码](scripts/landscape.mjs) · [接入协议](PROTOCOL.md)
+![Hanami mountain landscape](public/spring.webp)
 
-面向单个管理员的自托管监控与数据采集平台。一个 Node.js 进程提供中文控制台、定时采集和 SQLite 存储。前端使用 React、TypeScript 和 Vite，运行时不需要安装第三方服务。
+[PNG illustration](artwork/spring.png) · [SVG vector](artwork/spring.svg) · [Landscape source](scripts/landscape.mjs) · [Integration protocol](PROTOCOL.md)
 
-## 运行
+A self-hosted monitoring and data collection platform for a single administrator. One Node.js process provides a Chinese-language console, scheduled collection and SQLite storage. The frontend is built with React, TypeScript and Vite. No third-party services are required at runtime.
 
-建议直接部署到要监控的 Linux 主机，使用 Node.js 24.14 或更高的 24.x 版本，保留系统自带的 `node:sqlite`。
+## Run
 
-**已构建的发行包**解压后，在项目目录运行以下命令即可。
+Deploy it on the Linux host you want to monitor, using Node.js 24.14 or a newer 24.x release, with the built-in `node:sqlite` kept available.
+
+**From a prebuilt release archive**, extract it and run this command in the project directory:
 
 ```sh
 node server/main.js
 ```
 
-**从 Git 源码构建**时执行以下命令。
+**From Git source**, run:
 
 ```sh
 npm ci
@@ -24,68 +26,68 @@ npm run build
 npm start
 ```
 
-打开 [http://127.0.0.1:3000](http://127.0.0.1:3000)。初次启动会自动创建 `data/`，采集本机、Node.js 和 Docker 的真实快照。资源曲线约 5 秒后出现，不补造历史值。Docker 不可用时，其余探针仍可独立工作。开发时修改前端后重建，修改后端后重启进程。
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The first launch creates `data/` automatically and collects real snapshots of the local host, Node.js and Docker. Resource curves appear after about 5 seconds; no historical values are fabricated. If Docker is unavailable, the other probes keep working independently. During development, rebuild after changing the frontend and restart the process after changing the backend.
 
-## 日常使用
+## Daily use
 
-| 入口 | 能做什么 |
+| Entry | What it does |
 | --- | --- |
-| 运行概览 | 从快捷栏打开置顶系统，查看状态灯、实时指标、近 15 分钟至 24 小时曲线、异常系统和最近采集。点击图例可单独查看 CPU、内存或 Swap。 |
-| 本机监控 | 切换服务器、Docker 和 Node.js。按 Compose 项目查看服务，点击容器查看用量、健康检查与日志。 |
-| 系统管理 | 接入 Hanami v1、HTTP 或 TCP，按分组和状态筛选，勾选多项或全选当前结果后批量暂停、恢复或采集。卡片展示最近 30 次状态，详情可查看最近 60 次采集。 |
-| 数据采集 | 选择系统后点击立即采集。可按系统、关键词、时间范围、状态和采集方式筛选，导出匹配记录的 JSON 摘要。点开单条记录可复制或下载其完整快照。 |
-| 事件日志 | 查看最近 100 条事件，可只看提醒，导出最近 1,000 条事件。请求来源为直接连接地址，经反向代理时通常是代理地址。 |
-| 平台设置 | 修改显示名、主题和动画，查看告警设置、导出无令牌配置、检查访问方式。检测只核对配置及浏览器来源。 |
-| 文件中转 | 上传文件到服务器中转存储，登录管理员可在电脑或安卓客户端下载；支持中文文件名与手动删除。 |
+| Overview | Pick pinned systems from the quick bar to see status lights, live metrics, 15-minute-to-24-hour curves, anomalous systems and recent collections. Click a legend to view CPU, memory or swap alone. |
+| Host monitoring | Switch between server, Docker and Node.js. View services by Compose project; click a container to inspect usage, health checks and logs. |
+| System management | Connect Hanami v1, HTTP or TCP systems; filter by group and status; select multiple items or all current results to batch pause, resume or collect. Cards show the last 30 statuses; details show the latest 60 collections. |
+| Data collection | Select systems and click Collect now. Filter by system, keyword, time range, status and collection method; export matching records as a JSON summary. Open a record to copy or download the full snapshot. |
+| Event log | View the latest 100 events, optionally showing only notices, and export the latest 1,000 events. The request source is the direct connection address; behind a reverse proxy this is usually the proxy address. |
+| Platform settings | Change display name, theme and animation; view alert settings, export token-free configuration and check access methods. Checks only compare configuration and browser origin. |
+| File transfer | Upload files to server-side transfer storage; the logged-in administrator can download them on desktop or the Android client. Supports Chinese file names and manual deletion. |
 
-按 **Ctrl+K** 或 **⌘K** 搜索系统、标签、容器或 Compose 项目。用方向键选择，回车打开系统入口或详情。系统编辑中的「采集接口地址」由服务器访问。「系统入口」只在浏览器中打开，可写 `http://{host}:8000`。此处 `{host}` 使用当前浏览器的主机名，不含端口。使用 SSH 隧道时还需转发目标端口。图标支持表情或简称。入口、系统名、标签和地址请勿填写凭据。配置导出不含令牌、Webhook、历史快照、入口查询参数或片段。
+Press **Ctrl+K** or **⌘K** to search systems, tags, containers or Compose projects. Use the arrow keys to select and Enter to open a system entry or details. The "collection API URL" in system editing is accessed by the server. "System entry" opens only in the browser and can be written as `http://{host}:8000`; here `{host}` uses the current browser hostname without a port. With an SSH tunnel you also need to forward the target port. The icon accepts an emoji or short name. Do not put credentials in entries, system names, tags or addresses. Configuration export excludes tokens, webhooks, historical snapshots, entry query parameters and fragments.
 
-**暂停**会停止该系统的定时快照，全局立即采集也会跳过它，单独手动采集仍可使用。首页 CPU 和内存来自独立的轻量采样器。**删除**会一并删除该外接系统的历史，内置探针只能暂停。修改外接地址时需要重新输入或清除旧令牌，原系统名称下会保留历史记录。
+**Pause** stops scheduled snapshots for that system; global Collect now skips it too, while individual manual collection still works. The Overview CPU and memory figures come from an independent lightweight sampler. **Delete** also deletes that external system's history; built-in probes can only be paused. Changing an external address requires re-entering or clearing the old token; historical records are retained under the original system name.
 
-## 接入第一个系统
+## Connecting your first system
 
-在一台本地开发机上启动随附的 [Node.js 示例](examples/service.js)。
+Start the bundled [Node.js example](examples/service.js) on a local development machine:
 
 ```sh
 node examples/service.js
 ```
 
-另开终端，在同一项目目录用以下命令启动花见。如果已有花见进程，先停止该进程。
+In another terminal, start Hanami from the same project directory (stop any existing Hanami process first):
 
 ```sh
 HANAMI_ALLOWED_ORIGINS=http://127.0.0.1:3612 node server/main.js
 ```
 
-在「系统管理 → 接入系统」填写 `http://127.0.0.1:3612/api/hanami/v1/snapshot`，命名后保存。示例返回当前示例进程的内存和运行时间。`127.0.0.1` 始终指采集服务所在机器。其他语言的应用只需按 [Hanami v1 协议](PROTOCOL.md) 返回 JSON。
+In **System management → Connect system**, enter `http://127.0.0.1:3612/api/hanami/v1/snapshot`, name it and save. The example returns the sample process's memory and uptime. `127.0.0.1` always refers to the machine running the collector. Services written in other languages only need to return JSON following the [Hanami v1 protocol](PROTOCOL.md).
 
-## 轻量探针与机器人服务
+## Lightweight probes and bot services
 
-- **HTTP 连通** 发送 GET，只读取响应头，不跟随重定向。2xx 和 3xx 记为正常，4xx 记为告警，5xx 及连接失败记为故障。只检查响应和耗时，不判断页面内容。
-- **TCP 端口** 使用 `tcp://主机:端口`。仅建立 IPv4 连接，随即关闭，不验证数据库登录或业务状态。必须在 `HANAMI_ALLOWED_ORIGINS` 中单独放行该 TCP 来源。两类探针超时 8 秒，都不发送 Bearer 令牌。
-- **主动推送** 按 [推送协议](PROTOCOL.md#主动推送) 上报。手动拉取会跳过这类系统，暂停期间忽略上报。
+- **HTTP connectivity** sends a GET and reads only response headers without following redirects. 2xx and 3xx count as normal, 4xx as warning, and 5xx or connection failure as failure. It only checks the response and latency, not page content.
+- **TCP port** uses `tcp://host:port`. It opens an IPv4 connection only, closes immediately, and does not verify database login or business state. The TCP origin must be explicitly allowed in `HANAMI_ALLOWED_ORIGINS`. Both probes time out after 8 seconds and do not send a Bearer token.
+- **Active push** reports via the [push protocol](PROTOCOL.md#主动推送). Manual polling skips these systems, and pushes are ignored while paused.
 
-花见与三个服务在同一主机且本机端口可达时，可以将以下设置合并进环境文件。已有允许来源要保留。
+When Hanami and the three services are on the same host and local ports are reachable, you can merge the following into the environment file. Keep any existing allowed origins.
 
 ```dotenv
 HANAMI_ALLOWED_ORIGINS=http://127.0.0.1:8000,http://127.0.0.1:6099,tcp://127.0.0.1:5432
 HANAMI_BOT_STACK=1
 ```
 
-首次启用会创建 AI Bot 组的 QQ Bot、NapCat 和 PostgreSQL，每分钟采集，前两项置顶。已有同名或同一采集地址的系统保持原样。之后删除的项目不会在重启时自动创建。若根路径返回 404，请改用实际可达的健康检查地址。花见在容器内运行时，回环地址指向花见容器本身，可改为手动接入可达的服务地址，无需对公网开放数据库。
+The first enable creates the AI Bot group: QQ Bot, NapCat and PostgreSQL, collected every minute, with the first two pinned at the top. Existing systems with the same name or collection address are left unchanged. Deleted items are not recreated on restart. If the root path returns 404, use the actual reachable health-check URL instead. If Hanami runs in a container, loopback points to the Hanami container itself; add the reachable service address manually instead of exposing the database publicly.
 
-## Docker 运维
+## Docker operations
 
-默认只读。容器的已发布 TCP 端口会生成 HTTP 外链，UDP 只显示映射。端口协议由服务决定，数据库等非 Web 服务无法通过浏览器访问。可在系统中填写容器名、Compose 服务名或 `项目/服务`，为对应行增加准确的 Web 入口。
+Read-only by default. Published container TCP ports generate HTTP links; UDP only shows the mapping. The protocol is determined by the service, so databases and other non-web services cannot be opened in the browser. Enter a container name, Compose service name or `project/service` in the system form to add an exact web entry for that row.
 
-选择容器后才请求 `GET /api/docker/:id/stats`、`/inspect`、`/logs?tail=200`。CPU 按核计算，可超过 100%。内存优先扣除非活跃文件缓存。检查结果只含重启次数、启动时间、最近健康检查和挂载类型、目标及读写模式。日志合并标准输出和错误，支持 1–1000 行和每 5 秒自动刷新。单次 Docker 响应上限 4 MiB。日志与健康检查输出可能含业务敏感信息，仅按需查看，不写入快照或告警。
+Only after selecting a container does it request `GET /api/docker/:id/stats`, `/inspect`, `/logs?tail=200`. CPU is calculated per core and may exceed 100%. Memory first subtracts inactive file cache. Inspection results include only restart count, start time, recent health checks and mount type, target and read/write mode. Logs merge stdout and stderr, support 1–1000 lines and auto-refresh every 5 seconds. A single Docker response is capped at 4 MiB. Logs and health-check output may contain sensitive business information; view them on demand only, and they are not written to snapshots or alerts.
 
-开启控制后，可确认单容器启停、重启，以及 Compose 项目或多副本服务重启。项目操作会列出完整目标，即使列表正在筛选。只重启运行中且未受保护的成员。确认后如成员变化，需重新采集再操作。部分失败时请检查事件日志，已执行的重启无法回滚。
+With control enabled, you can start, stop or restart a single container, or restart a Compose project or multi-replica service. Project operations list all targets even while the list is filtered. Only running, unprotected members are restarted. If members change after confirmation, collect again before operating. On partial failure, check the event log; restarts already executed cannot be rolled back.
 
-## 告警推送
+## Alert push
 
-通过部署环境设置接收端。未配置地址时只记事件。监测系统故障、采集失败、推送过期、容器异常、内存与 Swap 达到阈值，并记录恢复。暂停的系统不推送。冷却按系统、容器或资源指标独立计算，重启后保留。已通知的故障恢复后会发恢复消息。发送异步进行，超时 5 秒，不跟随重定向。发送失败记入事件日志，异常持续时在冷却结束后再次尝试。
+Set the receiver through deployment environment variables. Without an address, alerts are only recorded as events. It monitors system failures, collection failures, push expiry, container anomalies, and memory/swap thresholds, and records recoveries. Paused systems are not pushed. Cooldowns are tracked separately per system, container or resource metric, and persist across restarts. A notified failure that recovers sends a recovery message. Delivery is asynchronous with a 5-second timeout and does not follow redirects. Failures are logged as events; ongoing anomalies are retried after the cooldown.
 
-对接支持 [OneBot v11 私聊接口](https://github.com/botuniverse/onebot-11/blob/master/api/public.md) 的 QQ Bot 时，使用实际 HTTP API 地址和接收人 QQ 号。下面的端口和号码仅作示例。WebUI 的 6099 端口与消息 API 独立。需要鉴权时配置 `HANAMI_WEBHOOK_TOKEN`。若告警依赖的机器人本身掉线，应使用独立可用的接收端。
+For QQ Bots implementing the [OneBot v11 private message API](https://github.com/botuniverse/onebot-11/blob/master/api/public.md), use the actual HTTP API address and recipient QQ number. The ports and numbers below are examples only. The WebUI port 6099 and the message API are separate. When authentication is required, configure `HANAMI_WEBHOOK_TOKEN`. If alerts depend on the bot itself, use an independently available receiver.
 
 ```dotenv
 HANAMI_WEBHOOK_URL=http://127.0.0.1:3001/send_private_msg
@@ -93,55 +95,55 @@ HANAMI_WEBHOOK_TEMPLATE='{"user_id":123456789,"message":"{{text}}","auto_escape"
 HANAMI_WEBHOOK_COOLDOWN=900
 ```
 
-模板必须是 JSON 对象，字符串值支持 `{{text}}`、`{{name}}`、`{{kind}}`、`{{status}}`、`{{message}}`、`{{time}}`。例如飞书文本机器人可用 `{"msg_type":"text","content":{"text":"{{text}}"}}`。只传递告警摘要，不转发原始快照。通用 Webhook 根据 HTTP 2xx 判断投递，OneBot 私聊另检查 `status` 和 `retcode`。
+The template must be a JSON object. String values support `{{text}}`, `{{name}}`, `{{kind}}`, `{{status}}`, `{{message}}` and `{{time}}`. For example, a Feishu text bot can use `{"msg_type":"text","content":{"text":"{{text}}"}}`. Only alert summaries are sent, never raw snapshots. Generic webhooks are judged by HTTP 2xx; OneBot private messages additionally check `status` and `retcode`.
 
-## 配置和访问
+## Configuration and access
 
-默认只监听本机回环地址，信任本机访问者。多人机器或需要远程访问时请启用密码。复制 `.env.example` 为 `.env`，编辑后用 `node --env-file=.env server/main.js` 启动。也可以由服务管理器注入环境变量。`npm start` 不会自动加载文件。
+By default it listens only on a loopback address and trusts local visitors. On a shared machine or for remote access, enable a password. Copy `.env.example` to `.env`, edit it and run `node --env-file=.env server/main.js`, or inject environment variables from a service manager. `npm start` does not load the file automatically.
 
-| 变量 | 默认值及作用 |
+| Variable | Default and purpose |
 | --- | --- |
-| `HOST` / `PORT` | `127.0.0.1` / `3000`。建议保留回环监听，使用 HTTPS 反向代理并保留 Host。 |
-不|HANAMI_PASSWORD|留空表示不启用应用登录。启用时至少 12 字符，推荐随机长密码。登录有效期 12 小时，重启后失效。|
-| `HANAMI_ORIGIN` | 对外访问源，例如 `https://ops.example.com`。使用 HTTPS 反向代理时应设置，以正确验证来源并启用 Secure Cookie。 |
-| `HANAMI_TRUST_PROXY` | 默认 0。仅在上游已强制认证、后端端口完全隔离且已配置 HTTPS 来源时可设为 1，允许在不配置应用密码时监听外部地址。这个开关本身不做身份验证。 |
-| `HANAMI_NAME` | 初次显示的管理员名称，默认「管理员」。保存平台设置后以数据库为准。 |
-| `HANAMI_DATA` | 默认 `./data`，需允许服务用户写入。`files/` 子目录保存文件中转内容。 |
-| `HANAMI_FILE_LIMIT` / `HANAMI_FILES_LIMIT` | 单文件与中转总配额，默认 1 GiB 和 10 GiB，单位为字节。超出时上传返回 413 或 507。 |
-| `HANAMI_REQUEST_TIMEOUT` | 接收完整请求的超时，默认 300000 毫秒，便于慢速网络上传。 |
-| `HANAMI_SOCKET` | 默认 `/var/run/docker.sock`。Rootless Docker 可指定实际的本地套接字路径。 |
-| `HANAMI_DOCKER_CONTROL` | 默认 0。设为 1 才能执行容器启停与重启。操作前会二次确认。 |
-| `HANAMI_DOCKER_PROTECTED` | 逗号分隔的容器名或 Compose 服务名前缀，如 `postgres,hanami`。匹配后禁止停止和重启，组操作自动跳过。未设置时无额外保护。 |
-| `HANAMI_BOT_STACK` | 默认 0。设为 1 后按上文说明一次性接入本机的三个服务。 |
-| `HANAMI_ALLOWED_ORIGINS` | 内网、HTTP、非标准端口的额外许可来源，按协议、主机、端口精确匹配，逗号分隔。不影响默认允许的公网 HTTPS 443。 |
-| `HANAMI_REPORT_TOKEN` | 可选的独立只读令牌，允许另一台花见采集本机汇总，详见协议。 |
-| `HANAMI_PUSH_TOKEN` | 允许业务系统主动提交快照。 |
-| `HANAMI_API_TOKEN` | 只读运维令牌。使用 `X-Hanami: 1` 和 `Authorization: Bearer <令牌>` 读取 `GET /api/state`、`/api/records`、`/api/export`。包含系统地址、消息与事件，按管理数据保护。无容器详情权限。 |
-| `HANAMI_WEBHOOK_URL` / `HANAMI_WEBHOOK_TOKEN` | 可选的 JSON POST 地址和独立 Bearer 凭据。请使用可信的本机或 HTTPS 接收端。 |
-| `HANAMI_WEBHOOK_TEMPLATE` / `HANAMI_WEBHOOK_COOLDOWN` | 默认 `{"text":"{{text}}"}`，冷却默认 900 秒，可配 1–86400 秒。 |
-| `HANAMI_MEMORY_THRESHOLD` / `HANAMI_SWAP_THRESHOLD` | 默认 90 和 80，均为 1–100 的整数百分比。 |
+| `HOST` / `PORT` | `127.0.0.1` / `3000`. Keep loopback listening; use an HTTPS reverse proxy and preserve the Host header. |
+| `HANAMI_PASSWORD` | Empty disables app login. When enabled it needs at least 12 characters; a random long password is recommended. Login lasts 12 hours and becomes invalid after restart. |
+| `HANAMI_ORIGIN` | Public origin, e.g. `https://ops.example.com`. Set it when using an HTTPS reverse proxy to validate origins correctly and enable Secure cookies. |
+| `HANAMI_TRUST_PROXY` | Default `0`. Set to `1` only when the upstream enforces authentication, the backend port is fully isolated, and an HTTPS origin is configured; allows listening on external addresses without an app password. This switch itself does not authenticate. |
+| `HANAMI_NAME` | Initial administrator display name, default "管理员" (Administrator). After saving platform settings, the database value is used. |
+| `HANAMI_DATA` | Default `./data`; must be writable by the service user. The `files/` subdirectory stores file-transfer content. |
+| `HANAMI_FILE_LIMIT` / `HANAMI_FILES_LIMIT` | Single-file and total transfer quotas, default 1 GiB and 10 GiB in bytes. Exceeding them returns 413 or 507 on upload. |
+| `HANAMI_REQUEST_TIMEOUT` | Timeout for receiving the complete request, default 300000 ms, to allow slow-network uploads. |
+| `HANAMI_SOCKET` | Default `/var/run/docker.sock`. Rootless Docker can point to its actual local socket path. |
+| `HANAMI_DOCKER_CONTROL` | Default `0`. Must be `1` to start/stop/restart containers; operations require double confirmation. |
+| `HANAMI_DOCKER_PROTECTED` | Comma-separated container names or Compose service name prefixes, e.g. `postgres,hanami`. Matches cannot be stopped or restarted; group operations skip them automatically. No extra protection when unset. |
+| `HANAMI_BOT_STACK` | Default `0`. Set to `1` to onboard the three local services once as described above. |
+| `HANAMI_ALLOWED_ORIGINS` | Extra allowed origins for intranet, HTTP and non-standard ports, matched exactly by protocol, host and port, comma-separated. Does not affect the default allowed public HTTPS 443. |
+| `HANAMI_REPORT_TOKEN` | Optional independent read-only token allowing another Hanami collector to collect this host's summary; see the protocol document. |
+| `HANAMI_PUSH_TOKEN` | Allows business systems to push snapshots actively. |
+| `HANAMI_API_TOKEN` | Read-only operations token. Use `X-Hanami: 1` and `Authorization: Bearer <token>` to read `GET /api/state`, `/api/records` and `/api/export`. Includes system addresses, messages and events, protected as administrative data. No container-detail permission. |
+| `HANAMI_WEBHOOK_URL` / `HANAMI_WEBHOOK_TOKEN` | Optional JSON POST URL and separate Bearer credential. Use a trusted local or HTTPS receiver. |
+| `HANAMI_WEBHOOK_TEMPLATE` / `HANAMI_WEBHOOK_COOLDOWN` | Default template `{"text":"{{text}}"}`; cooldown default 900 seconds, adjustable 1–86400. |
+| `HANAMI_MEMORY_THRESHOLD` / `HANAMI_SWAP_THRESHOLD` | Default 90 and 80, integer percentages from 1 to 100. |
 
-REPORT、PUSH、API 三种令牌各自使用独立的 24–256 个可见 ASCII 字符，不能复用管理密码。只读令牌不会替代面板密码或代理认证。
+REPORT, PUSH and API tokens each use 24–256 visible ASCII characters and must not reuse the administrator password. Read-only tokens do not replace the panel password or proxy authentication.
 
-不要直接将未鉴权的端口暴露到互联网。外部监听需要密码，或由已认证的 HTTPS 代理独占访问。反向代理应终止 TLS、限制请求频率并拒绝未授权用户。使用单进程运行，每个数据目录只启动一个实例。
+Do not expose an unauthenticated port directly to the internet. External listening requires a password, or exclusive access through an authenticated HTTPS proxy. The reverse proxy should terminate TLS, rate-limit requests and reject unauthorized users. Run a single process with one instance per data directory.
 
-## Linux 常驻部署
+## Persistent Linux deployment
 
-1. 在 `/opt/hanami` 放置已构建项目，至少包含 `server/`、`dist/` 和 `package.json`。将文件设为服务用户可读，程序目录不应允许它写入。
-2. 创建专用系统用户及组 `hanami`。将 `.env.example` 复制到 `/etc/hanami.env`，只允许管理员读取，设置 `HANAMI_DATA=/var/lib/hanami`、密码和实际的外部来源。
-3. 检查 [systemd 单元](deploy/hanami.service) 的 `ExecStart` 是否指向实际 Node 24 路径。将其装到 `/etc/systemd/system/hanami.service`，执行 `systemctl daemon-reload` 和 `systemctl enable --now hanami`。使用 `journalctl -u hanami` 查看日志。
-4. 如要监控 Docker，请给服务提供最小权限的本地套接字代理。基础监控用 GET 读取版本和容器列表。详情按需读取容器的 `stats`、`json`、`logs`，控制操作才需要 POST。直接授权完整 Docker 套接字可能等同于主机管理员权限，即使 UI 仅显示只读内容也存在这一风险。
+1. Place the built project in `/opt/hanami`, containing at least `server/`, `dist/` and `package.json`. Make files readable by the service user; the program directory should not be writable by it.
+2. Create a dedicated system user and group `hanami`. Copy `.env.example` to `/etc/hanami.env`, make it readable only by the administrator, and set `HANAMI_DATA=/var/lib/hanami`, the password and the real external origin.
+3. Check that `ExecStart` in the [systemd unit](deploy/hanami.service) points to the actual Node 24 path. Install it to `/etc/systemd/system/hanami.service`, run `systemctl daemon-reload` and `systemctl enable --now hanami`. View logs with `journalctl -u hanami`.
+4. To monitor Docker, provide a least-privilege local socket proxy to the service. Basic monitoring uses GET for version and container lists. Details fetch container `stats`, `json` and `logs` on demand; control operations need POST. Granting direct access to the full Docker socket may be equivalent to host administrator rights, even if the UI only displays read-only content.
 
-## 监控口径和保留规则
+## Metrics and retention
 
-- 每 5 秒采样本机资源。Linux 优先按 cgroup v2 的 CPU 配额及内存工作集计算，内存扣除 inactive_file。磁盘为当前工作目录所在文件系统，网络为 `/proc/net/dev` 非回环接口收发速率。系统负载和开机时间使用操作系统口径。在容器中部署时可能只能看到容器内数据。
-- Linux 的 Swap 取自 `/proc/meminfo`，未启用或无法读取时不绘制曲线。磁盘吞吐量取自 `/proc/diskstats` 中可辨识的整盘设备，按相邻采样差值计算每秒读写字节，不重复统计分区。此口径与项目所在文件系统的容量不同。
-- Node 页展示本服务版本、内存、V8 等信息。Linux 另列同 UID 且有权读取的 Node 进程，最多 100 项。不读取进程命令行或环境变量。Docker 的 unhealthy、restarting、dead、exited 会产生告警，包括手动停止或正常退出的一次性任务。
-- 资源曲线保留 24 小时，长时间范围按时间桶求平均。内置系统默认每分钟采集一次。外部系统可选择 15 秒、30 秒、1 分钟、5 分钟、15 分钟和 1 小时，最多 50 个系统含内置探针。上次采集结束后计时，同一个系统的并发请求合并执行。
-- 正常率是最近采样中 `ok` 的比例。今日采集按浏览器本地日界线汇总仍保留的记录，包含失败尝试。采集记录和原始快照永久保留，不按天数、条数或大小自动删除。旧版设置中的保留天数在启动时迁移为 forever。清空系统历史或删除系统仍会删除对应样本。请定期检查磁盘空间并导出全量归档。资源曲线保留 24 小时，事件日志保留最近 1,000 条。
-- 备份时先停止进程，复制整个 `HANAMI_DATA` 目录，包括数据库及 `credentials.key`。接入令牌使用 AES-256-GCM，快照正文没有加密。备份和原目录都须限制访问。恢复时使用相同版本与配套密钥，禁止向仓库提交数据目录。
+- Host resources are sampled every 5 seconds. On Linux it prefers cgroup v2 CPU quotas and memory working set, subtracting `inactive_file` from memory. Disk reports the filesystem of the current working directory; network reports non-loopback transmit/receive rates from `/proc/net/dev`. Load average and uptime use OS definitions. When deployed in a container, only container-visible data may be available.
+- Linux swap comes from `/proc/meminfo`; the curve is omitted when swap is disabled or unreadable. Disk throughput comes from recognizable whole-disk devices in `/proc/diskstats`, computed from adjacent sample deltas in bytes per second without double-counting partitions. This differs from the filesystem capacity shown for the project.
+- The Node page shows this service's version, memory, V8 details and more. On Linux it also lists Node processes owned by the same UID that it can read, up to 100. Process command lines and environment variables are not read. Docker `unhealthy`, `restarting`, `dead` and `exited` states generate alerts, including manually stopped or normally exited one-shot tasks.
+- Resource curves retain 24 hours; long ranges average by time bucket. Built-in systems collect once a minute by default. External systems can choose 15 seconds, 30 seconds, 1 minute, 5 minutes, 15 minutes or 1 hour, with up to 50 systems including built-in probes. Timing starts after the previous collection finishes; concurrent requests for the same system are merged.
+- Normal rate is the proportion of `ok` in recent samples. Today's collection summary uses the browser's local day boundary over retained records, including failed attempts. Collection records and raw snapshots are kept forever, never auto-deleted by days, count or size. The old retention-days setting is migrated to `forever` at startup. Clearing system history or deleting a system still deletes the corresponding samples. Check disk usage regularly and export full archives. Resource curves keep 24 hours; the event log keeps the latest 1,000 entries.
+- For backup, stop the process first and copy the whole `HANAMI_DATA` directory, including the database and `credentials.key`. Access tokens use AES-256-GCM; snapshot bodies are not encrypted. Restrict access to backups and the original directory. Restore with the same version and matching key, and never commit the data directory to the repository.
 
-## 验证
+## Verification
 
 ```sh
 npm ci
@@ -150,4 +152,4 @@ npm test
 CHROMIUM=/usr/bin/chromium npm run test:browser
 ```
 
-测试在临时目录中使用独立数据库、协议样例和模拟 Docker 套接字。浏览器测试需要本机已安装 Chromium。山景源文件可用 `node scripts/landscape.mjs > spring.svg` 重新生成，页面使用压缩后的 `public/spring.webp`。
+Tests use an independent database, protocol samples and a mock Docker socket in a temporary directory. Browser tests require Chromium installed locally. Regenerate the landscape source with `node scripts/landscape.mjs > spring.svg`; the page uses the compressed `public/spring.webp`.
