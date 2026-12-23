@@ -49,10 +49,16 @@ function render(template, fields) {
 export function createAlerts(db, event, options = alertOptions({})) {
   const { url, token, template, cooldown, memory, swap } = options
   db.exec(
-    'CREATE TABLE IF NOT EXISTS alert_state(key TEXT PRIMARY KEY,status TEXT,sent INTEGER,updated INTEGER,notified INTEGER)',
+    'CREATE TABLE IF NOT EXISTS alert_state(key TEXT PRIMARY KEY,status TEXT,sent INTEGER,updated INTEGER,notified INTEGER);' +
+      'CREATE TABLE IF NOT EXISTS alert_mutes(key TEXT PRIMARY KEY,updated INTEGER);',
   )
   const lookup = db.prepare('SELECT status,sent,notified FROM alert_state WHERE key=?')
   const update = db.prepare('INSERT OR REPLACE INTO alert_state VALUES(?,?,?,?,?)')
+  const lookupMute = db.prepare('SELECT 1 FROM alert_mutes WHERE key=?')
+  const addMute = db.prepare('INSERT OR REPLACE INTO alert_mutes(key,updated) VALUES(?,?)')
+  const delMute = db.prepare('DELETE FROM alert_mutes WHERE key=?')
+  const listMutes = db.prepare('SELECT key FROM alert_mutes ORDER BY key')
+  const isMuted = (key) => !!lookupMute.get(key)
   const jobs = new Map()
   async function send(fields) {
     const headers = { 'Content-Type': 'application/json' }
@@ -80,15 +86,17 @@ export function createAlerts(db, event, options = alertOptions({})) {
       if (!res.ok) throw new Error()
     }
   }
-  function transition(kind, id, name, status, message) {
+  function transition(kind, id, name, status, message, muteKey) {
     const key = kind + ':' + id
+    const mKey = muteKey || key
+    const silenced = isMuted(mKey) || (mKey !== key && isMuted(key))
     const prev = lookup.get(key)
     const now = Date.now()
     const recovery = status === 'ok'
     const changed = (prev?.status ?? 'ok') !== status
     const muted = prev?.sent && now - prev.sent < cooldown * 1000
     // A flap suppressed during cooldown must not produce an orphan recovery.
-    const deliver = url && (recovery ? !!prev?.notified : !muted && (changed || !prev?.notified))
+    const deliver = url && !silenced && (recovery ? !!prev?.notified : !muted && (changed || !prev?.notified))
     if (!changed && !deliver) return
     const full = jobs.size >= 64 && !jobs.has(key)
     const queued = deliver && !full
@@ -97,10 +105,10 @@ export function createAlerts(db, event, options = alertOptions({})) {
       status,
       deliver && !recovery ? now : prev?.sent || 0,
       now,
-      Number(!recovery && !!(prev?.notified || queued)),
+      silenced ? 0 : Number(!recovery && !!(prev?.notified || queued)),
     )
     const text = '花见 · ' + name + ' · ' + labels[status] + (message ? ' · ' + message : '')
-    if (changed && (kind !== 'system' || status === 'stale' || prev?.status === 'stale'))
+    if (!silenced && changed && (kind !== 'system' || status === 'stale' || prev?.status === 'stale'))
       event(text, recovery ? 'info' : 'warn')
     if (!deliver) return
     if (full) return event('Webhook 队列已满 · ' + name, 'warn')
@@ -144,7 +152,7 @@ export function createAlerts(db, event, options = alertOptions({})) {
     if (!s.enabled) return
     if (s.kind === 'docker' && report) {
       for (const c of report.data.containers)
-        transition('container', c.id, c.name, containerProblem(c) || 'ok', c.project || '')
+        transition('container', c.id, c.name, containerProblem(c) || 'ok', c.project || '', 'container:' + c.name)
     }
     // Container and resource alerts already identify the affected member.
     const aggregate = ['host', 'docker'].includes(s.kind)
@@ -194,7 +202,22 @@ export function createAlerts(db, event, options = alertOptions({})) {
       event('QQ / Webhook 测试推送已发送')
     },
     stale: (s) => transition('system', s.id, s.name, 'stale', '已超过上报周期和 15 秒宽限期'),
-    remove: (id) => db.prepare('DELETE FROM alert_state WHERE key=?').run('system:' + id),
+    remove: (id) => {
+      db.prepare('DELETE FROM alert_state WHERE key=?').run('system:' + id)
+      delMute.run('system:' + id)
+    },
+    mutedKeys: () => listMutes.all().map((r) => r.key),
+    isMuted,
+    setMuted: (key, muted) => {
+      if (muted) {
+        addMute.run(key, Date.now())
+        // Clear notified flag so unmuting later starts fresh without orphan recovery.
+        db.prepare('UPDATE alert_state SET notified=0 WHERE key=?').run(key)
+      } else {
+        delMute.run(key)
+      }
+      return !!muted
+    },
     prune: () =>
       db
         .prepare("DELETE FROM alert_state WHERE updated<? AND (status='ok' OR key LIKE 'container:%')")

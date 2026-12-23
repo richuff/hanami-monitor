@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Archive,
   Bell,
+  BellOff,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -638,9 +639,117 @@ function Operations() {
             <small>{uiText('检查当前配置与浏览器来源，无法验证防火墙或代理的实际认证策略。')}</small>
           </>
         )}
+        <AlertTargetsManager />
         <SessionsManager />
       </div>
     </section>
+  )
+}
+type AlertTargetItem = {
+  key: string
+  name: string
+  detail: string
+  enabled: boolean
+  muted: boolean
+}
+type AlertTargetGroup = {
+  kind: string
+  title: string
+  items: AlertTargetItem[]
+}
+type AlertTargetsResp = {
+  webhook: boolean
+  muted: string[]
+  groups: AlertTargetGroup[]
+}
+function AlertTargetsManager() {
+  const { notify } = useApp()
+  const [data, setData] = useState<AlertTargetsResp | null>(null)
+  const [busyKey, setBusyKey] = useState('')
+  const { value } = useData<AlertTargetsResp>('alerts/rules', 0, true)
+  const current = data || value
+  if (!current || !current.groups.length) return null
+  const totalCount = current.groups.reduce((sum, g) => sum + g.items.length, 0)
+  const mutedCount = current.groups.reduce((sum, g) => sum + g.items.filter((i) => i.muted).length, 0)
+
+  async function toggleMute(item: AlertTargetItem) {
+    setBusyKey(item.key)
+    try {
+      const next = await request<AlertTargetsResp>('alerts/rules', 'PUT', {
+        key: item.key,
+        muted: !item.muted,
+      })
+      setData(next)
+      notify(item.muted ? uiText('已开启 QQ 告警推送：') + item.name : uiText('已静音（不推送 QQ）：') + item.name)
+    } catch (e) {
+      notify(errorText(e), true)
+    } finally {
+      setBusyKey('')
+    }
+  }
+
+  return (
+    <div className="alert-targets-manager">
+      <div className="sessions-head">
+        <span className="sessions-head__title">
+          <strong>{uiText('QQ 告警通知开关')}</strong>
+          <span className="badge">
+            {totalCount} {uiText('项')}
+          </span>
+          {mutedCount > 0 && (
+            <span className="badge degraded">
+              <i />
+              {mutedCount} {uiText('已静音')}
+            </span>
+          )}
+        </span>
+        <small className="muted">{uiText('静音后仍正常采集，仅不再发送 QQ 提醒')}</small>
+      </div>
+      <div className="alert-target-groups">
+        {current.groups.map((group) => {
+          const groupMuted = group.items.filter((i) => i.muted).length
+          return (
+            <details
+              key={group.kind}
+              className="alert-target-group"
+              open={group.kind === 'system' || groupMuted > 0}
+            >
+              <summary className="alert-target-group__summary">
+                <span className="alert-target-group__title">
+                  <strong>{uiText(group.title)}</strong>
+                  <span className="badge">{group.items.length}</span>
+                  {groupMuted > 0 && (
+                    <span className="alert-target-group__muted">
+                      {groupMuted} {uiText('静音')}
+                    </span>
+                  )}
+                </span>
+              </summary>
+              <div className="alert-target-list">
+                {group.items.map((item) => (
+                  <div className={'alert-target-row' + (item.muted ? ' is-muted' : '')} key={item.key}>
+                    <div className="alert-target-row__info">
+                      <strong>{item.name}</strong>
+                      <small>{item.detail}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className={'alert-mute-toggle' + (item.muted ? ' is-muted' : ' is-on')}
+                      disabled={busyKey === item.key}
+                      aria-pressed={!item.muted}
+                      onClick={() => void toggleMute(item)}
+                    >
+                      {item.muted ? <BellOff size={13} /> : <Bell size={13} />}
+                      <span>{item.muted ? uiText('已静音') : uiText('推送中')}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 type SessionRow = { id: string; current: boolean; created: number; expires: number; ua: string; ip: string }

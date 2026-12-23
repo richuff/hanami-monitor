@@ -458,6 +458,7 @@ async function api(req, res, url) {
     }
     const docker = route.match(/^\/api\/docker\/([0-9a-f]{64})\/(stats|inspect|logs|files|file)$/)
     if (docker) return send(res, await monitor.inspect(docker[1], docker[2], params))
+    if (route === '/api/alerts/rules') return send(res, monitor.listAlertTargets())
     if (route === '/api/settings/security')
       return send(res, {
         password: !!password,
@@ -636,6 +637,9 @@ async function api(req, res, url) {
   if (method === 'PUT' && route === '/api/settings') {
     monitor.configure(body)
     return send(res, { ok: true })
+  }
+  if (method === 'PUT' && route === '/api/alerts/rules') {
+    return send(res, monitor.setAlertMute(body?.key, body?.muted))
   }
   if (method === 'POST' && route === '/api/alerts/test') {
     await monitor.testAlert()

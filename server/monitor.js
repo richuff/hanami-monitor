@@ -1016,6 +1016,87 @@ export function createMonitor({
     const list = await hostServices(services)
     for (const svc of list) notifier.service(svc)
   }
+  function listAlertTargets() {
+    const mutedSet = new Set(notifier.mutedKeys())
+    const srcRows = all('SELECT id,kind,name,url,enabled,last FROM sources ORDER BY id')
+    const systemItems = srcRows.map((s) => ({
+      key: 'system:' + s.id,
+      name: s.name,
+      detail: s.url || s.kind,
+      enabled: !!s.enabled,
+      muted: mutedSet.has('system:' + s.id),
+    }))
+    let containerItems = []
+    const dockerSrc = srcRows.find((s) => s.id === 'docker')
+    if (dockerSrc?.last) {
+      const sampleRow = one('SELECT payload FROM samples WHERE id=?', dockerSrc.last)
+      if (sampleRow?.payload) {
+        try {
+          const parsed = JSON.parse(sampleRow.payload)
+          const list = parsed?.data?.containers
+          if (Array.isArray(list)) {
+            containerItems = list.map((c) => ({
+              key: 'container:' + c.name,
+              name: c.name,
+              detail: [c.project, c.state].filter(Boolean).join(' · ') || c.image || '',
+              enabled: true,
+              muted: mutedSet.has('container:' + c.name),
+            }))
+          }
+        } catch {}
+      }
+    }
+    const endpointItems = getEndpoints().map((ep) => ({
+      key: 'endpoint:' + ep.id,
+      name: ep.name,
+      detail: `${ep.host}:${ep.port} · ${ep.tls ? 'TLS' : 'TCP'}`,
+      enabled: true,
+      muted: mutedSet.has('endpoint:' + ep.id),
+    }))
+    const serviceItems = services.map((name) => ({
+      key: 'service:' + name,
+      name,
+      detail: 'systemd 服务',
+      enabled: true,
+      muted: mutedSet.has('service:' + name),
+    }))
+    const resourceItems = [
+      {
+        key: 'resource:memory',
+        name: '内存占用',
+        detail: `阈值 ${notifier.summary.memory}%`,
+        enabled: true,
+        muted: mutedSet.has('resource:memory'),
+      },
+      {
+        key: 'resource:swap',
+        name: 'Swap 占用',
+        detail: `阈值 ${notifier.summary.swap}%`,
+        enabled: true,
+        muted: mutedSet.has('resource:swap'),
+      },
+    ]
+    return {
+      webhook: notifier.summary.webhook,
+      muted: [...mutedSet],
+      groups: [
+        { kind: 'system', title: '监控系统', items: systemItems },
+        { kind: 'container', title: 'Docker 容器', items: containerItems },
+        { kind: 'endpoint', title: 'SSL 与端口巡检', items: endpointItems },
+        { kind: 'service', title: '宿主机服务', items: serviceItems },
+        { kind: 'resource', title: '本机资源阈值', items: resourceItems },
+      ].filter((g) => g.items.length > 0),
+    }
+  }
+  function setAlertMute(key, muted) {
+    if (typeof key !== 'string' || !/^(system|container|endpoint|service|resource):[A-Za-z0-9_.:@-]{1,128}$/.test(key)) {
+      throw new Fault('无效的告警目标标识', 400)
+    }
+    const next = Boolean(muted)
+    notifier.setMuted(key, next)
+    event((next ? '已静音告警通知 · ' : '已恢复告警通知 · ') + key)
+    return listAlertTargets()
+  }
 
   function records(
     { id, status, page = 1, trigger, hours, q },
@@ -1335,6 +1416,8 @@ export function createMonitor({
     inspectFileShare,
     consumeFileShare,
     testAlert: () => notifier.sendTest(),
+    listAlertTargets,
+    setAlertMute,
     sample,
   }
 }
