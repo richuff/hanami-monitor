@@ -80,6 +80,8 @@ const monitor = createMonitor({
   alerts: alertOptions(env),
 })
 const attempts = new Map()
+const xuiProxyUrl = (env.HANAMI_XUI_PROXY_URL || '').trim()
+const xuiBasePath = (env.HANAMI_XUI_BASE_PATH || '').trim()
 const clipStreams = new Set()
 function broadcastClip(reason) {
   const payload = `event: clipboard\ndata: ${JSON.stringify({ reason, ts: Date.now() })}\n\n`
@@ -713,6 +715,9 @@ const server = http.createServer(async (req, res) => {
     )
       throw new Fault('请设置正确的 HANAMI_ORIGIN', 403)
     const url = new URL(req.url, 'http://localhost')
+    if (xuiBasePath && xuiProxyUrl && url.pathname.startsWith(xuiBasePath)) {
+      return handleXuiProxy(req, res, url)
+    }
     const shareMatch = req.method === 'GET' && url.pathname.match(/^\/s\/([A-Za-z0-9_-]{8,32})$/)
     if (shareMatch) return await handlePublicShare(req, res, url, shareMatch[1])
     if (url.pathname.startsWith('/api/'))
@@ -861,4 +866,55 @@ async function handlePublicShare(req, res, url, token) {
           }<button type="submit">下载文件</button></form>`
     }</div>`,
   )
+}
+
+function handleXuiProxy(req, res, url) {
+  const cookies = Object.fromEntries(
+    String(req.headers.cookie || '')
+      .split(';')
+      .map((part) => {
+        const idx = part.indexOf('=')
+        return idx > 0 ? [part.slice(0, idx).trim(), part.slice(idx + 1).trim()] : ['', '']
+      })
+      .filter(([k]) => k),
+  )
+  const sid = cookies.hanami_sid || ''
+  if (password && !monitor.checkSession(sid ? hexHash(sid) : '', pwDigest)) {
+    if ((req.headers.accept || '').includes('text/html')) {
+      res.writeHead(302, { Location: '/' })
+      return res.end()
+    }
+    return send(res, { error: '请先登录花见控制台' }, 401)
+  }
+  const target = new URL(url.pathname.slice(xuiBasePath.length) + url.search, xuiProxyUrl)
+  const headers = { ...req.headers, host: target.host }
+  delete headers.connection
+  delete headers['transfer-encoding']
+  const upstream = http.request(
+    {
+      protocol: target.protocol,
+      hostname: target.hostname,
+      port: target.port || 80,
+      path: target.pathname + target.search,
+      method: req.method,
+      headers,
+      timeout: 30000,
+    },
+    (upRes) => {
+      const outHeaders = { ...upRes.headers }
+      delete outHeaders['transfer-encoding']
+      delete outHeaders.connection
+      if (outHeaders['content-security-policy']) {
+        res.removeHeader('Content-Security-Policy')
+      }
+      res.writeHead(upRes.statusCode || 502, outHeaders)
+      upRes.pipe(res)
+    },
+  )
+  upstream.on('error', () => {
+    if (!res.headersSent) send(res, { error: '无法连接 3x-ui 隧道，请检查 gemini-vps-tunnel.service' }, 502)
+    else res.destroy()
+  })
+  upstream.on('timeout', () => upstream.destroy())
+  req.pipe(upstream)
 }
