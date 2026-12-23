@@ -2801,8 +2801,8 @@ export function renderBotViews(_ctx, _cache) {
           ]),
           _createCommentVNode(" 3. 调用链明细时间线列表（默认全部收起） "),
           _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-4" }, [
-            _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-3" }, [
-              _createElementVNode("div", null, [
+            _createElementVNode("div", { class: "bot-trace-header" }, [
+              _createElementVNode("div", { class: "bot-trace-header__title" }, [
                 _createElementVNode("h3", { class: "text-sm font-semibold text-slate-900 flex items-center gap-2" }, [
                   _createElementVNode("i", { class: "fa-solid fa-brain text-brand-600" }),
                   _createElementVNode("span", null, uiText("模型推理调用链")),
@@ -2810,8 +2810,8 @@ export function renderBotViews(_ctx, _cache) {
                 ]),
                 _createElementVNode("p", { class: "text-xs text-slate-500 mt-0.5 bot-mobile-hide" }, uiText("点击任意对话展开查看思考过程、工具入参与输出、自动交接及最终投递分段。"))
               ]),
-              _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 bot-trace-filters" }, [
-                _createElementVNode("div", { class: "inline-flex items-center p-0.5 rounded-xl bg-slate-100 text-[11px] font-medium" }, [
+              _createElementVNode("div", { class: "bot-trace-filters" }, [
+                _createElementVNode("div", { class: "inline-flex items-center p-0.5 rounded-xl bg-slate-100 text-[11px] font-medium bot-trace-tabs" }, [
                   _createElementVNode("button", {
                     type: "button",
                     onClick: $event => (_ctx.tracesFilterStatus = ''),
@@ -2838,39 +2838,42 @@ export function renderBotViews(_ctx, _cache) {
                     class: _normalizeClass(["px-2.5 py-1 rounded-lg transition cursor-pointer", _ctx.tracesFilterStatus === 'timeout' ? 'bg-white text-amber-700 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'])
                   }, uiText("超时"), 10 /* CLASS, PROPS */, ["onClick"])
                 ]),
-                _withDirectives(_createElementVNode("select", {
-                  "onUpdate:modelValue": $event => ((_ctx.tracesFilterModel) = $event),
-                  class: "min-w-[155px]"
-                }, [
-                  _createElementVNode("option", { value: "" }, uiText("全部模型")),
-                  (_openBlock(true), _createElementBlock(_Fragment, null, _renderList((_ctx.tracesData.summary.models || []), (m) => {
-                    return (_openBlock(), _createElementBlock("option", {
-                      key: m,
-                      value: m
-                    }, _toDisplayString(_ctx.shortModelName(m)), 9 /* TEXT, PROPS */, ["value"]))
-                  }), 128 /* KEYED_FRAGMENT */))
-                ], 8 /* PROPS */, ["onUpdate:modelValue"]), [
-                  [_vModelSelect, _ctx.tracesFilterModel]
-                ]),
-                _createElementVNode("div", { class: "relative min-w-[200px]" }, [
-                  _createElementVNode("i", { class: "lucide-search text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }),
-                  _withDirectives(_createElementVNode("input", {
-                    "onUpdate:modelValue": $event => ((_ctx.tracesSearchQuery) = $event),
-                    type: "text",
-                    placeholder: uiText("搜索群名、发言、思考或报错..."),
-                    class: "w-full h-8 pl-8 pr-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs focus:outline-none soft-focus placeholder-slate-400 shadow-2xs"
-                  }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
-                    [_vModelText, _ctx.tracesSearchQuery]
-                  ])
-                ]),
-                _createElementVNode("button", {
-                  type: "button",
-                  onClick: _ctx.clearTraces,
-                  class: "h-8 px-2.5 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 text-xs flex items-center gap-1 transition cursor-pointer"
-                }, [
-                  _createElementVNode("i", { class: "fa-solid fa-trash-can text-[11px]" }),
-                  _createElementVNode("span", null, uiText("清空"))
-                ], 8 /* PROPS */, ["onClick"])
+                _createElementVNode("div", { class: "bot-trace-controls" }, [
+                  _withDirectives(_createElementVNode("select", {
+                    "onUpdate:modelValue": $event => ((_ctx.tracesFilterModel) = $event),
+                    class: "bot-trace-model"
+                  }, [
+                    _createElementVNode("option", { value: "" }, uiText("全部模型")),
+                    (_openBlock(true), _createElementBlock(_Fragment, null, _renderList((_ctx.tracesData.summary.models || []), (m) => {
+                      return (_openBlock(), _createElementBlock("option", {
+                        key: m,
+                        value: m
+                      }, _toDisplayString(_ctx.shortModelName(m)), 9 /* TEXT, PROPS */, ["value"]))
+                    }), 128 /* KEYED_FRAGMENT */))
+                  ], 8 /* PROPS */, ["onUpdate:modelValue"]), [
+                    [_vModelSelect, _ctx.tracesFilterModel]
+                  ]),
+                  _createElementVNode("div", { class: "relative bot-trace-search" }, [
+                    _createElementVNode("i", { class: "lucide-search text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }),
+                    _withDirectives(_createElementVNode("input", {
+                      "onUpdate:modelValue": $event => ((_ctx.tracesSearchQuery) = $event),
+                      type: "text",
+                      placeholder: uiText("搜索群名、发言、思考或报错..."),
+                      class: "w-full h-8 pl-8 pr-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs focus:outline-none soft-focus placeholder-slate-400 shadow-2xs"
+                    }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
+                      [_vModelText, _ctx.tracesSearchQuery]
+                    ])
+                  ]),
+                  _createElementVNode("button", {
+                    type: "button",
+                    onClick: _ctx.clearTraces,
+                    title: uiText("清空调用链"),
+                    class: "bot-trace-clear h-8 px-2.5 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 text-xs flex items-center gap-1 transition cursor-pointer"
+                  }, [
+                    _createElementVNode("i", { class: "fa-solid fa-trash-can text-[11px]" }),
+                    _createElementVNode("span", null, uiText("清空"))
+                  ], 8 /* PROPS */, ["onClick"])
+                ])
               ])
             ]),
             _createCommentVNode(" Empty State "),
