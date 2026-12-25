@@ -132,9 +132,6 @@ export function Dashboard() {
         <>
           <div className="page-title board-title">
             <h1>{directory ? uiText('服务导航') : uiText('综合看板')}</h1>
-            <button className="link" onClick={() => go('apps', directory ? '' : 'directory')}>
-              {directory ? uiText('返回看板') : uiText('服务导航')}
-            </button>
             {!mobile && !consoleView && !directory && sources.length > 0 && (
               <RuiSelect
                 ariaLabel={uiText('看板趋势采样范围')}

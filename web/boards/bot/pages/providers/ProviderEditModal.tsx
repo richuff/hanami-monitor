@@ -303,16 +303,16 @@ export function ProviderEditModal({
       open={open}
       onClose={onClose}
       title={
-        <div className="flex items-center space-x-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
             <RuiIcon name="server" size={16} />
           </span>
-          <div>
-            <div className="text-sm font-semibold text-slate-900 leading-tight">
-              {isEdit ? uiText("编辑模型供应商") : uiText("新增模型供应商")}
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-900 leading-tight truncate">
+              {isEdit ? uiText("编辑供应商") : uiText("新增供应商")}
             </div>
-            <div className="text-xs text-slate-500 font-mono">
-              {id.trim() ? `ID: ${id.trim()}` : uiText("配置大模型 API 端点、多 Key 与主备模型")}
+            <div className="text-xs font-normal text-slate-500 font-mono truncate">
+              {id.trim() ? `ID: ${id.trim()}` : uiText("配置 API 端点、Key 与模型")}
             </div>
           </div>
         </div>
@@ -417,51 +417,51 @@ export function ProviderEditModal({
 
         {/* Multi-Key Textarea */}
         <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <label className="text-xs font-medium text-slate-600">
-              {uiText("API Key (支持多 Key 轮换)")}
-              {isEdit && <span className="text-slate-500 font-normal ml-1">{uiText("（留空保持原值）")}</span>}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+            <label className="text-xs font-medium text-slate-600 min-w-0">
+              {uiText("API Key")}
+              {isEdit && <span className="text-slate-500 font-normal ml-1">{uiText("（留空保留原值）")}</span>}
             </label>
             {parsedKeys.length > 1 && (
               <RuiBadge variant="brand">
-                {uiText("已识别")} {parsedKeys.length} {uiText("个 Key（全失败自动轮换）")}
+                {parsedKeys.length} {uiText("Key 轮换")}
               </RuiBadge>
             )}
           </div>
           <RuiInput
             textarea
-            rows={3}
+            rows={2}
             value={apiKeyText}
-            placeholder={
-              uiText("支持填写多个 API Key（每行一个，或用英文逗号分隔）：\nsk-key1...\nsk-key2...")
-            }
+            placeholder={uiText("支持多个 Key（每行或逗号分隔）")}
             className="font-mono text-xs"
             onChange={(val) => setApiKeyText(val)}
           />
         </div>
 
         {/* Pre-Save Connection Test & Model Discovery */}
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-600">{uiText("保存前在线测通与模型获取")}</span>
-            <div className="flex items-center gap-2">
+        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-600">{uiText("连通测速与模型拉取")}</span>
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
               <RuiButton
                 variant="soft"
                 size="sm"
                 icon="timer"
                 loading={testing}
+                className="w-full sm:w-auto justify-center"
                 onClick={handleTestConnection}
               >
-                {testing ? uiText("测试中...") : uiText("测试连通性")}
+                {testing ? uiText("测试中...") : uiText("测通")}
               </RuiButton>
               <RuiButton
                 variant="secondary"
                 size="sm"
                 icon="cloud-download"
                 loading={fetchingModels}
+                className="w-full sm:w-auto justify-center"
                 onClick={handleFetchModels}
               >
-                {fetchingModels ? uiText("获取中...") : uiText("获取可用模型")}
+                {fetchingModels ? uiText("获取中...") : uiText("拉取模型")}
               </RuiButton>
             </div>
           </div>
@@ -480,7 +480,7 @@ export function ProviderEditModal({
           <div className="sm:col-span-3">
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-medium text-slate-600">
-                {uiText("主选模型 (Primary Model) *")}
+                {uiText("主模型 *")}
               </label>
               {availableModels.length > 0 && (
                 <button
@@ -488,7 +488,7 @@ export function ProviderEditModal({
                   onClick={() => setCustomModelMode((v) => !v)}
                   className="text-xs text-brand-600 hover:text-brand-700 font-medium cursor-pointer"
                 >
-                  {customModelMode ? uiText("选择已有模型") : uiText("手动输入模型名")}
+                  {customModelMode ? uiText("列表选择") : uiText("手动输入")}
                 </button>
               )}
             </div>
@@ -513,8 +513,8 @@ export function ProviderEditModal({
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5">{uiText("超时 (秒)")}</label>
+          <div className="flex items-center justify-between gap-2 sm:block">
+            <label className="block text-xs font-medium text-slate-600 sm:mb-1.5 shrink-0">{uiText("超时 (秒)")}</label>
             <RuiInputNumber
               value={timeoutSec}
               min={5}
@@ -525,20 +525,20 @@ export function ProviderEditModal({
           </div>
         </div>
 
-        {/* Quick Primary Badges */}
+        {/* Quick Primary Badges (desktop shortcut; mobile uses searchable RuiSelect above) */}
         {availableModels.length > 0 && (
-          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-            <div className="flex items-center justify-between gap-2">
+          <div className="hidden sm:block p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                 <RuiIcon name="zap" size={13} className="text-brand-600" />
                 <span>{uiText("快捷主模型 (共")} {availableModels.length} {uiText("个)")}</span>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {availableModels.length > 15 && (
                   <RuiInput
                     value={primaryBadgeSearch}
                     placeholder={uiText("过滤模型...")}
-                    className="w-36 font-mono text-xs"
+                    className="w-32 sm:w-36 font-mono text-xs"
                     style={{ height: 28, padding: '2px 8px' }}
                     onChange={(val) => setPrimaryBadgeSearch(val)}
                   />
@@ -566,7 +566,7 @@ export function ProviderEditModal({
                       setCustomModelMode(false);
                     }}
                     data-rui-tooltip={m}
-                    className={`px-2 py-0.5 rounded-md text-xs font-mono cursor-pointer transition border truncate max-w-[260px] ${
+                    className={`px-2 py-0.5 rounded-md text-xs font-mono cursor-pointer transition border truncate max-w-full sm:max-w-[260px] ${
                       selected
                         ? 'bg-brand-600 text-white font-semibold border-brand-600 shadow-xs'
                         : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
@@ -583,7 +583,7 @@ export function ProviderEditModal({
         {/* Fallback Models */}
         <div className="space-y-2">
           <label className="block text-xs font-medium text-slate-600">
-            {uiText("备选兜底模型 (逗号隔开)")}
+            {uiText("备选模型 (逗号隔开)")}
           </label>
           <RuiInput
             value={fallbackStr}
@@ -592,55 +592,60 @@ export function ProviderEditModal({
             onChange={(val) => setFallbackStr(val)}
           />
           {availableModels.length > 0 && (
-            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+            <details className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <summary className="text-xs font-semibold text-slate-700 flex items-center justify-between gap-2 cursor-pointer select-none">
+                <span className="flex items-center gap-1.5">
                   <RuiIcon name="list-checks" size={13} className="text-brand-600" />
                   <span>{uiText("点选备选模型 (已选")} {selectedFallbacks.length} {uiText("个)")}</span>
                 </span>
-                <div className="flex items-center gap-2">
-                  {availableModels.length > 15 && (
-                    <RuiInput
-                      value={fallbackBadgeSearch}
-                      placeholder={uiText("过滤备选...")}
-                      className="w-36 font-mono text-xs"
-                      style={{ height: 28, padding: '2px 8px' }}
-                      onChange={(val) => setFallbackBadgeSearch(val)}
-                    />
-                  )}
-                  {availableModels.length > 30 && (
-                    <button
-                      type="button"
-                      onClick={() => setFallbackBadgeShowAll((v) => !v)}
-                      className="text-xs text-brand-600 hover:text-brand-800 font-medium cursor-pointer"
-                    >
-                      {fallbackBadgeShowAll ? uiText("收起") : uiText("全部")}
-                    </button>
-                  )}
+                <span className="text-[11px] text-brand-600 font-normal">{uiText("展开 / 收起")}</span>
+              </summary>
+              <div className="mt-2 space-y-2">
+                {(availableModels.length > 15 || availableModels.length > 30) && (
+                  <div className="flex items-center gap-2 min-w-0">
+                    {availableModels.length > 15 && (
+                      <RuiInput
+                        value={fallbackBadgeSearch}
+                        placeholder={uiText("过滤备选...")}
+                        className="flex-1 sm:flex-none sm:w-44 font-mono text-xs"
+                        style={{ height: 28, padding: '2px 8px' }}
+                        onChange={(val) => setFallbackBadgeSearch(val)}
+                      />
+                    )}
+                    {availableModels.length > 30 && (
+                      <button
+                        type="button"
+                        onClick={() => setFallbackBadgeShowAll((v) => !v)}
+                        className="text-xs text-brand-600 hover:text-brand-800 font-medium cursor-pointer shrink-0"
+                      >
+                        {fallbackBadgeShowAll ? uiText("收起") : uiText("全部")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="max-h-28 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
+                  {filteredFallbackBadges.map((m) => {
+                    const selected = selectedFallbacksLower.has(m.toLowerCase());
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => toggleFallbackModel(m)}
+                        data-rui-tooltip={m}
+                        className={`px-2 py-0.5 rounded-md text-xs font-mono cursor-pointer transition border flex items-center gap-1 truncate max-w-full sm:max-w-[230px] ${
+                          selected
+                            ? 'bg-brand-600 text-white font-semibold border-brand-600 shadow-xs'
+                            : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {selected && <RuiIcon name="check" size={11} className="shrink-0" />}
+                        <span className="truncate">{m}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="max-h-28 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
-                {filteredFallbackBadges.map((m) => {
-                  const selected = selectedFallbacksLower.has(m.toLowerCase());
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => toggleFallbackModel(m)}
-                      data-rui-tooltip={m}
-                      className={`px-2 py-0.5 rounded-md text-xs font-mono cursor-pointer transition border flex items-center gap-1 truncate max-w-[230px] ${
-                        selected
-                          ? 'bg-brand-600 text-white font-semibold border-brand-600 shadow-xs'
-                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      {selected && <RuiIcon name="check" size={11} className="shrink-0" />}
-                      <span className="truncate">{m}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            </details>
           )}
         </div>
 

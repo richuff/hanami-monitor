@@ -660,7 +660,9 @@ export function createBotState(store) {
     try {
       const res = await apiFetch('/api/memories/stats')
       Object.assign(memoryStats, res)
-    } catch (e) {}
+    } catch (e) {
+      console.warn('获取记忆统计失败:', e)
+    }
   }
 
   const runSemanticSearch = async () => {
@@ -1565,9 +1567,15 @@ export function createBotState(store) {
   const fetchToolsAndMcp = async () => {
     try {
       const [tRes, mRes] = await Promise.all([apiFetch('/api/tools'), apiFetch('/api/mcp/servers')])
-      nativeTools.value = tRes || []
-      mcpServers.value = mRes || []
-    } catch (e) {}
+      nativeTools.value = Array.isArray(tRes)
+        ? tRes
+        : Array.isArray(tRes?.native_tools)
+          ? tRes.native_tools
+          : []
+      mcpServers.value = Array.isArray(mRes) ? mRes : []
+    } catch (e) {
+      console.warn('获取工具与 MCP 列表失败:', e)
+    }
   }
 
   const toggleNativeTool = async (t) => {
@@ -1829,8 +1837,9 @@ export function createBotState(store) {
     toolTestResult.value = null
     const startTime = Date.now()
     try {
+      let res
       if (toolTestForm.server_id) {
-        const res = await apiFetch(`/api/mcp/servers/${toolTestForm.server_id}/call`, {
+        res = await apiFetch(`/api/mcp/servers/${encodeURIComponent(toolTestForm.server_id)}/call`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1838,9 +1847,8 @@ export function createBotState(store) {
             arguments: args,
           }),
         })
-        toolTestResult.value = res.result
       } else {
-        const res = await apiFetch('/api/tools/test', {
+        res = await apiFetch('/api/tools/test', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1848,10 +1856,14 @@ export function createBotState(store) {
             arguments: args,
           }),
         })
-        toolTestResult.value = res.result
       }
+      toolTestResult.value = res?.output ?? res?.result ?? res
       toolTestDuration.value = Date.now() - startTime
-      showToast(uiText('工具调用成功'))
+      if (res?.success === false) {
+        showToast(uiText('工具调用失败'), 'error')
+      } else {
+        showToast(uiText('工具调用成功'))
+      }
     } catch (e) {
       toolTestResult.value = `${uiText('调用报错:')} ${e.message}`
     } finally {
@@ -3765,7 +3777,7 @@ export function createBotState(store) {
 
   const refreshTab = () => {
     const readers = {
-      overview: fetchOverview,
+      overview: () => Promise.all([fetchOverview(), fetchMemoryStats()]),
       daily_stats: fetchOverview,
       memories: () => Promise.all([fetchMemoryStats(), fetchMemories(1)]),
       prompts: loadPrompts,
@@ -3830,7 +3842,10 @@ export function createBotState(store) {
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (!document.hidden && currentTab.value === 'overview') fetchOverview()
+        if (!document.hidden && currentTab.value === 'overview') {
+          fetchOverview()
+          fetchMemoryStats()
+        }
       },
       { signal: controller.signal },
     )
@@ -3871,7 +3886,10 @@ export function createBotState(store) {
         currentTab.value === 'users' ||
         currentTab.value === 'providers'
       ) {
-        if (currentTab.value === 'overview') fetchOverview()
+        if (currentTab.value === 'overview') {
+          fetchOverview()
+          fetchMemoryStats()
+        }
         if (currentTab.value === 'plugins') fetchPlugins()
         if (currentTab.value === 'circuit_breaker') fetchCircuitBreaker()
         if (currentTab.value === 'sessions_metrics') fetchSessionsAndMetrics()

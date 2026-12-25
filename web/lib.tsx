@@ -385,6 +385,7 @@ export type SubNavConfig = {
   items: SubNavItem[]
   onSelect: (id: string) => void
   onBack: () => void
+  headerActions?: ReactNode
 }
 export type Context = {
   state: State

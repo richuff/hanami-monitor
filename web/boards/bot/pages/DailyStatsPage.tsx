@@ -343,6 +343,9 @@ export function DailyStatsPage(): React.ReactElement {
   const [authError, setAuthError] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string>('');
   const [data, setData] = useState<DailyStatsResponse | null>(null);
+  const [showAllModels, setShowAllModels] = useState<boolean>(false);
+  const [showAllScopes, setShowAllScopes] = useState<boolean>(false);
+  const [detailDayRow, setDetailDayRow] = useState<DailyStatRow | null>(null);
 
   const fetchStats = useCallback(
     async (days: DaysWindow) => {
@@ -837,8 +840,8 @@ export function DailyStatsPage(): React.ReactElement {
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-                  {uiText("数据统计与每日趋势")}
+                <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                  {uiText("数据统计与趋势")}
                 </h2>
                 <RuiBadge variant="brand">{uiText("近").trim()} {daysWindow} {uiText("天")}</RuiBadge>
                 {data ? (
@@ -854,7 +857,7 @@ export function DailyStatsPage(): React.ReactElement {
             </div>
           </div>
 
-          <div className="stats-actions flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="stats-actions flex flex-wrap items-center gap-2 shrink-0">
             <RuiTabs
               items={WINDOW_TABS}
               value={daysWindow}
@@ -864,23 +867,26 @@ export function DailyStatsPage(): React.ReactElement {
                 }
               }}
             />
-            <RuiButton variant="secondary" size="sm" onClick={openPricingModal}>
-              <RuiIcon name="coins" size={14} />
-              <span>{uiText("单价配置")}</span>
-            </RuiButton>
-            <RuiButton variant="secondary" size="sm" onClick={handleExportCsv}>
-              <RuiIcon name="download" size={14} />
-              <span>{uiText("导出 CSV")}</span>
-            </RuiButton>
-            <RuiButton
-              variant="secondary"
-              size="sm"
-              loading={loading}
-              onClick={() => void fetchStats(daysWindow)}
-            >
-              <RuiIcon name="refresh-cw" size={14} />
-              <span>{uiText("刷新")}</span>
-            </RuiButton>
+            <div className="stats-actions__btns flex items-center gap-1.5">
+              <RuiButton variant="secondary" size="sm" aria-label={uiText("单价配置")} onClick={openPricingModal}>
+                <RuiIcon name="coins" size={14} />
+                <span>{uiText("单价")}</span>
+              </RuiButton>
+              <RuiButton variant="secondary" size="sm" aria-label={uiText("导出 CSV")} onClick={handleExportCsv}>
+                <RuiIcon name="download" size={14} />
+                <span>{uiText("导出")}</span>
+              </RuiButton>
+              <RuiButton
+                variant="secondary"
+                size="sm"
+                loading={loading}
+                aria-label={uiText("刷新统计")}
+                onClick={() => void fetchStats(daysWindow)}
+              >
+                <RuiIcon name="refresh-cw" size={14} />
+                <span>{uiText("刷新")}</span>
+              </RuiButton>
+            </div>
           </div>
         </div>
       </RuiCard>
@@ -1224,21 +1230,29 @@ export function DailyStatsPage(): React.ReactElement {
                     className="daily-stats-pie"
                   />
 
-                  <div className="pt-4 border-t border-slate-100 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500 bot-nowrap">
                       <span>{uiText("模型明细排行")}</span>
-                      <span>{uiText("请求 / 占比 / 缓存命中")}</span>
+                      {topModels.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllModels((v) => !v)}
+                          className="text-brand-600 hover:text-brand-700 font-medium cursor-pointer shrink-0"
+                        >
+                          {showAllModels ? uiText("收起") : `${uiText("全部")} (${topModels.length})`}
+                        </button>
+                      )}
                     </div>
-                    <div className="space-y-2.5">
-                      {topModels.map((item, idx) => (
+                    <div className="space-y-2">
+                      {(showAllModels ? topModels : topModels.slice(0, 3)).map((item, idx) => (
                         <div
                           key={item.model}
                           className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 space-y-1.5"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center justify-between gap-2 bot-nowrap">
+                            <div className="flex items-center gap-1.5 min-w-0 flex-1 bot-nowrap">
                               <span
-                                className="w-5 h-5 rounded-md text-xs font-bold text-white flex items-center justify-center shrink-0 font-mono"
+                                className="w-4 h-4 rounded text-[10px] font-bold text-white flex items-center justify-center shrink-0 font-mono"
                                 style={{ backgroundColor: item.color }}
                               >
                                 {idx + 1}
@@ -1250,19 +1264,11 @@ export function DailyStatsPage(): React.ReactElement {
                                 {item.shortName}
                               </span>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-xs font-mono text-slate-600">
-                                {item.requests.toLocaleString()} {uiText("次 ·")}{' '}
-                                <strong className="text-slate-900">
-                                  {formatCompact(item.total_tokens)}
-                                </strong>
-                              </span>
-                              <RuiBadge variant={badgeVariantByHitRatio(item.hitRatio)}>
-                                {uiText("缓存")} {formatPercent(item.hitRatio, 0)}
-                              </RuiBadge>
-                            </div>
+                            <RuiBadge variant={badgeVariantByHitRatio(item.hitRatio)} className="shrink-0">
+                              {formatPercent(item.hitRatio, 0)}
+                            </RuiBadge>
                           </div>
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-2 bot-nowrap">
                             <div className="flex-1 min-w-0">
                               <RuiProgress
                                 percent={item.sharePercent}
@@ -1270,8 +1276,8 @@ export function DailyStatsPage(): React.ReactElement {
                                 showText={false}
                               />
                             </div>
-                            <span className="text-xs font-mono text-slate-600 w-11 text-right shrink-0">
-                              {item.sharePercent.toFixed(1)}%
+                            <span className="text-[11px] font-mono text-slate-600 shrink-0 tabular-nums">
+                              {item.requests.toLocaleString()}{uiText("次")} · <strong className="text-slate-900">{formatCompact(item.total_tokens)}</strong> ({item.sharePercent.toFixed(0)}%)
                             </span>
                           </div>
                         </div>
@@ -1310,21 +1316,29 @@ export function DailyStatsPage(): React.ReactElement {
                     className="daily-stats-pie"
                   />
 
-                  <div className="pt-4 border-t border-slate-100 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500 bot-nowrap">
                       <span>{uiText("高频会话排行")}</span>
-                      <span>{uiText("请求 / 占比 / 缓存命中")}</span>
+                      {topScopes.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllScopes((v) => !v)}
+                          className="text-brand-600 hover:text-brand-700 font-medium cursor-pointer shrink-0"
+                        >
+                          {showAllScopes ? uiText("收起") : `${uiText("全部")} (${topScopes.length})`}
+                        </button>
+                      )}
                     </div>
-                    <div className="space-y-2.5">
-                      {topScopes.map((item, idx) => (
+                    <div className="space-y-2">
+                      {(showAllScopes ? topScopes : topScopes.slice(0, 3)).map((item, idx) => (
                         <div
                           key={item.scope}
                           className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 space-y-1.5"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center justify-between gap-2 bot-nowrap">
+                            <div className="flex items-center gap-1.5 min-w-0 flex-1 bot-nowrap">
                               <span
-                                className="w-5 h-5 rounded-md text-xs font-bold text-white flex items-center justify-center shrink-0 font-mono"
+                                className="w-4 h-4 rounded text-[10px] font-bold text-white flex items-center justify-center shrink-0 font-mono"
                                 style={{ backgroundColor: item.color }}
                               >
                                 {idx + 1}
@@ -1335,21 +1349,13 @@ export function DailyStatsPage(): React.ReactElement {
                               >
                                 {item.label}
                               </span>
-                              <RuiTag variant={item.kind.variant}>{item.kind.label}</RuiTag>
+                              <RuiTag variant={item.kind.variant} className="shrink-0">{item.kind.label}</RuiTag>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-xs font-mono text-slate-600">
-                                {item.requests.toLocaleString()} {uiText("次 ·")}{' '}
-                                <strong className="text-slate-900">
-                                  {formatCompact(item.total_tokens)}
-                                </strong>
-                              </span>
-                              <RuiBadge variant={badgeVariantByHitRatio(item.hitRatio)}>
-                                {uiText("缓存")} {formatPercent(item.hitRatio, 0)}
-                              </RuiBadge>
-                            </div>
+                            <RuiBadge variant={badgeVariantByHitRatio(item.hitRatio)} className="shrink-0">
+                              {formatPercent(item.hitRatio, 0)}
+                            </RuiBadge>
                           </div>
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-2 bot-nowrap">
                             <div className="flex-1 min-w-0">
                               <RuiProgress
                                 percent={item.sharePercent}
@@ -1357,8 +1363,8 @@ export function DailyStatsPage(): React.ReactElement {
                                 showText={false}
                               />
                             </div>
-                            <span className="text-xs font-mono text-slate-600 w-11 text-right shrink-0">
-                              {item.sharePercent.toFixed(1)}%
+                            <span className="text-[11px] font-mono text-slate-600 shrink-0 tabular-nums">
+                              {item.requests.toLocaleString()}{uiText("次")} · <strong className="text-slate-900">{formatCompact(item.total_tokens)}</strong> ({item.sharePercent.toFixed(0)}%)
                             </span>
                           </div>
                         </div>
@@ -1523,10 +1529,12 @@ export function DailyStatsPage(): React.ReactElement {
                 </p>
               ) : (
                 orderedDailyRows.map((row) => (
-                  <div
+                  <button
                     key={row.date}
+                    type="button"
+                    onClick={() => setDetailDayRow(row)}
                     className={
-                      'bot-m-card' +
+                      'bot-m-card w-full text-left cursor-pointer' +
                       (row.errors > 0 ? ' is-err' : row.date === todayDate ? ' is-today' : '')
                     }
                   >
@@ -1549,9 +1557,10 @@ export function DailyStatsPage(): React.ReactElement {
                       <span>
                         {row.requests.toLocaleString()} {english ? "req" : "次"}
                         {(row.estimated_cost ?? 0) > 0 ? ` · ${formatCost(row.estimated_cost ?? 0, currency)}` : ''}
+                        {' ›'}
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>
@@ -1572,7 +1581,7 @@ export function DailyStatsPage(): React.ReactElement {
           </div>
         }
         footer={
-          <div className="w-full flex items-center justify-end gap-2.5">
+          <div className="bot-modal-foot w-full flex items-center justify-end gap-2.5">
             <RuiButton variant="secondary" size="sm" onClick={() => setPricingOpen(false)}>
               {uiText("取消")}
             </RuiButton>
@@ -1583,9 +1592,9 @@ export function DailyStatsPage(): React.ReactElement {
         }
       >
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-            <span className="text-xs font-medium text-slate-700">{uiText("结算货币单位")}</span>
-            <div className="w-44">
+          <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span className="text-xs font-medium text-slate-700 shrink-0">{uiText("结算货币")}</span>
+            <div className="w-36 sm:w-44 min-w-0">
               <RuiSelect
                 options={CURRENCY_OPTIONS}
                 value={pricingCurrency}
@@ -1603,8 +1612,8 @@ export function DailyStatsPage(): React.ReactElement {
               >
                 <div className="text-xs font-semibold text-slate-800 font-mono">{ruleKey}</div>
                 <div className="grid grid-cols-3 gap-2">
-                  <label className="space-y-1">
-                    <span className="text-xs text-slate-500">{uiText("输入 /1M")}</span>
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-xs text-slate-500 block truncate">{uiText("输入 /1M")}</span>
                     <RuiInput
                       type="number"
                       value={String(rule.input_per_1m)}
@@ -1616,8 +1625,8 @@ export function DailyStatsPage(): React.ReactElement {
                       }
                     />
                   </label>
-                  <label className="space-y-1">
-                    <span className="text-xs text-slate-500">{uiText("缓存命中 /1M")}</span>
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-xs text-slate-500 block truncate">{uiText("缓存 /1M")}</span>
                     <RuiInput
                       type="number"
                       value={String(rule.cached_per_1m)}
@@ -1629,8 +1638,8 @@ export function DailyStatsPage(): React.ReactElement {
                       }
                     />
                   </label>
-                  <label className="space-y-1">
-                    <span className="text-xs text-slate-500">{uiText("输出 /1M")}</span>
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-xs text-slate-500 block truncate">{uiText("输出 /1M")}</span>
                     <RuiInput
                       type="number"
                       value={String(rule.output_per_1m)}
@@ -1647,6 +1656,79 @@ export function DailyStatsPage(): React.ReactElement {
             ))}
           </div>
         </div>
+      </RuiModal>
+
+      {/* Mobile Daily Row Detail Modal */}
+      <RuiModal
+        open={detailDayRow !== null}
+        onClose={() => setDetailDayRow(null)}
+        title={
+          detailDayRow ? (
+            <div className="flex items-center gap-2 font-mono">
+              <span>{detailDayRow.date}</span>
+              {detailDayRow.date === todayDate && <RuiBadge variant="brand">{uiText("今日")}</RuiBadge>}
+            </div>
+          ) : (
+            uiText("当日详情")
+          )
+        }
+        footer={
+          <div className="w-full flex justify-end">
+            <RuiButton variant="secondary" size="sm" onClick={() => setDetailDayRow(null)}>
+              {uiText("关闭")}
+            </RuiButton>
+          </div>
+        }
+      >
+        {detailDayRow && (
+          <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("总 Token")}</div>
+              <div className="text-sm font-bold text-slate-900 mt-0.5">{formatCompact(detailDayRow.total_tokens)}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("估算费用")}</div>
+              <div className="text-sm font-bold text-brand-700 mt-0.5">{formatCost(detailDayRow.estimated_cost ?? 0, currency)}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("输入 / 缓存 / 输出")}</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">
+                {formatCompact(detailDayRow.prompt_tokens)} / {formatCompact(detailDayRow.cached_tokens)} / {formatCompact(detailDayRow.completion_tokens)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("KV-Cache 命中")}</div>
+              <div className="text-sm font-bold text-emerald-700 mt-0.5">{formatPercent(detailDayRow.cache_hit_ratio ?? 0)}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("消息 (群 / 私)")}</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">
+                {detailDayRow.group_messages} / {detailDayRow.private_messages}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("AI 回复 / 请求")}</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">
+                {detailDayRow.ai_replies} / {detailDayRow.requests}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("工具 / 表情")}</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">
+                {detailDayRow.tool_calls} / {detailDayRow.stickers_sent}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-[11px] font-sans text-slate-500">{uiText("延迟 / 异常")}</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">
+                {detailDayRow.avg_latency_ms ? `${detailDayRow.avg_latency_ms}ms` : '-'} ·{' '}
+                <span className={detailDayRow.errors > 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                  {detailDayRow.errors}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
       </RuiModal>
     </div>
   );

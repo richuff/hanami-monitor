@@ -23,6 +23,12 @@ import { ProviderModelsModal } from './providers/ProviderModelsModal.tsx';
 
 type ProviderFilterKey = 'all' | 'active' | 'openai_compatible' | 'ollama';
 
+const shortProviderName = (name?: string): string => {
+  const raw = String(name || '').trim();
+  const stripped = raw.replace(/\s*[（(].*?[）)]\s*/g, '').trim();
+  return stripped || raw;
+};
+
 export function ProvidersPage(): React.ReactElement {
   const scope = useDashboardScope();
   const toast = useToast();
@@ -137,54 +143,68 @@ export function ProvidersPage(): React.ReactElement {
     <div className="space-y-6 ui-tab-enter">
       {/* Header Banner & Active Provider Highlight */}
       <RuiCard>
-        <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
                 <RuiIcon name="server" size={18} className="text-brand-600" />
-                <span>{uiText("模型供应商管理与切换")}</span>
+                <span>{uiText("模型供应商")}</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 mt-1 bot-mobile-hide">
                 {uiText("统一管理多供应商端点与多 API Key 轮换，支持全失败自动切 Key / 自动跨供应商故障转移与实时热重载。")}
               </p>
             </div>
-            <div className="flex items-center gap-2 flex-wrap shrink-0 bot-mobile-grid-2">
+            <div className="flex items-center gap-2 shrink-0 bot-mobile-grid-2">
               <RuiButton
                 variant="secondary"
-                size="md"
+                size="sm"
                 icon="network"
                 onClick={() => scope.pingAllProviders()}
               >
                 {uiText("全部测速")}
               </RuiButton>
-              <RuiButton variant="primary" size="md" icon="plus" onClick={handleOpenAdd}>
+              <RuiButton variant="primary" size="sm" icon="plus" onClick={handleOpenAdd}>
                 {uiText("新增供应商")}
               </RuiButton>
             </div>
           </div>
 
           {state.activeProvider && (
-            <div className="rounded-2xl p-4 bg-gradient-to-r from-brand-50 via-indigo-50/70 to-sky-50/60 border border-brand-200/80">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <RuiBadge variant="brand" dotStatus="live">
-                      {uiText("当前对话生效中")}
-                    </RuiBadge>
-                    <span className="font-bold text-slate-900 text-sm sm:text-base">
-                      {state.activeProvider.name}
-                    </span>
-                    <RuiTag variant="neutral" className="font-mono bot-mobile-hide">
-                      {state.activeProvider.id}
-                    </RuiTag>
-                    {(state.activeProvider.api_key_count || 0) > 1 && (
-                      <RuiBadge variant="brand">
-                        {state.activeProvider.api_key_count} {uiText("个 Key 轮换中")}
+            <div className="rounded-2xl p-3 sm:p-4 bg-gradient-to-r from-brand-50 via-indigo-50/70 to-sky-50/60 border border-brand-200/80">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center justify-between sm:justify-start gap-2 bot-nowrap">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <RuiBadge variant="brand" dotStatus="live">
+                        {uiText("生效中")}
                       </RuiBadge>
-                    )}
+                      <span
+                        className="font-bold text-slate-900 text-sm sm:text-base truncate"
+                        data-rui-tooltip={state.activeProvider.name}
+                      >
+                        {shortProviderName(state.activeProvider.name)}
+                      </span>
+                      <RuiTag variant="neutral" className="font-mono bot-mobile-hide">
+                        {state.activeProvider.id}
+                      </RuiTag>
+                      {(state.activeProvider.api_key_count || 0) > 1 && (
+                        <RuiBadge variant="brand" className="bot-mobile-hide">
+                          {state.activeProvider.api_key_count} {uiText("个 Key 轮换中")}
+                        </RuiBadge>
+                      )}
+                    </div>
+                    <span className="text-xs font-mono shrink-0 sm:hidden">
+                      {state.activeProvider.last_ping_status === true ? (
+                        <span className="text-emerald-700 font-semibold">{state.activeProvider.last_ping_ms}ms</span>
+                      ) : state.activeProvider.last_ping_status === false ? (
+                        <span className="text-rose-600 font-semibold">{uiText("异常")}</span>
+                      ) : (
+                        <span className="text-slate-400">{uiText("未测")}</span>
+                      )}
+                    </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-mono">
-                    <span className="truncate bot-mobile-hide">
+                  <div className="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-mono">
+                    <span className="truncate max-w-full">
                       <span className="font-sans font-medium text-slate-500 mr-1">Base URL:</span>
                       {state.activeProvider.base_url}
                     </span>
@@ -233,6 +253,7 @@ export function ProvidersPage(): React.ReactElement {
                     size="sm"
                     icon="sliders-horizontal"
                     tooltip={uiText("配置主选与备选模型")}
+                    aria-label={uiText("配置主选与备选模型")}
                     onClick={() => handleOpenModels(state.activeProvider!)}
                   />
                 </div>
@@ -309,21 +330,24 @@ export function ProvidersPage(): React.ReactElement {
                 <div className="flex flex-col justify-between h-full space-y-4">
                   <div className="space-y-3">
                     {/* Card Top Row */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="font-bold text-slate-900 text-sm truncate">
-                            {prov.name}
+                    <div className="flex items-start justify-between gap-2 bot-nowrap">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h3
+                            className="font-bold text-slate-900 text-sm truncate"
+                            data-rui-tooltip={prov.name}
+                          >
+                            {shortProviderName(prov.name)}
                           </h3>
                           {isActive && (
                             <RuiBadge variant="success" dotStatus="live">
                               {uiText("生效中")}
                             </RuiBadge>
                           )}
-                          {!prov.enabled && <RuiBadge variant="neutral">{uiText("已停用")}</RuiBadge>}
+                          {!prov.enabled && <RuiBadge variant="neutral">{uiText("停用")}</RuiBadge>}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <span className="text-xs font-mono text-slate-500 bot-mobile-hide">ID: {prov.id}</span>
+                        <div className="hidden sm:flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="text-xs font-mono text-slate-500">ID: {prov.id}</span>
                           <RuiTag variant="neutral" className="font-mono">
                             {prov.provider_type}
                           </RuiTag>
@@ -347,10 +371,10 @@ export function ProvidersPage(): React.ReactElement {
                             data-rui-tooltip={prov.last_ping_error || uiText("连通测试失败")}
                           >
                             <RuiIcon name="circle-alert" size={11} />
-                            {uiText("测试失败")}
+                            {uiText("失败")}
                           </RuiBadge>
                         ) : (
-                          <RuiBadge variant="neutral">{uiText("未测试")}</RuiBadge>
+                          <RuiBadge variant="neutral">{uiText("未测")}</RuiBadge>
                         )}
                       </div>
                     </div>
@@ -377,20 +401,20 @@ export function ProvidersPage(): React.ReactElement {
 
                     {/* Models Summary */}
                     <div className="space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span className="font-medium">{uiText("主选 / 备用模型")}</span>
-                        <span className="font-mono text-brand-700 font-semibold">
-                          {prov.models?.length || 0} {uiText("个模型")}
+                      <div className="flex items-center justify-between text-slate-500 bot-nowrap">
+                        <span className="font-medium">{uiText("主选模型")}</span>
+                        <span className="font-mono text-brand-700 font-semibold shrink-0">
+                          {prov.models?.length || 0} {uiText("个")}
                         </span>
                       </div>
-                      <div className="flex items-center flex-wrap gap-1.5">
+                      <div className="flex items-center flex-wrap gap-1.5 min-w-0">
                         <RuiTag
                           variant="brand"
-                          className="font-mono font-semibold"
+                          className="font-mono font-semibold max-w-full"
                           data-rui-tooltip={`${uiText("当前主选模型:")} ${prov.primary_model || uiText("未设定")}`}
                         >
-                          <RuiIcon name="star" size={11} className="text-amber-500" />
-                          {prov.primary_model || uiText("未设定")}
+                          <RuiIcon name="star" size={11} className="text-amber-500 shrink-0" />
+                          <span className="truncate">{prov.primary_model || uiText("未设定")}</span>
                         </RuiTag>
                         {(prov.fallback_models || []).slice(0, 2).map((fb) => (
                           <RuiTag key={fb} variant="neutral" className="font-mono bot-mobile-hide">
@@ -406,19 +430,20 @@ export function ProvidersPage(): React.ReactElement {
                     </div>
 
                     {prov.notes && (
-                      <p className="text-xs text-slate-500 line-clamp-1 italic">{prov.notes}</p>
+                      <p className="text-xs text-slate-500 line-clamp-1 italic bot-mobile-hide">{prov.notes}</p>
                     )}
                   </div>
 
                   {/* Card Action Footer */}
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5 flex-wrap bot-provider-foot">
-                    <div className="flex items-center gap-1.5">
+                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5 bot-provider-foot">
+                    <div className="flex items-center gap-1">
                       <RuiButton
                         variant="secondary"
                         size="sm"
                         icon="timer"
                         loading={isPinging}
                         tooltip={uiText("测试连接延迟")}
+                        aria-label={uiText("测试连接延迟")}
                         onClick={() => scope.pingProvider(prov)}
                       >
                         <span className="bot-mobile-hide">{isPinging ? uiText("测试中") : uiText("测通")}</span>
@@ -428,7 +453,8 @@ export function ProvidersPage(): React.ReactElement {
                         size="sm"
                         icon="refresh-cw"
                         loading={isFetching}
-                        tooltip={uiText("从远端拉取最新模型列表")}
+                        tooltip={uiText("拉取模型列表")}
+                        aria-label={uiText("拉取模型列表")}
                         onClick={() => scope.fetchModelsForProvider(prov)}
                       >
                         <span className="bot-mobile-hide">{isFetching ? uiText("拉取中") : uiText("拉取")}</span>
@@ -438,6 +464,7 @@ export function ProvidersPage(): React.ReactElement {
                         size="sm"
                         icon="list-checks"
                         tooltip={uiText("分配主选与备选模型")}
+                        aria-label={uiText("分配主选与备选模型")}
                         onClick={() => handleOpenModels(prov)}
                       />
                     </div>
@@ -447,17 +474,19 @@ export function ProvidersPage(): React.ReactElement {
                         <RuiButton
                           variant="primary"
                           size="sm"
+                          icon="circle-check"
                           loading={isActivating}
+                          tooltip={isActivating ? uiText("切换中...") : uiText("设为生效")}
+                          aria-label={isActivating ? uiText("切换中...") : uiText("设为生效")}
                           onClick={() => scope.activateProvider(prov)}
-                        >
-                          {isActivating ? uiText("切换中...") : uiText("设为生效")}
-                        </RuiButton>
+                        />
                       )}
                       <RuiButton
                         variant="ghost"
                         size="sm"
                         icon="pencil"
                         tooltip={uiText("编辑供应商")}
+                        aria-label={uiText("编辑供应商")}
                         onClick={() => handleOpenEdit(prov)}
                       />
                       {!isActive && (
@@ -472,6 +501,7 @@ export function ProvidersPage(): React.ReactElement {
                             size="sm"
                             icon="trash-2"
                             tooltip={uiText("删除供应商")}
+                            aria-label={uiText("删除供应商")}
                             className="hover:!text-rose-600 hover:!bg-rose-50"
                           />
                         </RuiPopconfirm>

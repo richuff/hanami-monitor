@@ -340,6 +340,61 @@
 
 /* ══════════ 示波器式读数带（Ribbon） ══════════ */
 
+.tl-board .ribbon-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tl-board .ribbon-summary {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--tl-surface);
+  border: 1px solid var(--tl-line);
+  border-radius: var(--r-md);
+  color: var(--tl-ink);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.tl-board .ribbon-summary:hover {
+  border-color: var(--tl-line-strong);
+  background: var(--tl-raised);
+}
+.tl-board .ribbon-summary .pulse {
+  flex: none;
+}
+.tl-board .ribbon-summary-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.tl-board .ribbon-summary-item b {
+  font-weight: 600;
+}
+.tl-board .ribbon-summary-sep {
+  flex: none;
+  color: var(--tl-ink-3);
+}
+.tl-board .ribbon-summary-node {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  color: var(--tl-ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-board .ribbon-summary-caret {
+  flex: none;
+  color: var(--tl-ink-3);
+}
 .tl-board .ribbon {
   display: flex;
   align-items: stretch;
@@ -3107,23 +3162,24 @@
   min-width: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 960px) {
+  /* Hide duplicate Clash toolbar on mobile; status & refresh are merged into Hanami's top header */
   .tl-board .bot-toolbar {
-    margin-bottom: 10px !important;
+    display: none !important;
   }
+}
+
+@media (max-width: 640px) {
   .tl-board .app-shell {
     gap: 10px;
   }
   .tl-board .main-col {
     gap: 10px;
   }
-  /* ── Top signal ribbon: strict 2×2 grid, hide low-priority coverage readout ── */
+  /* ── Top signal ribbon (expanded): 2-col grid with all 5 items visible ── */
   .tl-board #signal-ribbon.ribbon {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tl-board #signal-ribbon .readout--cover {
-    display: none;
   }
   .tl-board #signal-ribbon .readout {
     flex: none;
@@ -3137,8 +3193,13 @@
     border-right: 1px solid var(--tl-line);
   }
   .tl-board #signal-ribbon .readout:nth-child(1),
-  .tl-board #signal-ribbon .readout:nth-child(2) {
+  .tl-board #signal-ribbon .readout:nth-child(2),
+  .tl-board #signal-ribbon .readout:nth-child(3),
+  .tl-board #signal-ribbon .readout:nth-child(4) {
     border-bottom: 1px solid var(--tl-line);
+  }
+  .tl-board #signal-ribbon .readout--node {
+    grid-column: 1 / -1;
   }
   .tl-board #signal-ribbon .readout-label {
     font-size: 10px;

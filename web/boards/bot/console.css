@@ -5,6 +5,24 @@
   font-size: 14px;
   color: var(--text);
   overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.bot-body *,
+dialog.profile-editor,
+dialog.profile-editor * {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.bot-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.bot-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.bot-compact-card > .rui-card__body {
+  padding: 11px 12px !important;
 }
 .bot-body :where(.flex, .grid) > * {
   min-width: 0;
@@ -41,6 +59,14 @@
 }
 .bot-body .rui-select__trigger {
   width: 100%;
+}
+/* Prevent CustomSelect wrapper from inheriting Tailwind <select> box chrome (double border/padding) */
+.bot-body .rui-select {
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
 }
 .bot-body .rui-chart {
   max-width: 100%;
@@ -121,19 +147,30 @@
     max-width: 100%;
   }
 
-  .bot-body .flex:not(.flex-col):not(.truncate) {
+  .bot-body .flex:not(.flex-col):not(.truncate):not(.flex-nowrap):not(.bot-nowrap) {
     flex-wrap: wrap;
     row-gap: 6px;
+  }
+  .bot-body .flex.flex-nowrap,
+  .bot-body .flex.bot-nowrap {
+    flex-wrap: nowrap !important;
   }
   .bot-body .flex > :is(.shrink-0, [class*='min-w-'], .whitespace-nowrap, .flex-1) {
     min-width: 0;
     max-width: 100%;
   }
-  .bot-body .flex > .shrink-0:not(svg):not([class*='w-']) {
+  .bot-body .flex:not(.flex-nowrap):not(.bot-nowrap) > .shrink-0:not(svg):not([class*='w-']) {
     flex-shrink: 1;
   }
-  .bot-body .flex:not(.flex-col) > .flex-1:not(.truncate) {
+  .bot-body .flex:is(.flex-nowrap, .bot-nowrap) > .shrink-0 {
+    flex-shrink: 0 !important;
+  }
+  .bot-body .flex:not(.flex-col):not(.flex-nowrap):not(.bot-nowrap) > .flex-1:not(.truncate) {
     flex-basis: 145px;
+  }
+  .bot-body .flex:is(.flex-nowrap, .bot-nowrap) > .flex-1 {
+    flex-basis: 0% !important;
+    min-width: 0 !important;
   }
   .bot-body .flex > .space-y-1,
   .bot-body .flex > div.min-w-0 {
@@ -143,11 +180,17 @@
   .bot-body .rui-card__body {
     padding: 12px;
   }
-  .bot-body :is(.rui-btn, .rui-badge, .rui-tag, button:not(.rui-switch__track)) {
+  .bot-body :is(.rui-btn, button:not(.rui-switch__track):not([role='switch']):not(.bot-toggle-pill)) {
     max-width: 100%;
     white-space: normal;
     height: auto;
     min-height: 28px;
+  }
+  .bot-body :is(.rui-badge, .rui-tag) {
+    max-width: 100%;
+    white-space: nowrap;
+    min-height: 0;
+    line-height: 1.3;
   }
   .bot-body button.rui-select__trigger {
     min-height: 38px;
@@ -321,16 +364,24 @@
 }
 
 @container botworkspace (max-width: 760px) {
-  .bot-body :is(.rui-btn, .rui-badge, .rui-tag, .rui-tab, button:not(.rui-switch__track)) {
-    line-height: 1.4;
+  .bot-body :is(.rui-btn, .rui-tab, button:not(.rui-switch__track):not([role='switch']):not(.bot-toggle-pill)) {
+    line-height: 1.35;
     word-break: normal;
-    white-space: normal;
+    white-space: nowrap;
     text-wrap: pretty;
+  }
+  .bot-body :is(.rui-badge, .rui-tag) {
+    line-height: 1.3;
+    white-space: nowrap;
   }
   .bot-body :is(.rui-btn, .rui-tab) {
     height: auto;
-    min-height: 34px;
-    padding-block: 6px;
+    min-height: 32px;
+    padding-block: 5px;
+  }
+  .bot-body .rui-btn--sm {
+    min-height: 30px;
+    padding-block: 4px;
   }
   .bot-body :is(.rui-tabs, .rui-statistic__row, .inline-flex:not(.whitespace-nowrap)) {
     max-width: 100%;
@@ -396,15 +447,9 @@
 }
 @container botworkspace (max-width: 420px) {
   .bot-body .stats-actions .rui-btn svg {
-    display: none;
+    display: inline-flex;
   }
-  .bot-body .grid.grid-cols-2:not(.grid-cols-1) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .bot-body .grid.grid-cols-2 > * {
-    grid-column: auto;
-  }
-  .bot-body .flex .truncate:not(.font-mono):not(button) {
+  .bot-body .flex:not(.flex-nowrap):not(.bot-nowrap) .truncate:not(.font-mono):not(button) {
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -489,14 +534,23 @@
 
 @container botworkspace (max-width: 660px) {
   .bot-body .bot-config-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
     gap: 6px;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .bot-body .bot-config-tabs::-webkit-scrollbar {
+    display: none;
   }
   .bot-body .bot-config-tabs button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
     justify-content: center;
-    min-height: 40px;
-    padding: 6px;
+    min-height: 32px;
+    padding: 5px 10px;
     gap: 4px;
   }
   .bot-body .bot-config-tabs button span {
@@ -504,6 +558,66 @@
   }
   .bot-body .bot-config-tabs button svg {
     display: none;
+  }
+  /* Hide raw JSON key column on phones & stack w-1/2 select+input pairs full-width */
+  .bot-body .bot-config-table tbody td:nth-child(2) {
+    display: none !important;
+  }
+  .bot-body .bot-config-table tbody td .flex:has(> .w-1\/2) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+  .bot-body .bot-config-table tbody td .flex:has(> .w-1\/2) > * {
+    width: 100% !important;
+    margin-left: 0 !important;
+  }
+  /* Crisp uniform typography hierarchy inside Core Config on mobile */
+  .bot-body .bot-config-table tbody td:first-child > .font-bold {
+    font-size: 13px !important;
+    line-height: 1.4 !important;
+  }
+  .bot-body .bot-config-table tbody td:first-child > .text-\[11px\] {
+    font-size: 11.5px !important;
+    line-height: 1.45 !important;
+    margin-top: 2px;
+  }
+  .bot-body .bot-config-table input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .bot-body .bot-config-table textarea,
+  .bot-body .bot-config-table select,
+  .bot-body .bot-config-table .rui-select__trigger,
+  .bot-body .bot-config-table .rui-select__value {
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+  }
+  .bot-body .bot-config-table .rui-select__trigger {
+    min-height: 36px !important;
+    padding: 7px 10px !important;
+    flex-wrap: nowrap !important;
+  }
+  .bot-body .bot-config-table .rui-select__value {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    text-align: left !important;
+  }
+  /* Compact removable tag chips (e.g. 备用模型 / 触发前缀) without 28px close-button bloat */
+  .bot-body .bot-config-table tbody td span.inline-flex.rounded-lg {
+    padding: 3px 8px !important;
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+    max-width: 100% !important;
+  }
+  .bot-body .bot-config-table tbody td span.inline-flex.rounded-lg > button {
+    min-height: 0 !important;
+    min-width: 0 !important;
+    height: 18px !important;
+    width: 18px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 }
 
@@ -564,7 +678,7 @@
   }
   .bot-body .bot-hero-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
     width: 100%;
   }
@@ -679,6 +793,10 @@
   }
 }
 @media (max-width: 960px) {
+  /* Hide duplicate Bot toolbar on mobile; actions are merged into Hanami's top header */
+  .bot-toolbar--ai {
+    display: none;
+  }
   .bot-toolbar--ai .bot-tools,
   .bot-tools {
     display: flex;
@@ -949,7 +1067,9 @@
   }
   /* Preserve custom toggle switch pill dimensions (prevent generic button min-height bloat) */
   .bot-body button[role='switch'],
-  .bot-body button.w-11.h-6.rounded-full {
+  .bot-body button.w-11.h-6.rounded-full,
+  .bot-body button.w-12.h-6.rounded-full,
+  .bot-body button.w-11.h-5.rounded-full {
     min-height: 0 !important;
     height: 22px !important;
     width: 40px !important;
@@ -957,6 +1077,16 @@
     padding: 2px !important;
     flex-wrap: nowrap !important;
     flex: none !important;
+  }
+  .bot-body button.w-12.h-6.rounded-full {
+    height: 24px !important;
+    width: 48px !important;
+    min-width: 48px !important;
+  }
+  .bot-body button.w-11.h-5.rounded-full {
+    height: 20px !important;
+    width: 44px !important;
+    min-width: 44px !important;
   }
   .bot-body button[role='switch'].h-5.w-9 {
     height: 20px !important;
@@ -1164,41 +1294,7 @@
   .bot-body .bot-session-table tbody td:nth-child(6) p:nth-child(2) { display: none; }
   .bot-body .bot-session-table tbody td:nth-child(7) { grid-area: actions; text-align: right; }
   .bot-body .bot-session-table tbody td:nth-child(7) .inline-flex { flex-wrap: nowrap !important; }
-  /* Memory browse table -> 3-row mobile cards */
-  .bot-body .bot-memory-table tbody {
-    padding: 8px;
-  }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'who role'
-      'body body'
-      'time actions';
-    align-items: center;
-    gap: 5px 8px;
-    padding: 10px 11px;
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    background: var(--surface);
-  }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td {
-    display: block;
-    padding: 0 !important;
-    border: 0 !important;
-    min-width: 0;
-    max-width: 100% !important;
-    text-align: left !important;
-  }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td:nth-child(1),
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td:nth-child(4) {
-    display: none;
-  }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td:nth-child(2) { grid-area: role; text-align: right !important; }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td:nth-child(3) { grid-area: who; font-weight: 600; font-size: 12.5px; }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td:nth-child(5) { grid-area: body; font-size: 12px; }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td:nth-child(6) { grid-area: time; font-size: 10.5px; color: var(--dim); }
-  .bot-body .bot-memory-table tbody tr:not(:has(td[colspan])) td:nth-child(7) { grid-area: actions; text-align: right !important; }
+  /* Memory browse table handled cleanly in @media (max-width: 760px) below */
   /* Traces compact cards & filter row */
   .bot-body .bot-trace-filters {
     width: 100%;
@@ -1241,7 +1337,34 @@
     margin-left: auto;
   }
   .bot-body .bot-trace-detail {
-    padding: 10px !important;
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: 8dvh !important;
+    z-index: 265 !important;
+    padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    background: var(--panel) !important;
+    border-top: 1px solid var(--line) !important;
+    border-radius: 16px 16px 0 0 !important;
+    box-shadow: 0 -14px 44px rgba(15, 23, 42, 0.28) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+  .bot-body .bot-trace-sheet-head {
+    display: flex !important;
+    background: var(--panel);
+  }
+  .bot-body .bot-trace-detail .pl-3\.5 {
+    padding-left: 8px !important;
+  }
+  /* Mobile session cards: replace 4 tiny cramped icons with clean tap-to-open affordance */
+  .bot-body .bot-session-table tbody td:nth-child(7) .inline-flex > button:not(:first-child),
+  .bot-body .bot-session-table tbody td:nth-child(7) .inline-flex > span {
+    display: none !important;
+  }
+  .bot-body .bot-session-table tbody td:nth-child(1) .max-w-\[165px\] {
+    max-width: none !important;
   }
   /* Groups & Tasks compact cards */
   .bot-body .bot-group-card,
@@ -1326,12 +1449,24 @@
   .bot-memories-view .bot-mem-desc,
   .bot-memories-view .bot-mem-infra,
   .bot-memories-view .bot-mem-score-hint,
-  .bot-memories-view .bot-mem-add-btn,
   .bot-memories-view .bot-mem-search-btn {
     display: none;
   }
   .bot-memories-view .bot-mem-head-actions {
     width: 100%;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+  .bot-memories-view .bot-mem-add-btn {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+  }
+  .bot-memories-view .bot-mem-add-btn > span {
+    display: none !important;
   }
   .bot-memories-view .bot-mem-modes {
     width: 100%;
@@ -1549,6 +1684,303 @@
   .bot-body .bot-trace-clear {
     order: 2;
     flex: 0 0 auto;
+  }
+}
+
+/* Mobile font-size, KPI compactness, and single-line model allocation rows */
+@media (max-width: 640px) {
+  .rui-modal,
+  .rui-modal *,
+  .rui-drawer,
+  .rui-drawer * {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .rui-modal .rui-input,
+  .rui-modal .rui-textarea,
+  .rui-modal .rui-input-number__input,
+  .rui-modal .rui-select__trigger,
+  .rui-modal input:not([type='checkbox']):not([type='radio']),
+  .rui-modal select,
+  .rui-modal textarea,
+  .bot-provider-modal .rui-input,
+  .bot-provider-modal .rui-textarea,
+  .bot-provider-modal .rui-input-number__input {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+  .bot-provider-modal label,
+  .rui-modal label {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+  .rui-modal .rui-badge,
+  .rui-modal .rui-btn,
+  .rui-modal .rui-tag {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .rui-modal .bot-model-alloc-row {
+    flex-wrap: nowrap !important;
+    padding: 9px 10px !important;
+    gap: 6px !important;
+  }
+  .rui-modal .bot-model-alloc-row > label {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    overflow: hidden !important;
+  }
+  .rui-modal .bot-model-alloc-row > label > span.font-mono {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .rui-modal .bot-model-alloc-row .rui-badge {
+    padding: 1px 6px !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+  .rui-modal .bot-model-alloc-row .rui-btn--sm {
+    padding: 5px 8px !important;
+    font-size: 11.5px !important;
+    min-height: 28px !important;
+  }
+  .bot-body .grid:has(> .kpi-card) {
+    gap: 10px !important;
+  }
+  .bot-body .kpi-card {
+    padding: 11px 13px !important;
+    border-radius: 14px !important;
+  }
+  .bot-body .kpi-card > .mb-2 {
+    margin-bottom: 4px !important;
+  }
+  .bot-body .kpi-card > .my-1 {
+    margin-top: 2px !important;
+    margin-bottom: 2px !important;
+  }
+  .bot-body .kpi-card > .mt-2 {
+    margin-top: 6px !important;
+  }
+  .bot-body .kpi-card > .pt-2 {
+    padding-top: 6px !important;
+  }
+  .bot-body .kpi-card .w-8.h-8 {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 8px !important;
+  }
+  .bot-body .kpi-card .text-2xl {
+    font-size: 20px !important;
+    line-height: 1.2 !important;
+  }
+  .bot-body .kpi-card .space-y-1\.5 > :not(:first-child) {
+    margin-top: 4px !important;
+  }
+  /* Stack card header title + 3-tab segmented switcher cleanly into 1 row each on mobile */
+  .bot-body .rui-card__header:has(> .rui-tabs) {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .bot-body .rui-card__header:has(> .rui-tabs) .rui-card__title > .flex {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+  }
+  .bot-body .rui-card__header:has(> .rui-tabs) .rui-card__title .rui-badge {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .bot-body .rui-card__header > .rui-tabs {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+  }
+  .bot-body .rui-card__header > .rui-tabs:has(> .rui-tab:nth-child(3):last-child) {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+  }
+  .bot-body .rui-card__header > .rui-tabs > .rui-tab {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 6px 4px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    justify-content: center !important;
+  }
+  /* Mobile Tools & MCP toolbar: row 1 full-width 2-col subtabs, row 2 2-col actions */
+  .bot-body .bot-tools-actions {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .bot-body .bot-tools-subtabs {
+    grid-column: 1 / -1 !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    width: 100% !important;
+  }
+  .bot-body .bot-tools-subtabs > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 7px 6px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    gap: 4px !important;
+  }
+  .bot-body .bot-tools-actions > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+  /* Keep MCP server card top bar horizontal with toggle anchored right */
+  .bot-body .bot-mcp-top {
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    flex-wrap: nowrap !important;
+    gap: 10px !important;
+  }
+  .bot-body .bot-mcp-top > .min-w-0 {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+  .bot-body .bot-mcp-top h4 {
+    font-size: 14px !important;
+    line-height: 1.38 !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+  }
+  /* Compact RuiInputNumber on 360px phones (28 + 52 + 28 = 108px) */
+  .bot-body .rui-input-number__btn,
+  .rui-modal .rui-input-number__btn {
+    width: 28px !important;
+    height: 32px !important;
+  }
+  .bot-body .rui-input-number__input,
+  .rui-modal .rui-input-number__input {
+    width: 52px !important;
+    height: 32px !important;
+    font-size: 13px !important;
+  }
+  /* Flatten double-bordered RuiStatistic cards inside RuiCard on mobile */
+  .bot-body .rui-card__body > .rui-statistic {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .bot-body .rui-statistic__value {
+    font-size: 1.2rem !important;
+  }
+  /* Uniform mobile form font-size inside .bot-body (prevents UA 16px jump vs 12px labels) */
+  .bot-body input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .bot-body textarea,
+  .bot-body select,
+  .bot-body .rui-select__trigger,
+  .bot-body .rui-select__value {
+    font-size: 12.5px !important;
+    line-height: 1.4 !important;
+  }
+  /* Unify Vue modal inputs (13px), 2-col footers, and native <dialog class="profile-editor"> bottom sheet */
+  .bot-body .fixed.inset-0 input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .bot-body .fixed.inset-0 select,
+  .bot-body .fixed.inset-0 textarea,
+  dialog.profile-editor input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  dialog.profile-editor select,
+  dialog.profile-editor textarea {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+  .bot-body .bot-modal-foot,
+  .rui-modal .bot-modal-foot,
+  dialog.profile-editor .bot-modal-foot {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .bot-body .bot-modal-foot > :not(:first-child),
+  .rui-modal .bot-modal-foot > :not(:first-child) {
+    margin-left: 0 !important;
+  }
+  .bot-body .bot-modal-foot > button,
+  .rui-modal .bot-modal-foot > .rui-btn,
+  dialog.profile-editor .bot-modal-foot > button {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+  dialog.profile-editor {
+    margin: auto 0 0 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 92dvh !important;
+    border-radius: 16px 16px 0 0 !important;
+    border: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+    background: var(--panel) !important;
+    color: var(--text) !important;
+  }
+  :root[data-theme='dark'] dialog.profile-editor,
+  :root[data-theme='dark'] dialog.profile-editor .profile-editor__body,
+  :root[data-theme='dark'] dialog.profile-editor .profile-editor__head,
+  :root[data-theme='dark'] dialog.profile-editor .profile-editor__foot {
+    background: var(--panel) !important;
+    color: var(--text) !important;
+    border-color: var(--line) !important;
+  }
+  :root[data-theme='dark'] dialog.profile-editor input,
+  :root[data-theme='dark'] dialog.profile-editor select,
+  :root[data-theme='dark'] dialog.profile-editor textarea {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border-color: var(--line) !important;
+  }
+  /* Keep config whitelist dropdown inside viewport */
+  .bot-body .el-dropdown-popper {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+  /* Compact Provider icon-only buttons on phones */
+  .bot-body .bot-provider-foot .rui-btn {
+    padding-inline: 8px !important;
+    min-width: 32px !important;
+  }
+  /* Compact Stats header actions: 3-col tabs on row 1, 3 compact icon buttons on row 2 */
+  .bot-body .stats-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  .bot-body .stats-actions .rui-tabs {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+  }
+  .bot-body .stats-actions__btns {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  .bot-body .stats-actions__btns > .rui-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 6px 8px !important;
+    font-size: 12px !important;
   }
 }
 

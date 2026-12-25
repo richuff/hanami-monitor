@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, memo, useCallback, useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LayoutGrid, RefreshCw } from 'lucide-react'
 import { RuiBadge, RuiButton, RuiSelect } from '../vendor/richuff-ui/react/index.js'
 import { uiText } from '../i18n'
@@ -43,8 +43,10 @@ const TabSlot = memo(
   (prev, next) => !prev.active && !next.active,
 )
 
+const FILTER_TABS = new Set(['chain', 'procs', 'hosts', 'routes', 'records'])
+
 export default function TrafficBoard() {
-  const { setSubNav, go } = useApp()
+  const { setSubNav, go, mobile } = useApp()
   const store = useTrafficStore()
   const [inspect, setInspect] = useState(null)
   const toolbarRef = useRef(null)
@@ -53,6 +55,44 @@ export default function TrafficBoard() {
 
   const { tab, theme, data, offline } = store
   const [visited, setVisited] = useState(() => new Set([tab]))
+
+  const s = data?.status || {}
+  const hasData = Boolean(data)
+  const badgeVariant = offline ? 'danger' : s.stale ? 'warning' : s.error ? 'danger' : s.online ? 'success' : 'warning'
+  const badgeText = offline
+    ? '服务未响应'
+    : s.online
+      ? s.node || '同步正常'
+      : s.stale
+        ? s.lastPoll
+          ? `离线 · ${new Date(s.lastPoll).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+          : '等待同步'
+        : s.error || '等待同步'
+  const badgeTitle = s.error || (s.lastPoll ? '上次同步 ' + new Date(s.lastPoll).toLocaleTimeString() : '')
+
+  const mobileHeaderActions = useMemo(() => {
+    if (!mobile) return undefined
+    return (
+      <>
+        <span className="mobile-subnav-label">Clash</span>
+        {hasData ? (
+          <RuiBadge className="mobile-subnav-badge" variant={badgeVariant} title={badgeTitle}>
+            <span className="tl-badge-text">{badgeText}</span>
+          </RuiBadge>
+        ) : null}
+        <div className="mobile-subnav-btns">
+          <RuiButton
+            variant="ghost"
+            title={uiText('刷新')}
+            aria-label={uiText('刷新')}
+            onClick={() => storeRef.current.refresh({ priority: true })}
+          >
+            <RefreshCw size={15} aria-hidden />
+          </RuiButton>
+        </div>
+      </>
+    )
+  }, [mobile, hasData, badgeVariant, badgeText, badgeTitle])
 
   useEffect(() => {
     setSubNav({
@@ -64,12 +104,13 @@ export default function TrafficBoard() {
         shortLabel: o.shortLabel,
         group: o.group,
         iconName: o.iconName,
-        pinned: o.value !== 'manage',
+        pinned: ['chain', 'procs', 'hosts', 'clash'].includes(o.value),
       })),
       onSelect: (v) => storeRef.current.navigate(v, { updateHash: false }),
       onBack: () => go('apps', ''),
+      headerActions: mobileHeaderActions,
     })
-  }, [tab, setSubNav, go])
+  }, [tab, setSubNav, go, mobileHeaderActions])
 
   useEffect(() => () => setSubNav(null), [setSubNav])
 
@@ -120,8 +161,6 @@ export default function TrafficBoard() {
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  const s = data?.status || {}
-
   return (
     <div className="tl-board">
       <div className="bot-toolbar" ref={toolbarRef} role="group" aria-label={uiText('Clash 流量工具栏')} style={{ marginBottom: 14 }}>
@@ -169,8 +208,8 @@ export default function TrafficBoard() {
 
       <div className="app-shell">
         <div className="main-col">
-          <Ribbon data={data} offline={offline} />
-          <FilterBar store={store} />
+          {tab === 'chain' ? <Ribbon data={data} offline={offline} /> : null}
+          {FILTER_TABS.has(tab) ? <FilterBar store={store} /> : null}
           {visited.has('chain') ? (
             <TabSlot active={tab === 'chain'}>
               <ChainPage active={tab === 'chain'} data={data} store={store} onInspect={handleInspect} />

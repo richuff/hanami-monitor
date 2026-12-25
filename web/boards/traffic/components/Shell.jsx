@@ -120,6 +120,7 @@ export const SideNav = memo(function SideNav({ data, offline, tab, navigate }) {
 });
 
 export const Ribbon = memo(function Ribbon({ data, offline }) {
+  const [expanded, setExpanded] = useState(false);
   const k = (data && data.kpi) || {};
   const s = (data && data.status) || {};
   const scope = scopeDayLabel(data);
@@ -135,38 +136,64 @@ export const Ribbon = memo(function Ribbon({ data, offline }) {
   if (node.sub) subParts.push(node.sub);
   if (groupCount) subParts.push(`${groupCount} 代理组`);
   if (!subParts.length) subParts.push(offline ? "服务未响应" : (s.online ? "管道已连接" : (s.error || "等待内核")));
+  const isOffline = offline || !s.online;
 
   return (
-    <section className="ribbon" id="signal-ribbon" aria-label="核心读数带">
-      <div className="readout is-live">
-        <div className="readout-label">
-          <span className={"pulse" + (offline || !s.online ? " is-offline" : "")} id="ribbon-pulse" />
-          <span id="hero-label">{scope === "今日" ? "今日下行" : (scope === "全部日期" ? "全部日期下行" : `${scope} 下行`)}</span>
-        </div>
-        <div className="readout-value" id="hero-down">{down.num}<small>{down.unit}</small></div>
-        <div className="readout-sub mono">↑ <span id="hero-up">{fmtBytes(k.up)}</span> · 总计 <span id="hero-total">{fmtBytes(total)}</span></div>
-      </div>
-      <div className="readout">
-        <div className="readout-label">实时速率</div>
-        <div className="readout-value" id="rate-down" title={`近 10 秒平均下行速率 ${fmtBytes(k.downRate || 0)}/s`}>{rateDown.num}<small>{rateDown.unit}/s</small></div>
-        <div className="readout-sub mono">↑ <span id="rate-up">{fmtBytes(k.upRate || 0)}/s</span> · 近 10 秒</div>
-      </div>
-      <div className="readout">
-        <div className="readout-label">活跃连接</div>
-        <div className="readout-value" id="m-active">{k.active || 0}<small>条</small></div>
-        <div className="readout-sub mono"><span id="m-procs">{k.procs || 0}</span> 进程 · <span id="m-hosts">{k.hosts || 0}</span> 域名</div>
-      </div>
-      <div className="readout readout--cover">
-        <div className="readout-label">采集覆盖率</div>
-        <div className={"readout-value is-" + level} id="cover-pct">{pct.toFixed(1)}<small>%</small></div>
-        <div className="readout-sub mono">未归因 <span id="k-gap" data-level={level}>{fmtBytes(k.gapTotal || 0)}</span> · <span id="m-hits">{Number(k.hits || 0).toLocaleString("en-US")}</span> 次</div>
-      </div>
-      <div className="readout readout--node">
-        <div className="readout-label">当前出口节点</div>
-        <div className="readout-value readout-value--text" id="ribbon-node" title={s.node || ""}>{node.main || "—"}</div>
-        <div className="readout-sub mono" id="ribbon-node-sub" title={s.error || s.node || ""}>{subParts.join(" · ")}</div>
-      </div>
-    </section>
+    <div className={"ribbon-wrap" + (expanded ? " is-expanded" : "")}>
+      <button
+        type="button"
+        className="ribbon-summary"
+        aria-expanded={expanded}
+        aria-controls="signal-ribbon"
+        aria-label={expanded ? "收起核心读数" : "展开核心读数"}
+        onClick={() => setExpanded((v) => !v)}
+      >
+        <span className={"pulse" + (isOffline ? " is-offline" : "")} aria-hidden="true" />
+        <span className="ribbon-summary-item mono">
+          <span className="dim">{scope === "今日" ? "↓" : `${scope} ↓`}</span>
+          <b>{fmtBytes(k.down)}</b>
+        </span>
+        <span className="ribbon-summary-sep" aria-hidden="true">·</span>
+        <span className="ribbon-summary-item mono">
+          <b>{rateDown.num}{rateDown.unit}/s</b>
+        </span>
+        <span className="ribbon-summary-sep" aria-hidden="true">·</span>
+        <span className="ribbon-summary-node" title={s.node || ""}>{node.main || (offline ? "服务未响应" : "未连接")}</span>
+        <Icon name={expanded ? "chevron-up" : "chevron-down"} size={14} className="ribbon-summary-caret" />
+      </button>
+      {expanded ? (
+        <section className="ribbon" id="signal-ribbon" aria-label="核心读数带">
+          <div className="readout is-live">
+            <div className="readout-label">
+              <span className={"pulse" + (isOffline ? " is-offline" : "")} id="ribbon-pulse" />
+              <span id="hero-label">{scope === "今日" ? "今日下行" : (scope === "全部日期" ? "全部日期下行" : `${scope} 下行`)}</span>
+            </div>
+            <div className="readout-value" id="hero-down">{down.num}<small>{down.unit}</small></div>
+            <div className="readout-sub mono">↑ <span id="hero-up">{fmtBytes(k.up)}</span> · 总计 <span id="hero-total">{fmtBytes(total)}</span></div>
+          </div>
+          <div className="readout">
+            <div className="readout-label">实时速率</div>
+            <div className="readout-value" id="rate-down" title={`近 10 秒平均下行速率 ${fmtBytes(k.downRate || 0)}/s`}>{rateDown.num}<small>{rateDown.unit}/s</small></div>
+            <div className="readout-sub mono">↑ <span id="rate-up">{fmtBytes(k.upRate || 0)}/s</span> · 近 10 秒</div>
+          </div>
+          <div className="readout">
+            <div className="readout-label">活跃连接</div>
+            <div className="readout-value" id="m-active">{k.active || 0}<small>条</small></div>
+            <div className="readout-sub mono"><span id="m-procs">{k.procs || 0}</span> 进程 · <span id="m-hosts">{k.hosts || 0}</span> 域名</div>
+          </div>
+          <div className="readout readout--cover">
+            <div className="readout-label">采集覆盖率</div>
+            <div className={"readout-value is-" + level} id="cover-pct">{pct.toFixed(1)}<small>%</small></div>
+            <div className="readout-sub mono">未归因 <span id="k-gap" data-level={level}>{fmtBytes(k.gapTotal || 0)}</span> · <span id="m-hits">{Number(k.hits || 0).toLocaleString("en-US")}</span> 次</div>
+          </div>
+          <div className="readout readout--node">
+            <div className="readout-label">当前出口节点</div>
+            <div className="readout-value readout-value--text" id="ribbon-node" title={s.node || ""}>{node.main || "—"}</div>
+            <div className="readout-sub mono" id="ribbon-node-sub" title={s.error || s.node || ""}>{subParts.join(" · ")}</div>
+          </div>
+        </section>
+      ) : null}
+    </div>
   );
 });
 

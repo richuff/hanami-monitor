@@ -18,7 +18,7 @@ import {
   Wind,
   Bell,
   RefreshCw,
-  Search,
+  Compass,
   Ellipsis,
   WifiOff,
   LockKeyhole,
@@ -452,12 +452,17 @@ function App() {
     )
   const activeSubNav =
     page === 'apps' && (filter === 'traffic' || filter === 'bot') ? subNav : null
+  const compactSubHeader = Boolean(mobile && activeSubNav?.headerActions)
   const bottomSubItems = activeSubNav
     ? (activeSubNav.items.some((i) => i.pinned)
         ? activeSubNav.items.filter((i) => i.pinned)
         : activeSubNav.items
-      ).slice(0, 7)
+      ).slice(0, 6)
     : []
+  const hasMoreSubNav = Boolean(activeSubNav && activeSubNav.items.length > bottomSubItems.length)
+  const moreSubNavActive = Boolean(
+    hasMoreSubNav && activeSubNav && !bottomSubItems.some((i) => i.id === activeSubNav.activeId),
+  )
   const subNavIconMap: Record<string, typeof LayoutGrid> = {
     'layout-dashboard': LayoutDashboard,
     'bar-chart-3': BarChart3,
@@ -500,7 +505,8 @@ function App() {
     return groups
   }
   const View = views[page]
-  const alerts = state.sources.some((s) => !['ok', 'paused'].includes(statusOf(s, state.now)))
+  const alertCount = state.sources.filter((s) => !['ok', 'paused'].includes(statusOf(s, state.now))).length
+  const alerts = alertCount > 0
   return (
     <RuiTooltipProvider>
       <AppContext.Provider
@@ -603,80 +609,97 @@ function App() {
                     >
                       <ArrowLeft size={16} />
                     </button>
-                    <b>{activeSubNav.title}</b>
+                    {!compactSubHeader && <b>{activeSubNav.title}</b>}
                   </>
                 ) : (
                   <>
                     <span>{uiText('工作台')}</span>
                     <ChevronRight size={14} />
-                    <b>{pages[page]}</b>
+                    <b>{page === 'apps' && filter === 'directory' ? uiText('服务导航') : pages[page]}</b>
                   </>
                 )}
               </div>
-              <button
-                className="icon global-search push"
-                title={uiText('搜索系统与容器 (Ctrl+K)')}
-                aria-label={uiText('搜索系统与容器')}
-                onClick={() => open({ kind: 'search' })}
-              >
-                <Search />
-                <kbd>Ctrl K</kbd>
-              </button>
-              <div className={'live' + (offline ? ' lost' : '')}>
-                {offline ? <WifiOff size={15} /> : <i />}
-                {offline ? uiText('已断开连接') : uiText('实时更新')}
-                <span>{time(state.now, 'clock')}</span>
-              </div>
-              <button
-                type="button"
-                className="icon"
-                title={uiText('刷新数据')}
-                aria-label={uiText('刷新数据')}
-                disabled={updating}
-                onClick={async () => {
-                  setUpdating(true)
-                  await fetchState(true)
-                  setRefreshKey((k) => k + 1)
-                  setTimeout(() => setUpdating(false), 600)
-                }}
-              >
-                <RefreshCw size={17} className={updating ? 'spin' : ''} />
-              </button>
-              {!mobile && <LanguageButton />}
-              <i className="divider" />
-              <button
-                className="icon wind-toggle"
-                title={petals ? uiText('关闭全局落花') : uiText('开启全局落花')}
-                aria-label={petals ? uiText('关闭落花') : uiText('开启落花')}
-                aria-pressed={petals}
-                onClick={() => setPetals(!petals)}
-              >
-                <Wind size={17} />
-              </button>
-              <button
-                className="icon"
-                title={uiText('切换主题')}
-                aria-label={uiText('切换主题')}
-                onClick={() => setDark(!dark)}
-              >
-                {dark ? <Sun /> : <Moon />}
-              </button>
-              <button
-                className="icon bell"
-                title={uiText('状态提醒')}
-                aria-label={uiText('状态提醒')}
-                onClick={() => open({ kind: 'alerts' })}
-              >
-                <Bell />
-                {alerts && <i />}
-              </button>
+              {compactSubHeader ? (
+                <div className="mobile-subnav-actions">{activeSubNav?.headerActions}</div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={'icon global-search push' + (page === 'apps' && filter === 'directory' ? ' is-active' : '')}
+                    title={uiText('服务导航')}
+                    aria-label={uiText('服务导航')}
+                    aria-current={page === 'apps' && filter === 'directory' ? 'page' : undefined}
+                    onClick={() => go('apps', 'directory')}
+                  >
+                    <Compass size={17} />
+                    <span className="nav-btn-label">{uiText('服务导航')}</span>
+                  </button>
+                  <div className={'live' + (offline ? ' lost' : '')}>
+                    {offline ? <WifiOff size={15} /> : <i />}
+                    {offline ? uiText('已断开连接') : uiText('实时更新')}
+                    <span>{time(state.now, 'clock')}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon"
+                    title={uiText('刷新数据')}
+                    aria-label={uiText('刷新数据')}
+                    disabled={updating}
+                    onClick={async () => {
+                      setUpdating(true)
+                      await fetchState(true)
+                      setRefreshKey((k) => k + 1)
+                      setTimeout(() => setUpdating(false), 600)
+                    }}
+                  >
+                    <RefreshCw size={17} className={updating ? 'spin' : ''} />
+                  </button>
+                  {!mobile && <LanguageButton />}
+                  <i className="divider" />
+                  <button
+                    className="icon wind-toggle"
+                    title={petals ? uiText('关闭全局落花') : uiText('开启全局落花')}
+                    aria-label={petals ? uiText('关闭落花') : uiText('开启落花')}
+                    aria-pressed={petals}
+                    onClick={() => setPetals(!petals)}
+                  >
+                    <Wind size={17} />
+                  </button>
+                  <button
+                    className="icon"
+                    title={uiText('切换主题')}
+                    aria-label={uiText('切换主题')}
+                    onClick={() => setDark(!dark)}
+                  >
+                    {dark ? <Sun /> : <Moon />}
+                  </button>
+                  {!mobile && (
+                    <button
+                      className="icon bell"
+                      title={uiText('状态提醒')}
+                      aria-label={uiText('状态提醒')}
+                      onClick={() => open({ kind: 'alerts' })}
+                    >
+                      <Bell />
+                      {alerts && <i />}
+                    </button>
+                  )}
+                </>
+              )}
               {mobile && (
                 <RuiDropdown
                   key={page}
                   className="account-menu"
                   items={[
+                    {
+                      key: 'alerts',
+                      label: alertCount > 0 ? `${uiText('状态提醒')} (${alertCount})` : uiText('状态提醒'),
+                      icon: alertCount > 0 ? 'triangle-alert' : 'info',
+                      danger: alertCount > 0,
+                    },
+                    { key: 'theme', label: dark ? uiText('浅色模式') : uiText('暗色模式'), icon: dark ? 'toggle-right' : 'toggle-left' },
                     { key: 'petals', label: petals ? uiText('关闭落花') : uiText('开启落花'), icon: 'sparkles' },
-                    { key: 'language', label: switchLabel, icon: 'globe' },
+                    { key: 'language', label: switchLabel, icon: 'message-square-text' },
                     { key: 'collection', label: pages.collection, icon: 'clock' },
                     { key: 'events', label: pages.events, icon: 'activity' },
                     { key: 'settings', label: pages.settings, icon: 'settings' },
@@ -693,15 +716,22 @@ function App() {
                       : []),
                   ]}
                   onSelect={(key) => {
-                    if (key === 'petals') setPetals(!petals)
+                    if (key === 'alerts') open({ kind: 'alerts' })
+                    else if (key === 'theme') setDark(!dark)
+                    else if (key === 'petals') setPetals(!petals)
                     else if (key === 'language') switchLanguage()
                     else if (key === 'logout') void logout()
                     else if (key === 'settings') open({ kind: 'settings' })
                     else if (key === 'collection' || key === 'events') go(key)
                   }}
                 >
-                  <button className="account-trigger" aria-label={uiText('管理员菜单')} aria-haspopup="menu">
+                  <button
+                    className="account-trigger"
+                    aria-label={alertCount > 0 ? `${uiText('管理员菜单')}（${alertCount} ${uiText('条提醒')}）` : uiText('管理员菜单')}
+                    aria-haspopup="menu"
+                  >
                     <span className="avatar" />
+                    {alerts && <i className="avatar-alert-dot" aria-hidden="true" />}
                   </button>
                 </RuiDropdown>
               )}
@@ -818,7 +848,7 @@ function App() {
                   aria-label={activeSubNav.title + uiText(' 导航')}
                   aria-hidden={scrolled}
                   style={{
-                    gridTemplateColumns: `repeat(${Math.max(1, bottomSubItems.length)}, minmax(0, 1fr))`,
+                    gridTemplateColumns: `repeat(${Math.max(1, bottomSubItems.length + (hasMoreSubNav ? 1 : 0))}, minmax(0, 1fr))`,
                   }}
                 >
                   {bottomSubItems.map((item) => {
@@ -836,6 +866,19 @@ function App() {
                       </button>
                     )
                   })}
+                  {hasMoreSubNav && (
+                    <button
+                      key="__more__"
+                      type="button"
+                      tabIndex={scrolled ? -1 : 0}
+                      aria-label={uiText('全部功能菜单')}
+                      aria-current={moreSubNavActive ? 'page' : undefined}
+                      onClick={() => setNavOpen(true)}
+                    >
+                      <LayoutGrid size={18} />
+                      <span>{uiText('更多')}</span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div

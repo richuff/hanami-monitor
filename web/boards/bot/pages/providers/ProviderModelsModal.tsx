@@ -4,6 +4,12 @@ import { RuiBadge, RuiButton, RuiEmpty, RuiIcon, RuiInput, RuiModal, useToast } 
 import { apiRequest } from '../../api/client.ts';
 import type { ModelProviderItem } from '../../types/dashboard.ts';
 
+const shortProviderName = (name?: string): string => {
+  const raw = String(name || '').trim();
+  const stripped = raw.replace(/\s*[（(].*?[）)]\s*/g, '').trim();
+  return stripped || raw;
+};
+
 export interface ProviderModelsModalProps {
   open: boolean;
   provider: ModelProviderItem | null;
@@ -105,23 +111,23 @@ export function ProviderModelsModal({
       onClose={onClose}
       title={
         provider ? (
-          <div className="flex items-center space-x-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
               <RuiIcon name="list-checks" size={16} />
             </span>
-            <div>
-              <div className="text-sm font-semibold text-slate-900">
-                {uiText("模型管理与分配:")} {provider.name}
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-slate-900 truncate" data-rui-tooltip={provider.name}>
+                {uiText("模型分配 ·")} {shortProviderName(provider.name)}
               </div>
-              <div className="text-xs font-mono text-slate-500">ID: {provider.id}</div>
+              <div className="text-xs font-normal font-mono text-slate-500 truncate">ID: {provider.id}</div>
             </div>
           </div>
         ) : (
-          uiText("模型管理与分配")
+          uiText("模型分配")
         )
       }
       footer={
-        <>
+        <div className="bot-modal-foot flex items-center justify-end gap-2 w-full">
           <RuiButton variant="secondary" size="md" onClick={onClose}>
             {uiText("取消")}
           </RuiButton>
@@ -132,24 +138,31 @@ export function ProviderModelsModal({
             loading={saving}
             onClick={handleSave}
           >
-            {saving ? uiText("保存中...") : uiText("保存并即时生效")}
+            {saving ? uiText("保存中...") : uiText("保存生效")}
           </RuiButton>
-        </>
+        </div>
       }
     >
-      <div className="space-y-3.5">
-        {/* Add Custom Model & Remote Fetch */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex-1 min-w-[180px]">
+      <div className="space-y-3">
+        {/* Add Custom Model & Remote Fetch on ONE compact row */}
+        <div className="flex items-center gap-1.5 flex-nowrap">
+          <div className="flex-1 min-w-0">
             <RuiInput
               value={customModel}
-              placeholder={uiText("手动添加新模型名称...")}
+              placeholder={uiText("输入新模型名称...")}
               className="font-mono"
               onChange={(val) => setCustomModel(val)}
             />
           </div>
-          <RuiButton variant="secondary" size="md" icon="plus" onClick={handleAddCustom}>
-            {uiText("添加")}
+          <RuiButton
+            variant="secondary"
+            size="md"
+            icon="plus"
+            tooltip={uiText("添加自定义模型")}
+            aria-label={uiText("添加自定义模型")}
+            onClick={handleAddCustom}
+          >
+            <span className="hidden sm:inline">{uiText("添加")}</span>
           </RuiButton>
           {provider && (
             <RuiButton
@@ -157,9 +170,11 @@ export function ProviderModelsModal({
               size="md"
               icon="refresh-cw"
               loading={fetchingRemote}
+              tooltip={uiText("从远端拉取最新模型")}
+              aria-label={uiText("从远端拉取最新模型")}
               onClick={() => onFetchRemote(provider)}
             >
-              {uiText("远端拉取")}
+              <span className="hidden sm:inline">{uiText("拉取")}</span>
             </RuiButton>
           )}
         </div>
@@ -183,7 +198,7 @@ export function ProviderModelsModal({
         {filteredModels.length === 0 ? (
           <RuiEmpty
             icon="layers"
-            description={uiText("暂无匹配模型，可点击「远端拉取」或手动输入添加")}
+            description={uiText("暂无匹配模型，可点击拉取或手动添加")}
             className="py-8"
           />
         ) : (
@@ -194,7 +209,7 @@ export function ProviderModelsModal({
               return (
                 <div
                   key={m}
-                  className={`px-3 py-2.5 flex items-center justify-between gap-2 transition ${
+                  className={`bot-model-alloc-row px-3 py-2 flex items-center justify-between gap-2 transition ${
                     isPrimary ? 'bg-brand-50/60' : 'hover:bg-slate-50'
                   }`}
                 >
@@ -207,25 +222,29 @@ export function ProviderModelsModal({
                       className="accent-indigo-600 cursor-pointer shrink-0"
                     />
                     <span
-                      className={`font-mono text-xs truncate ${
+                      className={`font-mono text-xs truncate min-w-0 ${
                         isPrimary ? 'font-bold text-brand-800' : 'text-slate-800'
                       }`}
                       data-rui-tooltip={m}
                     >
                       {m}
                     </span>
-                    {isPrimary && <RuiBadge variant="brand">{uiText("主选")}</RuiBadge>}
-                    {isFallback && !isPrimary && <RuiBadge variant="neutral">{uiText("备选")}</RuiBadge>}
                   </label>
 
-                  <RuiButton
-                    variant={isFallback ? 'primary' : 'secondary'}
-                    size="sm"
-                    disabled={isPrimary}
-                    onClick={() => toggleFallback(m)}
-                  >
-                    {isPrimary ? uiText("已设为主选") : isFallback ? uiText("✓ 已设备选") : uiText("+ 设为备选")}
-                  </RuiButton>
+                  {isPrimary ? (
+                    <RuiBadge variant="brand" className="shrink-0">
+                      {uiText("主选")}
+                    </RuiBadge>
+                  ) : (
+                    <RuiButton
+                      variant={isFallback ? 'primary' : 'secondary'}
+                      size="sm"
+                      aria-label={isFallback ? uiText("取消备选") : uiText("设为备选")}
+                      onClick={() => toggleFallback(m)}
+                    >
+                      {isFallback ? uiText("✓ 备选") : uiText("+ 备选")}
+                    </RuiButton>
+                  )}
                 </div>
               );
             })}
@@ -233,14 +252,14 @@ export function ProviderModelsModal({
         )}
 
         {/* Allocation Summary */}
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1.5">
-          <div className="text-slate-700">
-            <span className="font-semibold text-brand-700">{uiText("主选模型:")} </span>
+        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+          <div className="text-slate-700 truncate">
+            <span className="font-semibold text-brand-700">{uiText("主选:")} </span>
             <span className="font-mono font-bold">{primaryModel || uiText("未选择")}</span>
           </div>
           <div className="text-slate-600 truncate">
             <span className="font-semibold text-slate-700">
-              {uiText("备用模型 (")}{fallbackModels.filter((m) => m !== primaryModel).length}):{' '}
+              {uiText("备用 (")}{fallbackModels.filter((m) => m !== primaryModel).length}):{' '}
             </span>
             <span className="font-mono">
               {fallbackModels.filter((m) => m !== primaryModel).join(', ') || uiText("无")}

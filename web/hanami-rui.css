@@ -826,11 +826,129 @@ dialog.dialog-compare {
     background: var(--panel);
   }
   .account-trigger {
+    position: relative;
     display: grid;
     place-items: center;
     width: 40px;
     height: 44px;
     border-radius: 50%;
+  }
+  .account-trigger .avatar-alert-dot {
+    position: absolute;
+    top: 6px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 1.5px solid var(--panel);
+    pointer-events: none;
+  }
+  header:has(.mobile-subnav-actions) .account-trigger .avatar-alert-dot {
+    top: 3px;
+    right: 1px;
+  }
+  header:has(.mobile-subnav-actions) {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  header:has(.mobile-subnav-actions) .mobile-menu-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+  header:has(.mobile-subnav-actions) .crumb {
+    margin-left: 0;
+    gap: 0;
+    flex-shrink: 0;
+  }
+  header:has(.mobile-subnav-actions) .account-trigger {
+    width: 32px;
+    height: 36px;
+  }
+  header:has(.mobile-subnav-actions) .account-trigger .avatar {
+    width: 28px;
+    height: 28px;
+  }
+  header .mobile-subnav-actions {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  header .mobile-subnav-label {
+    margin-right: auto;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  header .mobile-subnav-badge {
+    min-width: 0;
+    max-width: 58%;
+    overflow: hidden;
+    flex-shrink: 1;
+  }
+  header .mobile-subnav-badge .tl-badge-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  header .mobile-subnav-model {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  header .mobile-subnav-model .rui-select {
+    width: 100%;
+    min-width: 0;
+    display: block;
+  }
+  header .mobile-subnav-model .rui-select__trigger {
+    width: 100%;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+  }
+  header .mobile-subnav-model .rui-select__value {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  header .mobile-subnav-btns {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  header .mobile-subnav-btns .rui-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+  }
+  header .mobile-subnav-btns .rui-btn:active {
+    background: var(--rose);
+    color: var(--accent);
   }
   .account-trigger .avatar {
     width: 31px;
@@ -1150,6 +1268,16 @@ dialog.dialog-compare {
     color: var(--accent);
     background: var(--rose);
     font-weight: 600;
+  }
+  .page-title > h1 {
+    display: none;
+  }
+  .page-title:not(:has(> :not(h1))) {
+    display: none;
+  }
+  .page-title {
+    min-height: 0;
+    justify-content: flex-end;
   }
   main {
     padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));

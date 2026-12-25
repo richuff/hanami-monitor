@@ -76,7 +76,7 @@ export function renderBotViews(_ctx, _cache) {
               _createElementVNode("button", {
                 type: "button",
                 onClick: _ctx.openLogsModal,
-                class: "h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium flex items-center space-x-1.5 cursor-pointer"
+                class: "h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium flex items-center space-x-1.5 cursor-pointer bot-mobile-hide"
               }, [
                 _createElementVNode("i", { class: "lucide-terminal text-sm text-slate-500" }),
                 _createElementVNode("span", null, uiText("实时日志"))
@@ -244,18 +244,25 @@ export function renderBotViews(_ctx, _cache) {
             ])
           ]),
           _createCommentVNode(" JM Download & Upload Progress "),
-          _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-4" }, [
-            _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5" }, [
-              _createElementVNode("div", null, [
-                _createElementVNode("h3", { class: "text-base font-bold text-slate-800 flex items-center space-x-2" }, [
-                  _createElementVNode("i", { class: "lucide-download text-brand-600" }),
-                  _createElementVNode("span", null, uiText("JM 下载与群文件上传进度")),
+          _createElementVNode("div", { class: "glass-card rounded-2xl p-4 sm:p-6 space-y-3" }, [
+            _createElementVNode("div", {
+              class: _normalizeClass(["flex items-center justify-between gap-2 bot-nowrap", (_ctx.jmProgress.active.length > 0 || _ctx.jmProgress.recent.length > 0) ? "border-b border-slate-200/70 pb-3" : ""])
+            }, [
+              _createElementVNode("div", { class: "min-w-0 flex-1" }, [
+                _createElementVNode("h3", { class: "text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2 min-w-0" }, [
+                  _createElementVNode("i", { class: "lucide-download text-brand-600 shrink-0" }),
+                  _createElementVNode("span", { class: "truncate" }, uiText("JM 下载进度")),
                   (_ctx.jmProgress.active.length > 0)
                     ? (_openBlock(), _createElementBlock("span", {
                         key: 0,
-                        class: "text-xs px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200 font-semibold"
-                      }, _toDisplayString(_ctx.jmProgress.active.length) + uiText(" 个进行中"), 1 /* TEXT */))
-                    : _createCommentVNode("v-if", true)
+                        class: "text-xs px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200 font-semibold shrink-0"
+                      }, _toDisplayString(_ctx.jmProgress.active.length) + uiText(" 进行中"), 1 /* TEXT */))
+                    : (_ctx.jmProgress.recent.length === 0)
+                      ? (_openBlock(), _createElementBlock("span", {
+                          key: 1,
+                          class: "text-xs font-normal text-slate-400 shrink-0"
+                        }, uiText("· 空闲")))
+                      : _createCommentVNode("v-if", true)
                 ]),
                 _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, uiText("实时展示本子图片抓取、流式 PDF 合成与 QQ 群文件上传状态（#jm进度 也可在群内查询）"))
               ]),
@@ -263,19 +270,18 @@ export function renderBotViews(_ctx, _cache) {
                 type: "button",
                 onClick: _ctx.fetchJmProgress,
                 disabled: _ctx.jmProgress.loading,
-                class: "text-xs px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition flex items-center space-x-1.5 cursor-pointer"
+                "aria-label": uiText("刷新 JM 进度"),
+                title: uiText("刷新 JM 进度"),
+                class: "text-xs px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition flex items-center gap-1.5 cursor-pointer shrink-0"
               }, [
                 _createElementVNode("i", {
                   class: _normalizeClass(["lucide-refresh-cw text-xs", { 'animate-spin': _ctx.jmProgress.loading }])
                 }, null, 2 /* CLASS */),
-                _createElementVNode("span", null, uiText("刷新进度"))
+                _createElementVNode("span", { class: "bot-mobile-hide" }, uiText("刷新进度"))
               ], 8 /* PROPS */, ["onClick", "disabled"])
-            ]),
+            ], 2 /* CLASS */),
             (_ctx.jmProgress.active.length === 0 && _ctx.jmProgress.recent.length === 0)
-              ? (_openBlock(), _createElementBlock("div", {
-                  key: 0,
-                  class: "py-4 text-center text-xs text-slate-400"
-                }, uiText("暂无正在进行或近期的 JM 下载/上传任务")))
+              ? _createCommentVNode("v-if", true)
               : (_openBlock(), _createElementBlock("div", {
                   key: 1,
                   class: "space-y-3"
@@ -336,9 +342,9 @@ export function renderBotViews(_ctx, _cache) {
           _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-4 bot-infra-section" }, [
             _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/70 pb-4" }, [
               _createElementVNode("div", null, [
-                _createElementVNode("h3", { class: "text-base font-bold text-slate-800 flex items-center space-x-2" }, [
+                _createElementVNode("h3", { class: "text-sm sm:text-base font-bold text-slate-800 flex items-center space-x-2" }, [
                   _createElementVNode("i", { class: "fa-solid fa-server text-teal-600" }),
-                  _createElementVNode("span", null, uiText("核心基础设施与存储引擎状态")),
+                  _createElementVNode("span", null, uiText("基础设施状态")),
                   _createElementVNode("span", { class: "text-xs px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 font-medium bot-mobile-hide" }, "PostgreSQL · pgvector · Ollama")
                 ]),
                 _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, uiText(" 为 AI 智能体提供可靠的关系型存储、1024 维 HNSW 高维向量索引与本地快速嵌入模型服务 "))
@@ -818,36 +824,36 @@ export function renderBotViews(_ctx, _cache) {
                 _createElementVNode("i", { class: "fa-solid fa-chart-pie text-indigo-500" }),
                 _createElementVNode("span", null, uiText("长期记忆库分布与构成"))
               ]),
-              _createElementVNode("div", { class: "grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" }, [
-                _createElementVNode("div", { class: "p-3.5 rounded-xl bg-teal-50/70 border border-teal-100/90" }, [
-                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-1" }, uiText("星猫回复 (assistant)")),
-                  _createElementVNode("span", { class: "text-xl font-bold font-mono text-teal-800" }, _toDisplayString(_ctx.memoryStats.roles?.assistant || 0), 1 /* TEXT */)
+              _createElementVNode("div", { class: "grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5" }, [
+                _createElementVNode("div", { class: "p-3 rounded-xl bg-teal-50/70 border border-teal-100/90" }, [
+                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-0.5 truncate" }, uiText("星猫回复")),
+                  _createElementVNode("span", { class: "text-lg sm:text-xl font-bold font-mono text-teal-800" }, _toDisplayString(_ctx.memoryStats.roles?.assistant || 0), 1 /* TEXT */)
                 ]),
-                _createElementVNode("div", { class: "p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80" }, [
-                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-1" }, uiText("用户发言 (user)")),
-                  _createElementVNode("span", { class: "text-xl font-bold font-mono text-slate-700" }, _toDisplayString(_ctx.memoryStats.roles?.user || 0), 1 /* TEXT */)
+                _createElementVNode("div", { class: "p-3 rounded-xl bg-slate-50/80 border border-slate-200/80" }, [
+                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-0.5 truncate" }, uiText("用户发言")),
+                  _createElementVNode("span", { class: "text-lg sm:text-xl font-bold font-mono text-slate-700" }, _toDisplayString(_ctx.memoryStats.roles?.user || 0), 1 /* TEXT */)
                 ]),
-                _createElementVNode("div", { class: "p-3.5 rounded-xl bg-amber-50/70 border border-amber-100/90" }, [
-                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-1" }, uiText("小本本/指正 (note)")),
-                  _createElementVNode("span", { class: "text-xl font-bold font-mono text-amber-800" }, _toDisplayString(_ctx.memoryStats.roles?.note || 0), 1 /* TEXT */)
+                _createElementVNode("div", { class: "p-3 rounded-xl bg-amber-50/70 border border-amber-100/90" }, [
+                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-0.5 truncate" }, uiText("小本本 / 指正")),
+                  _createElementVNode("span", { class: "text-lg sm:text-xl font-bold font-mono text-amber-800" }, _toDisplayString((_ctx.memoryStats.roles?.note || 0) + (_ctx.memoryStats.roles?.correction || 0)), 1 /* TEXT */)
                 ]),
-                _createElementVNode("div", { class: "p-3.5 rounded-xl bg-rose-50/70 border border-rose-100/90" }, [
-                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-1" }, uiText("交接归档 (handoff)")),
-                  _createElementVNode("span", { class: "text-xl font-bold font-mono text-rose-800" }, _toDisplayString(_ctx.memoryStats.roles?.handoff || 0), 1 /* TEXT */)
+                _createElementVNode("div", { class: "p-3 rounded-xl bg-rose-50/70 border border-rose-100/90" }, [
+                  _createElementVNode("span", { class: "text-xs text-slate-600 font-medium block mb-0.5 truncate" }, uiText("交接归档")),
+                  _createElementVNode("span", { class: "text-lg sm:text-xl font-bold font-mono text-rose-800" }, _toDisplayString(_ctx.memoryStats.roles?.handoff || 0), 1 /* TEXT */)
                 ])
               ]),
-              _createElementVNode("h4", { class: "text-xs font-bold text-slate-700 mb-2" }, uiText("活跃会话 Top 5 (记忆量排名)")),
-              _createElementVNode("div", { class: "space-y-2" }, [
+              _createElementVNode("h4", { class: "text-xs font-bold text-slate-700 mb-2" }, uiText("活跃会话排行")),
+              _createElementVNode("div", { class: "space-y-1.5" }, [
                 (_openBlock(true), _createElementBlock(_Fragment, null, _renderList((_ctx.memoryStats.top_scopes || []).slice(0, 5), (scope) => {
                   return (_openBlock(), _createElementBlock("div", {
                     key: scope.scope,
-                    class: "flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70 text-xs bot-top-scope"
+                    class: "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70 text-xs bot-top-scope bot-nowrap"
                   }, [
-                    _createElementVNode("span", { class: "font-mono text-slate-700 flex items-center space-x-2" }, [
-                      _createElementVNode("i", { class: "fa-solid fa-comments text-slate-500" }),
-                      _createElementVNode("span", null, _toDisplayString(scope.scope), 1 /* TEXT */)
+                    _createElementVNode("span", { class: "font-mono text-slate-700 flex items-center gap-2 min-w-0 flex-1" }, [
+                      _createElementVNode("i", { class: "fa-solid fa-comments text-slate-400 shrink-0" }),
+                      _createElementVNode("span", { class: "truncate" }, _toDisplayString(scope.scope), 1 /* TEXT */)
                     ]),
-                    _createElementVNode("span", { class: "px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/70 font-mono font-bold" }, _toDisplayString(scope.count) + uiText(" 条"), 1 /* TEXT */)
+                    _createElementVNode("span", { class: "px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/70 font-mono font-bold shrink-0" }, _toDisplayString(scope.count) + uiText(" 条"), 1 /* TEXT */)
                   ]))
                 }), 128 /* KEYED_FRAGMENT */)),
                 (!_ctx.memoryStats.top_scopes || _ctx.memoryStats.top_scopes.length === 0)
@@ -1013,37 +1019,40 @@ export function renderBotViews(_ctx, _cache) {
             (_ctx.memoryMode === 'browse')
               ? (_openBlock(), _createElementBlock("div", {
                   key: 1,
-                  class: "space-y-3 pt-2"
+                  class: "space-y-2.5 pt-2"
                 }, [
-                  _createElementVNode("div", { class: "flex flex-wrap items-center gap-3" }, [
+                  _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center gap-2.5" }, [
                     _createCommentVNode(" Role filter "),
-                    _createElementVNode("div", { class: "flex items-center space-x-1 p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 text-xs" }, [
+                    _createElementVNode("div", { class: "flex items-center gap-1 p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 text-xs flex-nowrap overflow-x-auto bot-no-scrollbar max-w-full" }, [
                       (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.roleFilters, (r) => {
                         return (_openBlock(), _createElementBlock("button", {
                           type: "button",
                           key: r.key,
                           onClick: $event => {_ctx.browseRole = r.key; _ctx.fetchMemories(1)},
-                          class: _normalizeClass(["px-2.5 py-1 rounded-lg transition cursor-pointer", _ctx.browseRole === r.key ? 'bg-white text-brand-700 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'])
+                          class: _normalizeClass(["px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0 whitespace-nowrap", _ctx.browseRole === r.key ? 'bg-white text-brand-700 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'])
                         }, _toDisplayString(r.label), 11 /* TEXT, CLASS, PROPS */, ["onClick"]))
                       }), 128 /* KEYED_FRAGMENT */))
                     ]),
-                    _createCommentVNode(" Keyword input "),
-                    _createElementVNode("div", { class: "relative flex-1 min-w-[200px]" }, [
-                      _withDirectives(_createElementVNode("input", {
-                        "onUpdate:modelValue": $event => ((_ctx.browseKeyword) = $event),
-                        onKeyup: _withKeys($event => (_ctx.fetchMemories(1)), ["enter"]),
-                        type: "text",
-                        placeholder: uiText("按关键词筛选记忆正文..."),
-                        class: "w-full h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs focus:outline-none soft-focus"
-                      }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onKeyup"]), [
-                        [_vModelText, _ctx.browseKeyword]
-                      ])
-                    ]),
-                    _createElementVNode("button", {
-                      type: "button",
-                      onClick: $event => (_ctx.fetchMemories(1)),
-                      class: "h-8 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-200 shadow-2xs cursor-pointer"
-                    }, uiText(" 筛选 "), 8 /* PROPS */, ["onClick"])
+                    _createCommentVNode(" Keyword input + Filter button on 1 row "),
+                    _createElementVNode("div", { class: "flex items-center gap-2 flex-1 min-w-0 bot-nowrap" }, [
+                      _createElementVNode("div", { class: "relative flex-1 min-w-0" }, [
+                        _withDirectives(_createElementVNode("input", {
+                          "onUpdate:modelValue": $event => ((_ctx.browseKeyword) = $event),
+                          onKeyup: _withKeys($event => (_ctx.fetchMemories(1)), ["enter"]),
+                          type: "text",
+                          placeholder: uiText("按关键词筛选记忆正文..."),
+                          class: "w-full h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs focus:outline-none soft-focus"
+                        }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onKeyup"]), [
+                          [_vModelText, _ctx.browseKeyword]
+                        ])
+                      ]),
+                      _createElementVNode("button", {
+                        type: "button",
+                        onClick: $event => (_ctx.fetchMemories(1)),
+                        "aria-label": uiText("筛选记忆"),
+                        class: "h-8 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-200 shadow-2xs cursor-pointer shrink-0"
+                      }, uiText("筛选"), 8 /* PROPS */, ["onClick"])
+                    ])
                   ])
                 ]))
               : _createCommentVNode("v-if", true)
@@ -1077,41 +1086,46 @@ export function renderBotViews(_ctx, _cache) {
                   (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.semanticResults, (item) => {
                     return (_openBlock(), _createElementBlock("div", {
                       key: item.id,
-                      class: "glass-card rounded-2xl p-4 transition hover:border-teal-300 space-y-2.5"
+                      class: "glass-card rounded-2xl p-3.5 sm:p-4 transition hover:border-teal-300 space-y-2"
                     }, [
-                      _createElementVNode("div", { class: "flex items-center justify-between text-xs" }, [
-                        _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                          _createCommentVNode(" Score Badge "),
-                          _createElementVNode("span", {
-                            class: _normalizeClass(["px-2 py-0.5 rounded-lg font-mono font-bold text-xs", _ctx.getScoreBadgeClass(item.score)])
-                          }, uiText(" 相似度: ") + _toDisplayString(item.score), 3 /* TEXT, CLASS */),
-                          _createCommentVNode(" Role Tag "),
-                          _createElementVNode("span", {
-                            class: _normalizeClass(["px-2 py-0.5 rounded-lg text-[11px] font-medium", _ctx.getRoleBadgeClass(item.role)])
-                          }, _toDisplayString(_ctx.getRoleLabel(item.role)), 3 /* TEXT, CLASS */),
-                          _createElementVNode("span", { class: "text-slate-700 font-medium" }, _toDisplayString(item.speaker || uiText("未知发言者")), 1 /* TEXT */),
-                          _createElementVNode("span", { class: "text-slate-500 font-bold" }, "·"),
-                          _createElementVNode("span", { class: "text-slate-600 font-medium font-mono text-[11px]" }, _toDisplayString(item.scope), 1 /* TEXT */)
+                      _createElementVNode("div", { class: "space-y-1 text-xs" }, [
+                        _createElementVNode("div", { class: "flex items-center justify-between gap-2 bot-nowrap" }, [
+                          _createElementVNode("div", { class: "flex items-center gap-1.5 min-w-0 flex-1 bot-nowrap" }, [
+                            _createElementVNode("span", {
+                              class: _normalizeClass(["px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] shrink-0", _ctx.getScoreBadgeClass(item.score)])
+                            }, _toDisplayString(item.score), 3 /* TEXT, CLASS */),
+                            _createElementVNode("span", {
+                              class: _normalizeClass(["px-1.5 py-0.5 rounded-md text-[11px] font-medium shrink-0", _ctx.getRoleBadgeClass(item.role)])
+                            }, _toDisplayString(_ctx.getRoleLabel(item.role)), 3 /* TEXT, CLASS */),
+                            _createElementVNode("span", { class: "text-slate-700 font-semibold truncate" }, _toDisplayString(item.speaker || uiText("未知")), 1 /* TEXT */)
+                          ]),
+                          _createElementVNode("div", { class: "flex items-center gap-1 shrink-0 bot-nowrap" }, [
+                            _createElementVNode("button", {
+                              type: "button",
+                              onClick: $event => (_ctx.openEditMemoryModal(item)),
+                              class: "w-7 h-7 rounded-lg text-teal-600 hover:bg-teal-50 transition flex items-center justify-center cursor-pointer",
+                              title: uiText("修改记忆"),
+                              "aria-label": uiText("修改记忆")
+                            }, [
+                              _createElementVNode("i", { class: "fa-solid fa-pen-to-square text-xs" })
+                            ], 8 /* PROPS */, ["onClick"]),
+                            _createElementVNode("button", {
+                              type: "button",
+                              onClick: $event => (_ctx.deleteMemory(item.id)),
+                              class: "w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-50 transition flex items-center justify-center cursor-pointer",
+                              title: uiText("删除记忆"),
+                              "aria-label": uiText("删除记忆")
+                            }, [
+                              _createElementVNode("i", { class: "fa-solid fa-trash-can text-xs" })
+                            ], 8 /* PROPS */, ["onClick"])
+                          ])
                         ]),
-                        _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                          _createElementVNode("span", { class: "text-slate-600 font-medium font-mono text-[11px]" }, _toDisplayString(_ctx.formatTime(item.created_at)), 1 /* TEXT */),
-                          _createElementVNode("button", {
-                            onClick: $event => (_ctx.openEditMemoryModal(item)),
-                            class: "text-teal-600 hover:text-teal-800 text-xs px-2 py-0.5 rounded-lg hover:bg-teal-50 transition",
-                            title: uiText("修改记忆")
-                          }, [
-                            _createElementVNode("i", { class: "fa-solid fa-pen-to-square" })
-                          ], 8 /* PROPS */, ["onClick"]),
-                          _createElementVNode("button", {
-                            onClick: $event => (_ctx.deleteMemory(item.id)),
-                            class: "text-rose-500 hover:text-rose-700 text-xs px-2 py-0.5 rounded-lg hover:bg-rose-50 transition",
-                            title: uiText("删除记忆")
-                          }, [
-                            _createElementVNode("i", { class: "fa-solid fa-trash-can" })
-                          ], 8 /* PROPS */, ["onClick"])
+                        _createElementVNode("div", { class: "flex items-center justify-between gap-2 text-[11px] text-slate-500 font-mono bot-nowrap" }, [
+                          _createElementVNode("span", { class: "truncate" }, _toDisplayString(item.scope), 1 /* TEXT */),
+                          _createElementVNode("span", { class: "shrink-0" }, _toDisplayString(_ctx.formatTime(item.created_at)), 1 /* TEXT */)
                         ])
                       ]),
-                      _createElementVNode("div", { class: "text-sm text-slate-700 whitespace-pre-wrap leading-relaxed font-sans bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/70" }, _toDisplayString(item.text), 1 /* TEXT */)
+                      _createElementVNode("div", { class: "text-[13px] sm:text-sm text-slate-700 whitespace-pre-wrap leading-relaxed font-sans bg-slate-50/70 p-3 rounded-xl border border-slate-200/70" }, _toDisplayString(item.text), 1 /* TEXT */)
                     ]))
                   }), 128 /* KEYED_FRAGMENT */))
                 ])
@@ -1184,19 +1198,21 @@ export function renderBotViews(_ctx, _cache) {
                   ])
                 ]),
                 _createCommentVNode(" Pagination "),
-                _createElementVNode("div", { class: "p-3.5 bg-slate-50/70 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600" }, [
-                  _createElementVNode("span", null, uiText("共 ") + _toDisplayString(_ctx.browseTotal) + uiText(" 条记录 · 当前第 ") + _toDisplayString(_ctx.browsePage) + " / " + _toDisplayString(Math.ceil(_ctx.browseTotal / _ctx.browsePageSize) || 1) + uiText(" 页"), 1 /* TEXT */),
-                  _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+                _createElementVNode("div", { class: "p-3 bg-slate-50/70 border-t border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600 bot-nowrap" }, [
+                  _createElementVNode("span", { class: "font-mono truncate" }, _toDisplayString(_ctx.browsePage) + "/" + _toDisplayString(Math.ceil(_ctx.browseTotal / _ctx.browsePageSize) || 1) + uiText(" 页 · ") + _toDisplayString(_ctx.browseTotal) + uiText(" 条"), 1 /* TEXT */),
+                  _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap" }, [
                     _createElementVNode("button", {
+                      type: "button",
                       onClick: $event => (_ctx.fetchMemories(_ctx.browsePage - 1)),
                       disabled: _ctx.browsePage <= 1,
-                      class: "px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
-                    }, uiText(" 上一页 "), 8 /* PROPS */, ["onClick", "disabled"]),
+                      class: "px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    }, uiText("上一页"), 8 /* PROPS */, ["onClick", "disabled"]),
                     _createElementVNode("button", {
+                      type: "button",
                       onClick: $event => (_ctx.fetchMemories(_ctx.browsePage + 1)),
                       disabled: _ctx.browsePage >= Math.ceil(_ctx.browseTotal / _ctx.browsePageSize),
-                      class: "px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
-                    }, uiText(" 下一页 "), 8 /* PROPS */, ["onClick", "disabled"])
+                      class: "px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    }, uiText("下一页"), 8 /* PROPS */, ["onClick", "disabled"])
                   ])
                 ])
               ]))
@@ -1224,30 +1240,30 @@ export function renderBotViews(_ctx, _cache) {
                 ]),
                 _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText("统一管理内置原生工具与外部 MCP 协议服务，支持开关启停与在线试运行调试。"))
               ]),
-              _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 shrink-0" }, [
+              _createElementVNode("div", { class: "bot-tools-actions flex flex-wrap items-center gap-2 shrink-0" }, [
                 _createCommentVNode(" Sub-tab switcher "),
-                _createElementVNode("div", { class: "p-0.5 rounded-xl bg-slate-100 border border-slate-200/80 flex text-xs" }, [
+                _createElementVNode("div", { class: "bot-tools-subtabs p-0.5 rounded-xl bg-slate-100 border border-slate-200/80 flex text-xs" }, [
                   _createElementVNode("button", {
                     type: "button",
                     onClick: $event => (_ctx.toolsSubTab = 'mcp'),
-                    class: _normalizeClass(["px-3 py-1.5 rounded-lg transition cursor-pointer", _ctx.toolsSubTab === 'mcp' ? 'bg-white text-brand-700 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'])
+                    class: _normalizeClass(["px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap flex items-center justify-center", _ctx.toolsSubTab === 'mcp' ? 'bg-white text-brand-700 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'])
                   }, [
-                    _createElementVNode("i", { class: "fa-solid fa-network-wired mr-1" }),
-                    _createTextVNode(uiText("MCP 服务 (") + _toDisplayString(_ctx.mcpServers.length) + ") ", 1 /* TEXT */)
+                    _createElementVNode("i", { class: "fa-solid fa-network-wired mr-1 shrink-0" }),
+                    _createElementVNode("span", null, uiText("MCP 服务 (") + _toDisplayString(_ctx.mcpServers.length) + ")", 1 /* TEXT */)
                   ], 10 /* CLASS, PROPS */, ["onClick"]),
                   _createElementVNode("button", {
                     type: "button",
                     onClick: $event => (_ctx.toolsSubTab = 'native'),
-                    class: _normalizeClass(["px-3 py-1.5 rounded-lg transition cursor-pointer", _ctx.toolsSubTab === 'native' ? 'bg-white text-brand-700 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'])
+                    class: _normalizeClass(["px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap flex items-center justify-center", _ctx.toolsSubTab === 'native' ? 'bg-white text-brand-700 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'])
                   }, [
-                    _createElementVNode("i", { class: "fa-solid fa-cube mr-1" }),
-                    _createTextVNode(uiText("内置工具 (") + _toDisplayString(_ctx.nativeTools.length) + ") ", 1 /* TEXT */)
+                    _createElementVNode("i", { class: "fa-solid fa-cube mr-1 shrink-0" }),
+                    _createElementVNode("span", null, uiText("内置工具 (") + _toDisplayString(_ctx.nativeTools.length) + ")", 1 /* TEXT */)
                   ], 10 /* CLASS, PROPS */, ["onClick"])
                 ]),
                 _createElementVNode("button", {
                   type: "button",
                   onClick: $event => (_ctx.openToolTestModal()),
-                  class: "h-9 text-xs px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition flex items-center space-x-1.5 cursor-pointer"
+                  class: "h-9 text-xs px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
                 }, [
                   _createElementVNode("i", { class: "fa-solid fa-play text-brand-600 text-[10px]" }),
                   _createElementVNode("span", null, uiText("在线调试"))
@@ -1255,7 +1271,7 @@ export function renderBotViews(_ctx, _cache) {
                 _createElementVNode("button", {
                   type: "button",
                   onClick: $event => (_ctx.openMcpServerModal(null)),
-                  class: "h-9 text-xs px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-xs transition flex items-center space-x-1.5 cursor-pointer"
+                  class: "h-9 text-xs px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-xs transition flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
                 }, [
                   _createElementVNode("i", { class: "fa-solid fa-plus" }),
                   _createElementVNode("span", null, uiText("新增 MCP 服务"))
@@ -1277,25 +1293,25 @@ export function renderBotViews(_ctx, _cache) {
                     }, [
                       _createElementVNode("div", null, [
                         _createCommentVNode(" Top bar "),
-                        _createElementVNode("div", { class: "flex items-start justify-between" }, [
-                          _createElementVNode("div", { class: "space-y-1" }, [
-                            _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                              _createElementVNode("h4", { class: "text-base font-bold text-slate-800" }, _toDisplayString(s.name), 1 /* TEXT */),
+                        _createElementVNode("div", { class: "bot-mcp-top flex items-start justify-between gap-3" }, [
+                          _createElementVNode("div", { class: "min-w-0 flex-1 space-y-1.5" }, [
+                            _createElementVNode("h4", { class: "text-sm sm:text-base font-bold text-slate-800 leading-snug break-words" }, _toDisplayString(s.name), 1 /* TEXT */),
+                            _createElementVNode("div", { class: "flex flex-wrap items-center gap-2" }, [
                               _createElementVNode("span", {
-                                class: _normalizeClass(["text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-bold", s.type === 'stdio' ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'])
-                              }, _toDisplayString(s.type), 3 /* TEXT, CLASS */)
-                            ]),
-                            _createElementVNode("p", { class: "text-xs font-mono text-slate-600 font-medium" }, "ID: " + _toDisplayString(s.id), 1 /* TEXT */)
+                                class: _normalizeClass(["text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-bold shrink-0", s.type === 'stdio' ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'])
+                              }, _toDisplayString(s.type), 3 /* TEXT, CLASS */),
+                              _createElementVNode("p", { class: "text-xs font-mono text-slate-600 font-medium truncate" }, "ID: " + _toDisplayString(s.id), 1 /* TEXT */)
+                            ])
                           ]),
                           _createCommentVNode(" Switch Toggle "),
-                          _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+                          _createElementVNode("div", { class: "flex items-center space-x-2 shrink-0 pt-0.5" }, [
                             _createElementVNode("span", {
-                              class: _normalizeClass(["w-2 h-2 rounded-full", s.connected && s.enabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'])
+                              class: _normalizeClass(["w-2 h-2 rounded-full shrink-0", s.connected && s.enabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'])
                             }, null, 2 /* CLASS */),
                             _createElementVNode("button", {
                               onClick: $event => (_ctx.toggleMcpServer(s)),
                               disabled: _ctx.togglingMcpId === s.id,
-                              class: _normalizeClass(["w-12 h-6 rounded-full transition-colors relative p-0.5", [s.enabled ? 'bg-teal-600' : 'bg-slate-200', _ctx.togglingMcpId === s.id ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer']])
+                              class: _normalizeClass(["w-12 h-6 rounded-full transition-colors relative p-0.5 shrink-0", [s.enabled ? 'bg-teal-600' : 'bg-slate-200', _ctx.togglingMcpId === s.id ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer']])
                             }, [
                               _createElementVNode("div", {
                                 class: _normalizeClass(["w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform flex items-center justify-center", s.enabled ? 'translate-x-6' : 'translate-x-0'])
@@ -1412,17 +1428,17 @@ export function renderBotViews(_ctx, _cache) {
                       class: "p-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3 hover:shadow-md transition"
                     }, [
                       _createElementVNode("div", null, [
-                        _createElementVNode("div", { class: "flex items-start justify-between" }, [
-                          _createElementVNode("div", { class: "space-y-1" }, [
-                            _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                              _createElementVNode("h4", { class: "text-sm font-bold text-slate-800 font-mono" }, _toDisplayString(t.name), 1 /* TEXT */)
+                        _createElementVNode("div", { class: "flex items-start justify-between gap-3" }, [
+                          _createElementVNode("div", { class: "min-w-0 flex-1 space-y-1.5" }, [
+                            _createElementVNode("div", { class: "flex items-center space-x-2 min-w-0" }, [
+                              _createElementVNode("h4", { class: "text-sm font-bold text-slate-800 font-mono leading-snug break-all sm:break-words" }, _toDisplayString(t.name), 1 /* TEXT */)
                             ]),
-                            _createElementVNode("span", { class: "text-[10px] px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium" }, _toDisplayString(t.category), 1 /* TEXT */)
+                            _createElementVNode("span", { class: "inline-block text-[10px] px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium" }, _toDisplayString(t.category), 1 /* TEXT */)
                           ]),
                           _createCommentVNode(" Switch Toggle "),
                           _createElementVNode("button", {
                             onClick: $event => (_ctx.toggleNativeTool(t)),
-                            class: _normalizeClass(["w-11 h-5 rounded-full transition-colors relative p-0.5", t.enabled ? 'bg-teal-600' : 'bg-slate-200'])
+                            class: _normalizeClass(["w-11 h-5 rounded-full transition-colors relative p-0.5 shrink-0 mt-0.5 cursor-pointer", t.enabled ? 'bg-teal-600' : 'bg-slate-200'])
                           }, [
                             _createElementVNode("div", {
                               class: _normalizeClass(["w-4 h-4 rounded-full bg-white shadow-xs transition-transform transform", t.enabled ? 'translate-x-6' : 'translate-x-0'])
@@ -1701,40 +1717,43 @@ export function renderBotViews(_ctx, _cache) {
         }, [
           _createCommentVNode(" 1. 顶部概览与 4 项核心指标 "),
           _createElementVNode("div", { class: "space-y-5" }, [
-            _createElementVNode("div", { class: "glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4" }, [
-              _createElementVNode("div", { class: "min-w-0" }, [
-                _createElementVNode("div", { class: "flex flex-wrap items-center gap-2" }, [
-                  _createElementVNode("h2", { class: "text-base font-semibold text-slate-900 flex items-center gap-2" }, [
-                    _createElementVNode("i", { class: "fa-solid fa-comments-dollar text-brand-600" }),
-                    _createElementVNode("span", null, uiText("会话治理与 Token 消耗"))
+            _createElementVNode("div", { class: "glass-card rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-2 bot-nowrap" }, [
+              _createElementVNode("div", { class: "min-w-0 flex-1" }, [
+                _createElementVNode("div", { class: "flex items-center gap-2 min-w-0" }, [
+                  _createElementVNode("h2", { class: "text-base font-semibold text-slate-900 flex items-center gap-2 truncate" }, [
+                    _createElementVNode("i", { class: "fa-solid fa-comments-dollar text-brand-600 shrink-0" }),
+                    _createElementVNode("span", { class: "truncate" }, uiText("会话与 Token"))
                   ]),
-                  _createElementVNode("span", { class: "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700" }, [
+                  _createElementVNode("span", { class: "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 bot-mobile-hide shrink-0" }, [
                     _createElementVNode("span", { class: "w-1.5 h-1.5 rounded-full bg-emerald-500" }),
-                    _createTextVNode(uiText(" 已开启状态持久化 "))
+                    _createTextVNode(uiText(" 持久化 "))
                   ])
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText(" 统一管理各群聊与私聊的短期对话记忆、上下文归档交接，以及模型 Token 与缓存节省明细。 "))
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, uiText(" 统一管理各群聊与私聊的短期对话记忆、上下文归档交接，以及模型 Token 与缓存节省明细。 "))
               ]),
-              _createElementVNode("div", { class: "flex items-center gap-2 shrink-0" }, [
+              _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap" }, [
                 _createElementVNode("button", {
                   type: "button",
                   onClick: $event => {_ctx.fetchSessionsAndMetrics(); _ctx.fetchTraces()},
                   disabled: _ctx.sessionMetricsData.loading,
-                  class: "h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer"
+                  title: uiText("刷新数据"),
+                  "aria-label": uiText("刷新数据"),
+                  class: "h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer bot-mobile-hide"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-arrows-rotate text-[11px]", { 'fa-spin': _ctx.sessionMetricsData.loading }])
                   }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, uiText("刷新数据"))
+                  _createElementVNode("span", null, uiText("刷新"))
                 ], 8 /* PROPS */, ["onClick", "disabled"]),
                 _createElementVNode("button", {
                   type: "button",
                   onClick: _ctx.resetMetrics,
-                  title: uiText("仅清零 Token 与缓存统计数字，不影响会话和记忆"),
-                  class: "h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer"
+                  title: uiText("清零统计"),
+                  "aria-label": uiText("清零统计"),
+                  class: "h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer"
                 }, [
                   _createElementVNode("i", { class: "fa-solid fa-rotate-left text-[11px]" }),
-                  _createElementVNode("span", null, uiText("清零统计"))
+                  _createElementVNode("span", null, uiText("清零"))
                 ], 8 /* PROPS */, ["onClick"])
               ])
             ]),
@@ -1772,9 +1791,9 @@ export function renderBotViews(_ctx, _cache) {
                     _createElementVNode("i", { class: "fa-solid fa-bolt text-sm" })
                   ])
                 ]),
-                _createElementVNode("div", { class: "flex items-baseline gap-2 tabular-nums my-1" }, [
-                  _createElementVNode("span", { class: "text-2xl font-bold font-mono text-slate-900" }, _toDisplayString(((_ctx.sessionMetricsData.metrics.llm.prompt_cache_hit_ratio || 0) * 100).toFixed(1)) + "% ", 1 /* TEXT */),
-                  _createElementVNode("span", { class: "text-[11px] text-emerald-700 font-medium" }, uiText("KV-Cache 省流"))
+                _createElementVNode("div", { class: "flex items-baseline gap-2 tabular-nums my-1 bot-nowrap" }, [
+                  _createElementVNode("span", { class: "text-2xl font-bold font-mono text-slate-900" }, _toDisplayString(((_ctx.sessionMetricsData.metrics.llm.prompt_cache_hit_ratio || 0) * 100).toFixed(1)) + "%", 1 /* TEXT */),
+                  _createElementVNode("span", { class: "text-[11px] text-emerald-700 font-medium bot-mobile-hide" }, uiText("KV-Cache 省流"))
                 ]),
                 _createElementVNode("div", { class: "mt-2 space-y-1.5" }, [
                   _createElementVNode("div", { class: "w-full bg-slate-100 rounded-full h-1.5 overflow-hidden" }, [
@@ -1793,9 +1812,9 @@ export function renderBotViews(_ctx, _cache) {
                     _createElementVNode("i", { class: "fa-solid fa-network-wired text-sm" })
                   ])
                 ]),
-                _createElementVNode("div", { class: "flex items-baseline gap-2 tabular-nums my-1" }, [
-                  _createElementVNode("span", { class: "text-2xl font-bold font-mono text-slate-900" }, _toDisplayString(((_ctx.sessionMetricsData.metrics.embedding.cache_hit_ratio || 0) * 100).toFixed(1)) + "% ", 1 /* TEXT */),
-                  _createElementVNode("span", { class: "text-[11px] text-brand-600 font-medium" }, uiText("向量复用加速"))
+                _createElementVNode("div", { class: "flex items-baseline gap-2 tabular-nums my-1 bot-nowrap" }, [
+                  _createElementVNode("span", { class: "text-2xl font-bold font-mono text-slate-900" }, _toDisplayString(((_ctx.sessionMetricsData.metrics.embedding.cache_hit_ratio || 0) * 100).toFixed(1)) + "%", 1 /* TEXT */),
+                  _createElementVNode("span", { class: "text-[11px] text-brand-600 font-medium bot-mobile-hide" }, uiText("向量复用加速"))
                 ]),
                 _createElementVNode("div", { class: "mt-2 space-y-1.5" }, [
                   _createElementVNode("div", { class: "w-full bg-slate-100 rounded-full h-1.5 overflow-hidden" }, [
@@ -1840,11 +1859,11 @@ export function renderBotViews(_ctx, _cache) {
                 ]),
                 _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, uiText("点击任意会话行可查看并剔除单条对话轮次；右侧支持仅重置短程上下文，或彻底清理会话及 PostgreSQL 长期记忆。"))
               ]),
-              _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 shrink-0" }, [
+              _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0" }, [
                 _createCommentVNode(" 共用群聊上下文滑动开关 "),
                 _createElementVNode("label", {
                   title: _ctx.contextConfigForm.shared_group_context ? uiText("当前：所有群聊共用一个上下文窗口（点击切换为各群独立）") : uiText("当前：各群聊独立上下文窗口（点击切换为所有群聊共用）"),
-                  class: "inline-flex items-center gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 transition cursor-pointer select-none"
+                  class: "inline-flex items-center justify-between sm:justify-start gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 transition cursor-pointer select-none bot-nowrap"
                 }, [
                   _createElementVNode("span", { class: "text-xs font-medium text-slate-600" }, uiText("共用群聊上下文")),
                   _createElementVNode("button", {
@@ -1853,7 +1872,7 @@ export function renderBotViews(_ctx, _cache) {
                     disabled: _ctx.contextConfigSaving,
                     role: "switch",
                     "aria-checked": _ctx.contextConfigForm.shared_group_context,
-                    class: _normalizeClass(["relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50", _ctx.contextConfigForm.shared_group_context ? 'bg-brand-600' : 'bg-slate-300'])
+                    class: _normalizeClass(["relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0", _ctx.contextConfigForm.shared_group_context ? 'bg-brand-600' : 'bg-slate-300'])
                   }, [
                     _createElementVNode("span", {
                       class: _normalizeClass(["inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200", _ctx.contextConfigForm.shared_group_context ? 'translate-x-4' : 'translate-x-0.5'])
@@ -1861,26 +1880,26 @@ export function renderBotViews(_ctx, _cache) {
                   ], 10 /* CLASS, PROPS */, ["onClick", "disabled", "aria-checked"])
                 ], 8 /* PROPS */, ["title"]),
                 _createElementVNode("span", { class: "hidden sm:inline-block w-px h-4 bg-slate-200 mx-0.5" }),
-                _createElementVNode("div", { class: "inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 gap-0.5 shadow-2xs" }, [
+                _createElementVNode("div", { class: "grid grid-cols-2 sm:inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 gap-0.5 shadow-2xs bot-nowrap" }, [
                   _createElementVNode("button", {
                     type: "button",
                     onClick: _ctx.triggerSharedContextHandoff,
                     disabled: _ctx.contextHandoffRunning || _ctx.tracesData.context_window.turn_count === 0,
                     title: uiText("让 AI 总结交接文档后释放当前共享上下文"),
-                    class: "h-7 px-2.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 text-brand-700 hover:bg-brand-50 disabled:text-slate-400 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
+                    class: "h-7 px-2.5 rounded-md text-xs font-medium transition flex items-center justify-center gap-1.5 text-brand-700 hover:bg-brand-50 disabled:text-slate-400 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
                   }, [
                     _createElementVNode("i", {
                       class: _normalizeClass(["fa-solid fa-file-export text-[11px]", { 'fa-spin': _ctx.contextHandoffRunning }])
                     }, null, 2 /* CLASS */),
                     _createElementVNode("span", null, _toDisplayString(_ctx.contextHandoffRunning ? uiText("归档中...") : uiText("记录交接")), 1 /* TEXT */)
                   ], 8 /* PROPS */, ["onClick", "disabled"]),
-                  _createElementVNode("span", { class: "w-px h-3.5 bg-slate-200" }),
+                  _createElementVNode("span", { class: "hidden sm:inline-block w-px h-3.5 bg-slate-200" }),
                   _createElementVNode("button", {
                     type: "button",
                     onClick: $event => (_ctx.clearSessionContext(_ctx.tracesData.context_window.scope || 'group_shared')),
                     disabled: _ctx.tracesData.context_window.turn_count === 0,
                     title: uiText("仅清空当前共享短程上下文，不影响 PostgreSQL 长期记忆"),
-                    class: "h-7 px-2.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 text-amber-700 hover:bg-amber-50 disabled:text-slate-400 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
+                    class: "h-7 px-2.5 rounded-md text-xs font-medium transition flex items-center justify-center gap-1.5 text-amber-700 hover:bg-amber-50 disabled:text-slate-400 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
                   }, [
                     _createElementVNode("i", { class: "fa-solid fa-rotate-left text-[11px]" }),
                     _createElementVNode("span", null, uiText("清空上下文"))
@@ -2122,15 +2141,15 @@ export function renderBotViews(_ctx, _cache) {
                 _createElementVNode("button", {
                   type: "button",
                   onClick: $event => (_ctx.showModelBreakdown = !_ctx.showModelBreakdown),
-                  class: "w-full px-6 py-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition cursor-pointer text-left"
+                  class: "w-full px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-2 hover:bg-slate-50/70 transition cursor-pointer text-left bot-nowrap"
                 }, [
-                  _createElementVNode("div", { class: "flex items-center gap-2.5 min-w-0" }, [
-                    _createElementVNode("i", { class: "fa-solid fa-server text-brand-600 text-sm" }),
-                    _createElementVNode("span", { class: "text-sm font-semibold text-slate-800" }, uiText("各模型 Token 与缓存细分统计")),
-                    _createElementVNode("span", { class: "px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium tabular-nums" }, _toDisplayString(Object.keys(_ctx.sessionMetricsData.metrics.llm.by_model || {}).length) + uiText(" 个模型 "), 1 /* TEXT */)
+                  _createElementVNode("div", { class: "flex items-center gap-2 min-w-0 flex-1 bot-nowrap" }, [
+                    _createElementVNode("i", { class: "fa-solid fa-server text-brand-600 text-sm shrink-0" }),
+                    _createElementVNode("span", { class: "text-sm font-semibold text-slate-800 truncate" }, uiText("各模型消耗明细")),
+                    _createElementVNode("span", { class: "px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium tabular-nums shrink-0" }, _toDisplayString(Object.keys(_ctx.sessionMetricsData.metrics.llm.by_model || {}).length), 1 /* TEXT */)
                   ]),
-                  _createElementVNode("div", { class: "flex items-center gap-2 text-xs text-slate-500 shrink-0" }, [
-                    _createElementVNode("span", null, _toDisplayString(_ctx.showModelBreakdown ? uiText("收起明细") : uiText("展开查看明细")), 1 /* TEXT */),
+                  _createElementVNode("div", { class: "flex items-center gap-1.5 text-xs text-slate-500 shrink-0 bot-nowrap" }, [
+                    _createElementVNode("span", { class: "bot-mobile-hide" }, _toDisplayString(_ctx.showModelBreakdown ? uiText("收起") : uiText("展开")), 1 /* TEXT */),
                     _createElementVNode("i", {
                       class: _normalizeClass(["fa-solid fa-chevron-down text-[11px] transition-transform duration-200", { 'rotate-180 text-brand-600': _ctx.showModelBreakdown }])
                     }, null, 2 /* CLASS */)
@@ -2218,24 +2237,24 @@ export function renderBotViews(_ctx, _cache) {
                       ]))
                     : _createCommentVNode("v-if", true)
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, [
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1 bot-mobile-hide" }, [
                   _createTextVNode(uiText(" 日常闲聊继续走原生极速链路；当群聊或私聊涉及复杂代码分析、脚本排查、文件处理时，Bot 会自动委托给沙箱内的 ")),
                   _createElementVNode("code", { class: "px-1 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]" }, "dsh"),
                   _createTextVNode(uiText(" 引擎完成并返回摘要。 "))
                 ])
               ]),
-              _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 shrink-0" }, [
+              _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap w-full sm:w-auto" }, [
                 _createElementVNode("label", {
-                  class: "inline-flex items-center gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 transition cursor-pointer select-none",
+                  class: "inline-flex items-center justify-between sm:justify-start gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 transition cursor-pointer select-none flex-1 sm:flex-none bot-nowrap",
                   title: uiText("控制对话机器人是否允许主动调用 DeepSeek Harness 工具")
                 }, [
-                  _createElementVNode("span", { class: "text-xs font-medium text-slate-600" }, uiText("允许 AI 委托")),
+                  _createElementVNode("span", { class: "text-xs font-medium text-slate-600 truncate" }, uiText("允许委托")),
                   _createElementVNode("button", {
                     type: "button",
                     onClick: _ctx.toggleDshTool,
                     role: "switch",
                     "aria-checked": _ctx.dshStatus.tool_enabled,
-                    class: _normalizeClass(["relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer", _ctx.dshStatus.tool_enabled ? 'bg-brand-600' : 'bg-slate-300'])
+                    class: _normalizeClass(["relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer shrink-0", _ctx.dshStatus.tool_enabled ? 'bg-brand-600' : 'bg-slate-300'])
                   }, [
                     _createElementVNode("span", {
                       class: _normalizeClass(["inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200", _ctx.dshStatus.tool_enabled ? 'translate-x-4' : 'translate-x-0.5'])
@@ -2246,18 +2265,19 @@ export function renderBotViews(_ctx, _cache) {
                   type: "button",
                   onClick: _ctx.checkDshConfig,
                   disabled: _ctx.dshChecking,
-                  class: "h-8 px-3 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  class: "h-8 px-2.5 sm:px-3 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-shield-check text-[11px]", { 'fa-spin': _ctx.dshChecking }])
                   }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, _toDisplayString(_ctx.dshChecking ? uiText("自检中...") : uiText("运行时自检")), 1 /* TEXT */)
+                  _createElementVNode("span", null, _toDisplayString(_ctx.dshChecking ? uiText("自检中...") : uiText("自检")), 1 /* TEXT */)
                 ], 8 /* PROPS */, ["onClick", "disabled"]),
                 _createElementVNode("button", {
                   type: "button",
                   onClick: _ctx.fetchDshStatus,
                   title: uiText("刷新引擎状态"),
-                  class: "w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer"
+                  "aria-label": uiText("刷新引擎状态"),
+                  class: "w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-arrows-rotate text-xs", { 'fa-spin': _ctx.dshLoading }])
@@ -2398,71 +2418,21 @@ export function renderBotViews(_ctx, _cache) {
                 ], 2 /* CLASS */))
               : _createCommentVNode("v-if", true)
           ]),
-          _createCommentVNode(" 2. 运维主区：手动测试委托 + 实时运行中队列 "),
-          _createElementVNode("div", { class: "grid grid-cols-1 lg:grid-cols-3 gap-5" }, [
-            _createElementVNode("div", { class: "glass-card rounded-2xl p-5 space-y-3.5 lg:col-span-2" }, [
-              _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-2" }, [
-                _createElementVNode("h4", { class: "text-sm font-semibold text-slate-800 flex items-center gap-2" }, [
-                  _createElementVNode("i", { class: "fa-solid fa-play text-brand-600 text-xs" }),
-                  _createElementVNode("span", null, uiText("在线测试委托"))
-                ]),
-                _createElementVNode("span", { class: "text-[11px] text-slate-400" }, uiText("在沙箱工作区独立执行，不会污染群聊上下文"))
-              ]),
-              _withDirectives(_createElementVNode("textarea", {
-                "onUpdate:modelValue": $event => ((_ctx.dshManualTask) = $event),
-                rows: "3",
-                placeholder: uiText("输入希望 DeepSeek Harness 执行的任务，例如：检查 workspace 目录下的文件结构并给出简短汇总"),
-                class: "w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed focus:bg-white focus:outline-none soft-focus"
-              }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
-                [_vModelText, _ctx.dshManualTask]
-              ]),
-              _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-3" }, [
-                _createElementVNode("div", { class: "flex items-center gap-2 text-xs text-slate-500" }, [
-                  _createElementVNode("span", null, uiText("运行模式：")),
-                  _withDirectives(_createElementVNode("input", {
-                    "onUpdate:modelValue": $event => ((_ctx.dshManualProfile) = $event),
-                    type: "text",
-                    title: uiText("dsh --profile 参数，默认 headless"),
-                    class: "w-28 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono text-xs text-slate-700 focus:outline-none soft-focus"
-                  }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
-                    [_vModelText, _ctx.dshManualProfile]
-                  ])
-                ]),
-                _createElementVNode("button", {
-                  type: "button",
-                  onClick: _ctx.runDshManualTask,
-                  disabled: _ctx.dshRunningManual || !_ctx.dshManualTask.trim(),
-                  class: "h-8 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+          _createCommentVNode(" 2. 运维主区：可折叠在线测试委托 + 运行中队列（空闲时自动收起） "),
+          _createElementVNode("div", { class: "space-y-3" }, [
+            (_ctx.dshStatus.running_tasks && _ctx.dshStatus.running_tasks.length > 0)
+              ? (_openBlock(), _createElementBlock("div", {
+                  key: 0,
+                  class: "glass-card rounded-2xl p-4 space-y-2.5 border-brand-200"
                 }, [
-                  _createElementVNode("i", {
-                    class: _normalizeClass(["fa-solid text-[10px]", _ctx.dshRunningManual ? 'fa-circle-notch fa-spin' : 'fa-play'])
-                  }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, _toDisplayString(_ctx.dshRunningManual ? uiText("执行中...") : uiText("下发测试任务")), 1 /* TEXT */)
-                ], 8 /* PROPS */, ["onClick", "disabled"])
-              ])
-            ]),
-            _createElementVNode("div", { class: "glass-card rounded-2xl p-5 flex flex-col justify-between space-y-3" }, [
-              _createElementVNode("div", { class: "flex items-center justify-between" }, [
-                _createElementVNode("h4", { class: "text-sm font-semibold text-slate-800 flex items-center gap-2" }, [
-                  _createElementVNode("i", { class: "fa-solid fa-bolt text-amber-500 text-xs" }),
-                  _createElementVNode("span", null, uiText("正在执行"))
-                ]),
-                _createElementVNode("span", {
-                  class: _normalizeClass(["px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums", _ctx.dshStatus.running_count > 0 ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-500'])
-                }, _toDisplayString(_ctx.dshStatus.running_count) + uiText(" 项 "), 3 /* TEXT, CLASS */)
-              ]),
-              (!_ctx.dshStatus.running_tasks || _ctx.dshStatus.running_tasks.length === 0)
-                ? (_openBlock(), _createElementBlock("div", {
-                    key: 0,
-                    class: "flex-1 flex flex-col items-center justify-center py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl bg-slate-50/50"
-                  }, [
-                    _createElementVNode("i", { class: "fa-solid fa-inbox text-lg text-slate-300 mb-1.5" }),
-                    _createElementVNode("span", null, uiText("当前空闲，无进行中任务"))
-                  ]))
-                : (_openBlock(), _createElementBlock("div", {
-                    key: 1,
-                    class: "space-y-2 overflow-y-auto max-h-40"
-                  }, [
+                  _createElementVNode("div", { class: "flex items-center justify-between" }, [
+                    _createElementVNode("h4", { class: "text-sm font-semibold text-slate-800 flex items-center gap-1.5" }, [
+                      _createElementVNode("i", { class: "fa-solid fa-bolt text-amber-500 text-xs" }),
+                      _createElementVNode("span", null, uiText("正在执行"))
+                    ]),
+                    _createElementVNode("span", { class: "px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-brand-50 text-brand-700" }, _toDisplayString(_ctx.dshStatus.running_count) + uiText(" 项"), 1 /* TEXT */)
+                  ]),
+                  _createElementVNode("div", { class: "space-y-2 max-h-40 overflow-y-auto" }, [
                     (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.dshStatus.running_tasks, (rt) => {
                       return (_openBlock(), _createElementBlock("div", {
                         key: rt.run_id,
@@ -2475,7 +2445,51 @@ export function renderBotViews(_ctx, _cache) {
                         _createElementVNode("p", { class: "text-xs text-slate-700 line-clamp-2" }, _toDisplayString(rt.task), 1 /* TEXT */)
                       ]))
                     }), 128 /* KEYED_FRAGMENT */))
-                  ]))
+                  ])
+                ]))
+              : _createCommentVNode("v-if", true),
+            _createElementVNode("details", { class: "glass-card rounded-2xl p-4" }, [
+              _createElementVNode("summary", { class: "flex items-center justify-between gap-2 cursor-pointer select-none bot-nowrap" }, [
+                _createElementVNode("h4", { class: "text-sm font-semibold text-slate-800 flex items-center gap-2" }, [
+                  _createElementVNode("i", { class: "fa-solid fa-play text-brand-600 text-xs" }),
+                  _createElementVNode("span", null, uiText("在线测试委托"))
+                ]),
+                _createElementVNode("span", { class: "text-xs text-brand-600 font-medium shrink-0" }, uiText("展开 / 收起"))
+              ]),
+              _createElementVNode("div", { class: "mt-3 space-y-3" }, [
+                _withDirectives(_createElementVNode("textarea", {
+                  "onUpdate:modelValue": $event => ((_ctx.dshManualTask) = $event),
+                  rows: "3",
+                  placeholder: uiText("输入希望 DeepSeek Harness 执行的任务，例如：检查 workspace 目录下的文件结构并给出简短汇总"),
+                  class: "w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed focus:bg-white focus:outline-none soft-focus"
+                }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
+                  [_vModelText, _ctx.dshManualTask]
+                ]),
+                _createElementVNode("div", { class: "flex items-center justify-between gap-2 bot-nowrap" }, [
+                  _createElementVNode("div", { class: "flex items-center gap-1.5 text-xs text-slate-500 min-w-0" }, [
+                    _createElementVNode("span", { class: "shrink-0" }, uiText("模式")),
+                    _withDirectives(_createElementVNode("input", {
+                      "onUpdate:modelValue": $event => ((_ctx.dshManualProfile) = $event),
+                      type: "text",
+                      title: uiText("dsh --profile 参数，默认 headless"),
+                      class: "w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono text-xs text-slate-700 focus:outline-none soft-focus"
+                    }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
+                      [_vModelText, _ctx.dshManualProfile]
+                    ])
+                  ]),
+                  _createElementVNode("button", {
+                    type: "button",
+                    onClick: _ctx.runDshManualTask,
+                    disabled: _ctx.dshRunningManual || !_ctx.dshManualTask.trim(),
+                    class: "h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shadow-xs shrink-0"
+                  }, [
+                    _createElementVNode("i", {
+                      class: _normalizeClass(["fa-solid text-[10px]", _ctx.dshRunningManual ? 'fa-circle-notch fa-spin' : 'fa-play'])
+                    }, null, 2 /* CLASS */),
+                    _createElementVNode("span", null, _toDisplayString(_ctx.dshRunningManual ? uiText("执行中...") : uiText("下发测试")), 1 /* TEXT */)
+                  ], 8 /* PROPS */, ["onClick", "disabled"])
+                ])
+              ])
             ])
           ]),
           _createCommentVNode(" 3. 最近委托执行历史 "),
@@ -2606,14 +2620,14 @@ export function renderBotViews(_ctx, _cache) {
                   ])
                 ])
               ]),
-              _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 shrink-0" }, [
+              _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap w-full sm:w-auto" }, [
                 _createElementVNode("button", {
                   type: "button",
                   onClick: $event => (_ctx.showTraceContextConfig = !_ctx.showTraceContextConfig),
-                  class: _normalizeClass(["h-8 px-3 rounded-lg border text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer", _ctx.showTraceContextConfig ? 'bg-brand-50 text-brand-700 border-brand-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'])
+                  class: _normalizeClass(["h-8 px-2.5 rounded-lg border text-xs font-medium transition inline-flex items-center justify-center gap-1 cursor-pointer flex-1 sm:flex-none", _ctx.showTraceContextConfig ? 'bg-brand-50 text-brand-700 border-brand-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'])
                 }, [
                   _createElementVNode("i", { class: "fa-solid fa-sliders text-[11px]" }),
-                  _createElementVNode("span", null, uiText("策略设置")),
+                  _createElementVNode("span", null, uiText("策略")),
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-chevron-down text-[9px] transition-transform duration-200", { 'rotate-180': _ctx.showTraceContextConfig }])
                   }, null, 2 /* CLASS */)
@@ -2622,18 +2636,19 @@ export function renderBotViews(_ctx, _cache) {
                   type: "button",
                   onClick: _ctx.triggerSharedContextHandoff,
                   disabled: _ctx.contextHandoffRunning || _ctx.tracesData.context_window.turn_count === 0,
-                  class: "h-8 px-3 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  class: "h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition inline-flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex-1 sm:flex-none"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-file-export text-[11px]", { 'fa-spin': _ctx.contextHandoffRunning }])
                   }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, _toDisplayString(_ctx.contextHandoffRunning ? uiText("交接中...") : uiText("立即交接清理")), 1 /* TEXT */)
+                  _createElementVNode("span", null, _toDisplayString(_ctx.contextHandoffRunning ? uiText("交接中...") : uiText("立即交接")), 1 /* TEXT */)
                 ], 8 /* PROPS */, ["onClick", "disabled"]),
                 _createElementVNode("button", {
                   type: "button",
                   onClick: _ctx.fetchTraces,
                   title: uiText("刷新调用链与水位"),
-                  class: "w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer"
+                  "aria-label": uiText("刷新调用链与水位"),
+                  class: "w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-arrows-rotate text-xs", { 'fa-spin': _ctx.tracesData.loading }])
@@ -2668,24 +2683,24 @@ export function renderBotViews(_ctx, _cache) {
             (_ctx.showTraceContextConfig)
               ? (_openBlock(), _createElementBlock("div", {
                   key: 0,
-                  class: "pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs"
+                  class: "pt-3 border-t border-slate-100 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 text-xs"
                 }, [
-                  _createElementVNode("label", { class: "inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none" }, [
-                    _createElementVNode("span", { class: "font-medium text-slate-700" }, uiText("所有群聊共用上下文")),
+                  _createElementVNode("label", { class: "col-span-2 sm:col-span-1 inline-flex items-center justify-between sm:justify-start gap-2 h-8 px-3 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none bot-nowrap" }, [
+                    _createElementVNode("span", { class: "font-medium text-slate-700" }, uiText("全群共用上下文")),
                     _createElementVNode("button", {
                       type: "button",
                       onClick: $event => {_ctx.contextConfigForm.shared_group_context = !_ctx.contextConfigForm.shared_group_context; _ctx.contextConfigDirty = true},
                       role: "switch",
                       "aria-checked": _ctx.contextConfigForm.shared_group_context,
-                      class: _normalizeClass(["relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer", _ctx.contextConfigForm.shared_group_context ? 'bg-brand-600' : 'bg-slate-300'])
+                      class: _normalizeClass(["relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer shrink-0", _ctx.contextConfigForm.shared_group_context ? 'bg-brand-600' : 'bg-slate-300'])
                     }, [
                       _createElementVNode("span", {
                         class: _normalizeClass(["inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200", _ctx.contextConfigForm.shared_group_context ? 'translate-x-4' : 'translate-x-0.5'])
                       }, null, 2 /* CLASS */)
                     ], 10 /* CLASS, PROPS */, ["onClick", "aria-checked"])
                   ]),
-                  _createElementVNode("div", { class: "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200" }, [
-                    _createElementVNode("span", { class: "text-slate-500" }, uiText("最大窗口")),
+                  _createElementVNode("div", { class: "inline-flex items-center justify-between gap-1.5 h-8 px-2.5 rounded-lg bg-white border border-slate-200 bot-nowrap" }, [
+                    _createElementVNode("span", { class: "text-slate-500 shrink-0" }, uiText("窗口")),
                     _withDirectives(_createElementVNode("input", {
                       type: "number",
                       min: "2048",
@@ -2693,7 +2708,7 @@ export function renderBotViews(_ctx, _cache) {
                       step: "1024",
                       "onUpdate:modelValue": $event => ((_ctx.contextConfigForm.max_context_tokens) = $event),
                       onInput: $event => (_ctx.contextConfigDirty = true),
-                      class: "w-24 px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 focus:outline-none focus:border-brand-500"
+                      class: "w-20 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 focus:outline-none focus:border-brand-500"
                     }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onInput"]), [
                       [
                         _vModelText,
@@ -2701,11 +2716,10 @@ export function renderBotViews(_ctx, _cache) {
                         void 0,
                         { number: true }
                       ]
-                    ]),
-                    _createElementVNode("span", { class: "text-slate-400" }, "tokens")
+                    ])
                   ]),
-                  _createElementVNode("div", { class: "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200" }, [
-                    _createElementVNode("span", { class: "text-slate-500" }, uiText("自动交接阈值")),
+                  _createElementVNode("div", { class: "inline-flex items-center justify-between gap-1.5 h-8 px-2.5 rounded-lg bg-white border border-slate-200 bot-nowrap" }, [
+                    _createElementVNode("span", { class: "text-slate-500 shrink-0" }, uiText("阈值%")),
                     _withDirectives(_createElementVNode("input", {
                       type: "number",
                       min: "20",
@@ -2713,7 +2727,7 @@ export function renderBotViews(_ctx, _cache) {
                       step: "5",
                       "onUpdate:modelValue": $event => ((_ctx.contextConfigForm.auto_handoff_pct) = $event),
                       onInput: $event => (_ctx.contextConfigDirty = true),
-                      class: "w-16 px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 focus:outline-none focus:border-brand-500"
+                      class: "w-14 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 focus:outline-none focus:border-brand-500"
                     }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onInput"]), [
                       [
                         _vModelText,
@@ -2721,14 +2735,13 @@ export function renderBotViews(_ctx, _cache) {
                         void 0,
                         { number: true }
                       ]
-                    ]),
-                    _createElementVNode("span", { class: "text-slate-400" }, "%")
+                    ])
                   ]),
                   _createElementVNode("button", {
                     type: "button",
                     onClick: _ctx.saveContextWindowConfig,
                     disabled: _ctx.contextConfigSaving,
-                    class: "h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
+                    class: "col-span-2 sm:col-span-1 h-8 px-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
                   }, _toDisplayString(_ctx.contextConfigSaving ? uiText("保存中...") : uiText("保存策略")), 9 /* TEXT, PROPS */, ["onClick", "disabled"])
                 ]))
               : _createCommentVNode("v-if", true)
@@ -2975,6 +2988,20 @@ export function renderBotViews(_ctx, _cache) {
                               key: 0,
                               class: "px-5 py-4 bg-slate-50/70 border-t border-slate-200/80 space-y-3.5 text-xs bot-trace-detail"
                             }, [
+                              _createElementVNode("div", { class: "bot-trace-sheet-head hidden items-center justify-between gap-2 pb-2.5 mb-1 border-b border-slate-200 sticky top-0 z-10 bot-nowrap" }, [
+                                _createElementVNode("div", { class: "flex items-center gap-1.5 min-w-0 flex-1 bot-nowrap" }, [
+                                  _createElementVNode("span", { class: "text-sm font-bold text-slate-900 truncate" }, _toDisplayString(tr.speaker || uiText("调用链详情")), 1 /* TEXT */),
+                                  _createElementVNode("span", { class: "font-mono text-[11px] text-slate-500 shrink-0" }, _toDisplayString(tr.time_str), 1 /* TEXT */)
+                                ]),
+                                _createElementVNode("button", {
+                                  type: "button",
+                                  onClick: _withModifiers($event => (_ctx.toggleTraceExpand(tr.trace_id)), ["stop"]),
+                                  "aria-label": uiText("关闭调用链详情"),
+                                  class: "w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer"
+                                }, [
+                                  _createElementVNode("i", { class: "fa-solid fa-xmark text-sm" })
+                                ], 8 /* PROPS */, ["onClick"])
+                              ]),
                               _createCommentVNode(" Context & Input Meta "),
                               _createElementVNode("div", { class: "p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-2" }, [
                                 _createElementVNode("div", { class: "flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500" }, [
@@ -3261,21 +3288,21 @@ export function renderBotViews(_ctx, _cache) {
           class: "space-y-6 ui-tab-enter"
         }, [
           _createElementVNode("div", { class: "glass-card rounded-2xl p-6" }, [
-            _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6" }, [
-              _createElementVNode("div", null, [
-                _createElementVNode("h2", { class: "text-base font-semibold text-slate-900 flex items-center space-x-2" }, [
-                  _createElementVNode("i", { class: "fa-solid fa-clock text-brand-600" }),
-                  _createElementVNode("span", null, uiText("定时任务调度"))
+            _createElementVNode("div", { class: "flex items-center justify-between gap-2 mb-4 bot-nowrap" }, [
+              _createElementVNode("div", { class: "min-w-0 flex-1" }, [
+                _createElementVNode("h2", { class: "text-base font-semibold text-slate-900 flex items-center gap-2 truncate" }, [
+                  _createElementVNode("i", { class: "fa-solid fa-clock text-brand-600 shrink-0" }),
+                  _createElementVNode("span", { class: "truncate" }, uiText("定时任务"))
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText("管理一次性提醒、每日固定时刻播报与周期自动化任务"))
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-0.5 bot-mobile-hide" }, uiText("管理一次性提醒、每日固定时刻播报与周期自动化任务"))
               ]),
               _createElementVNode("button", {
                 type: "button",
                 onClick: $event => (_ctx.openTaskModal(null)),
-                class: "h-9 text-xs px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-xs flex items-center space-x-1.5 transition cursor-pointer shrink-0"
+                class: "h-8 text-xs px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
               }, [
                 _createElementVNode("i", { class: "fa-solid fa-plus" }),
-                _createElementVNode("span", null, uiText("新建定时任务"))
+                _createElementVNode("span", null, uiText("新建任务"))
               ], 8 /* PROPS */, ["onClick"])
             ]),
             _createCommentVNode(" Task Cards Grid "),
@@ -3300,8 +3327,11 @@ export function renderBotViews(_ctx, _cache) {
                       _createCommentVNode(" Switch Toggle "),
                       _createElementVNode("button", {
                         type: "button",
+                        role: "switch",
+                        "aria-checked": Boolean(task.enabled),
+                        "aria-label": task.enabled ? uiText("停用任务") : uiText("启用任务"),
                         onClick: $event => (_ctx.toggleTask(task.id)),
-                        class: _normalizeClass(["w-11 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer", task.enabled ? 'bg-brand-600' : 'bg-slate-200'])
+                        class: _normalizeClass(["w-11 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0", task.enabled ? 'bg-brand-600' : 'bg-slate-200'])
                       }, [
                         _createElementVNode("div", {
                           class: _normalizeClass(["w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform", task.enabled ? 'translate-x-5' : 'translate-x-0'])
@@ -3340,28 +3370,37 @@ export function renderBotViews(_ctx, _cache) {
                     ])
                   ]),
                   _createCommentVNode(" Footer Buttons "),
-                  _createElementVNode("div", { class: "pt-3 border-t border-slate-100 flex items-center justify-between text-xs" }, [
-                    _createElementVNode("span", { class: "text-slate-600 font-medium font-mono text-[11px]" }, uiText(" 下次: ") + _toDisplayString(task.enabled ? _ctx.formatTime(task.next_run) : uiText("未启用")), 1 /* TEXT */),
-                    _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+                  _createElementVNode("div", { class: "pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs bot-nowrap" }, [
+                    _createElementVNode("span", { class: "text-slate-600 font-medium font-mono text-[11px] truncate min-w-0 flex-1" }, uiText("下次: ") + _toDisplayString(task.enabled ? _ctx.formatTime(task.next_run) : uiText("停用")), 1 /* TEXT */),
+                    _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap" }, [
                       _createElementVNode("button", {
+                        type: "button",
                         onClick: $event => (_ctx.runTaskNow(task.id)),
                         disabled: _ctx.runningTaskId === task.id,
-                        class: _normalizeClass(["px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80 transition flex items-center space-x-1 cursor-pointer", _ctx.runningTaskId === task.id ? 'opacity-60 cursor-not-allowed' : ''])
+                        title: uiText("立即运行"),
+                        "aria-label": uiText("立即运行"),
+                        class: _normalizeClass(["px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80 transition flex items-center gap-1 cursor-pointer", _ctx.runningTaskId === task.id ? 'opacity-60 cursor-not-allowed' : ''])
                       }, [
                         _createElementVNode("i", {
                           class: _normalizeClass(["fa-solid text-[10px]", _ctx.runningTaskId === task.id ? 'fa-circle-notch fa-spin text-amber-600' : 'fa-play text-amber-600'])
                         }, null, 2 /* CLASS */),
-                        _createElementVNode("span", null, _toDisplayString(_ctx.runningTaskId === task.id ? uiText("执行中...") : uiText("立即运行")), 1 /* TEXT */)
+                        _createElementVNode("span", { class: "bot-mobile-hide" }, _toDisplayString(_ctx.runningTaskId === task.id ? uiText("执行中...") : uiText("运行")), 1 /* TEXT */)
                       ], 10 /* CLASS, PROPS */, ["onClick", "disabled"]),
                       _createElementVNode("button", {
+                        type: "button",
                         onClick: $event => (_ctx.openTaskModal(task)),
-                        class: "px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs transition"
+                        title: uiText("编辑任务"),
+                        "aria-label": uiText("编辑任务"),
+                        class: "px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs transition cursor-pointer"
                       }, [
                         _createElementVNode("i", { class: "fa-solid fa-pen-to-square" })
                       ], 8 /* PROPS */, ["onClick"]),
                       _createElementVNode("button", {
+                        type: "button",
                         onClick: $event => (_ctx.deleteTask(task.id)),
-                        class: "px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 transition"
+                        title: uiText("删除任务"),
+                        "aria-label": uiText("删除任务"),
+                        class: "px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 transition cursor-pointer"
                       }, [
                         _createElementVNode("i", { class: "fa-solid fa-trash-can" })
                       ], 8 /* PROPS */, ["onClick"])
@@ -3372,7 +3411,7 @@ export function renderBotViews(_ctx, _cache) {
               (_ctx.tasks.length === 0)
                 ? (_openBlock(), _createElementBlock("div", {
                     key: 0,
-                    class: "col-span-2 text-center py-12 text-slate-600 font-medium"
+                    class: "md:col-span-2 text-center py-12 text-slate-600 font-medium"
                   }, [
                     _createElementVNode("i", { class: "fa-solid fa-calendar-xmark text-3xl mb-3 block text-slate-400" }),
                     _createTextVNode(uiText(" 暂无配置定时任务，点击右上角“新建定时任务”创建 "))
@@ -3410,22 +3449,24 @@ export function renderBotViews(_ctx, _cache) {
                   class: "p-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3 hover:shadow-md transition bot-group-card"
                 }, [
                   _createCommentVNode(" Group Top Header "),
-                  _createElementVNode("div", { class: "flex items-start justify-between" }, [
-                    _createElementVNode("div", null, [
-                      _createElementVNode("h4", { class: "text-base font-bold text-slate-800" }, _toDisplayString(g.group_name), 1 /* TEXT */),
-                      _createElementVNode("p", { class: "text-xs text-slate-600 font-mono font-medium" }, uiText("群号: ") + _toDisplayString(g.group_id), 1 /* TEXT */)
+                  _createElementVNode("div", { class: "flex items-center justify-between gap-2 bot-nowrap" }, [
+                    _createElementVNode("div", { class: "min-w-0 flex-1" }, [
+                      _createElementVNode("h4", { class: "text-sm sm:text-base font-bold text-slate-800 truncate" }, _toDisplayString(g.group_name), 1 /* TEXT */),
+                      _createElementVNode("p", { class: "text-xs text-slate-500 font-mono truncate" }, _toDisplayString(g.group_id), 1 /* TEXT */)
                     ]),
                     _createElementVNode("button", {
                       onClick: $event => (_ctx.toggleGroupStatus(g)),
                       type: "button",
+                      role: "switch",
+                      "aria-checked": Boolean(g.status?.enable),
+                      "aria-label": g.status?.enable ? uiText("关闭该群总开关") : uiText("启用该群总开关"),
                       title: g.status?.enable ? uiText("点击关闭该群的 AI 与全部插件响应") : uiText("点击启用该群的机器人响应"),
-                      class: _normalizeClass(["px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs flex items-center space-x-1 whitespace-nowrap shrink-0", g.status?.enable ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-200'])
+                      class: _normalizeClass(["w-11 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0", g.status?.enable ? 'bg-emerald-600' : 'bg-slate-200'])
                     }, [
-                      _createElementVNode("i", {
-                        class: _normalizeClass(["fa-solid text-[10px]", g.status?.enable ? 'fa-check' : 'fa-ban'])
-                      }, null, 2 /* CLASS */),
-                      _createElementVNode("span", null, _toDisplayString(g.status?.enable ? uiText("群已启用") : uiText("群已禁用")), 1 /* TEXT */)
-                    ], 10 /* CLASS, PROPS */, ["onClick", "title"])
+                      _createElementVNode("div", {
+                        class: _normalizeClass(["w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform", g.status?.enable ? 'translate-x-5' : 'translate-x-0'])
+                      }, null, 2 /* CLASS */)
+                    ], 10 /* CLASS, PROPS */, ["onClick", "title", "aria-checked"])
                   ]),
                   _createCommentVNode(" AI 星猫主服务独立开关（群总开关仍是总闸） "),
                   _createElementVNode("button", {
@@ -3433,29 +3474,29 @@ export function renderBotViews(_ctx, _cache) {
                     type: "button",
                     disabled: !g.status?.enable,
                     title: !g.status?.enable ? uiText("请先启用该群") : (_ctx.aiAgentEnabled(g) ? uiText("点击关闭该群的 AI 星猫主服务") : uiText("点击开启该群的 AI 星猫主服务")),
-                    class: _normalizeClass(["w-full flex items-center justify-between rounded-xl px-3 py-2 text-[11px] border transition shadow-xs cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-70", _ctx.aiAgentEnabled(g) ? 'bg-teal-50/80 border-teal-200/70 text-teal-900' : 'bg-slate-50 border-slate-200 text-slate-500'])
+                    class: _normalizeClass(["w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs border transition shadow-xs cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-70 bot-nowrap", _ctx.aiAgentEnabled(g) ? 'bg-teal-50/80 border-teal-200/70 text-teal-900' : 'bg-slate-50 border-slate-200 text-slate-500'])
                   }, [
-                    _createElementVNode("span", { class: "flex items-center space-x-1.5 font-medium" }, [
-                      _createElementVNode("i", { class: "fa-solid fa-cat" }),
-                      _createElementVNode("span", null, uiText("AI 星猫主服务"))
+                    _createElementVNode("span", { class: "flex items-center gap-1.5 font-medium truncate" }, [
+                      _createElementVNode("i", { class: "fa-solid fa-cat shrink-0" }),
+                      _createElementVNode("span", { class: "truncate" }, uiText("AI 星猫主服务"))
                     ]),
-                    _createElementVNode("span", { class: "flex items-center space-x-1.5 font-bold" }, [
+                    _createElementVNode("span", { class: "flex items-center gap-1 font-bold shrink-0" }, [
                       _createElementVNode("i", {
-                        class: _normalizeClass(["fa-solid text-sm", _ctx.aiAgentEnabled(g) ? 'fa-toggle-on text-teal-600' : 'fa-toggle-off text-slate-500'])
+                        class: _normalizeClass(["fa-solid text-sm", _ctx.aiAgentEnabled(g) ? 'fa-toggle-on text-teal-600' : 'fa-toggle-off text-slate-400'])
                       }, null, 2 /* CLASS */),
-                      _createElementVNode("span", null, _toDisplayString(!g.status?.enable ? uiText("群已禁用 · 已静默") : (_ctx.aiAgentEnabled(g) ? uiText("独立开关 · 已开启") : uiText("独立开关 · 已关闭"))), 1 /* TEXT */)
+                      _createElementVNode("span", null, _toDisplayString(!g.status?.enable ? uiText("已静默") : (_ctx.aiAgentEnabled(g) ? uiText("已开启") : uiText("已关闭"))), 1 /* TEXT */)
                     ])
                   ], 10 /* CLASS, PROPS */, ["onClick", "disabled", "title"]),
-                  _createCommentVNode(" Individual Plugins Control Area "),
-                  _createElementVNode("div", { class: "pt-3 border-t border-slate-100 space-y-2" }, [
-                    _createElementVNode("div", { class: "text-[11px] font-semibold text-slate-500 flex items-center justify-between" }, [
-                      _createElementVNode("span", { class: "flex items-center space-x-1" }, [
+                  _createCommentVNode(" Individual Plugins Control Area (Collapsible on mobile) "),
+                  _createElementVNode("details", { class: "pt-2.5 border-t border-slate-100 bot-group-plugins" }, [
+                    _createElementVNode("summary", { class: "text-[11px] font-semibold text-slate-600 flex items-center justify-between gap-2 cursor-pointer select-none bot-nowrap" }, [
+                      _createElementVNode("span", { class: "flex items-center gap-1.5" }, [
                         _createElementVNode("i", { class: "fa-solid fa-puzzle-piece text-teal-600 text-xs" }),
-                        _createElementVNode("span", null, uiText("群内插件独立开关 (点击即可独立开启/关闭)"))
+                        _createElementVNode("span", null, uiText("群内插件 (") + _toDisplayString(_ctx.pluginChips(g).filter(([, en]) => en).length) + "/" + _toDisplayString(_ctx.pluginChips(g).length) + ")", 1 /* TEXT */)
                       ]),
-                      _createElementVNode("span", { class: "text-[11px] text-slate-600 font-medium bot-mobile-hide" }, uiText("点击切换"))
+                      _createElementVNode("span", { class: "text-[11px] text-brand-600 font-medium" }, uiText("展开 / 收起"))
                     ]),
-                    _createElementVNode("div", { class: "flex flex-wrap gap-2 bot-group-chips" }, [
+                    _createElementVNode("div", { class: "flex flex-wrap gap-2 bot-group-chips mt-2" }, [
                       (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.pluginChips(g), ([pName, enable]) => {
                         return (_openBlock(), _createElementBlock("button", {
                           key: pName,
@@ -3496,73 +3537,73 @@ export function renderBotViews(_ctx, _cache) {
           class: "space-y-6 ui-tab-enter"
         }, [
           _createElementVNode("div", { class: "glass-card rounded-2xl p-6 space-y-5" }, [
-            _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100" }, [
-              _createElementVNode("div", null, [
-                _createElementVNode("h2", { class: "text-lg font-semibold text-slate-900 flex items-center space-x-2.5" }, [
-                  _createElementVNode("i", { class: "lucide-settings text-brand-600 text-lg" }),
-                  _createElementVNode("span", null, uiText("核心配置 (config.json)"))
+            _createElementVNode("div", { class: "flex items-center justify-between gap-2 pb-3 border-b border-slate-100 bot-nowrap" }, [
+              _createElementVNode("div", { class: "min-w-0 flex-1" }, [
+                _createElementVNode("h2", { class: "text-base font-semibold text-slate-900 flex items-center gap-2 truncate" }, [
+                  _createElementVNode("i", { class: "lucide-settings text-brand-600 shrink-0" }),
+                  _createElementVNode("span", { class: "truncate" }, uiText("核心配置"))
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText("集中管理大模型引擎、触发白名单、用户画像、记忆向量库、回复与沙箱工作区配置，保存后实时热重载生效。"))
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-0.5 bot-mobile-hide" }, uiText("集中管理大模型引擎、触发白名单、用户画像、记忆向量库、回复与沙箱工作区配置，保存后实时热重载生效。"))
               ]),
-              _createElementVNode("div", { class: "flex items-center space-x-2.5 shrink-0" }, [
+              _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap" }, [
                 _createElementVNode("button", {
                   type: "button",
                   onClick: _ctx.loadPrompts,
-                  class: "h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium flex items-center space-x-1.5 cursor-pointer"
+                  title: uiText("重新载入"),
+                  "aria-label": uiText("重新载入"),
+                  class: "h-8 px-2.5 sm:px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                 }, [
                   _createElementVNode("i", { class: "lucide-rotate-ccw text-xs" }),
-                  _createElementVNode("span", null, uiText("重新载入"))
+                  _createElementVNode("span", { class: "bot-mobile-hide" }, uiText("重载"))
                 ], 8 /* PROPS */, ["onClick"]),
                 _createElementVNode("button", {
                   type: "button",
                   onClick: _ctx.saveConfig,
                   disabled: _ctx.promptSaving,
-                  class: "h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs flex items-center space-x-1.5 cursor-pointer"
+                  class: "h-8 px-3 sm:px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["lucide-save text-xs", { 'animate-spin': _ctx.promptSaving }])
                   }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, _toDisplayString(_ctx.promptSaving ? uiText("保存中...") : uiText("保存并实时热重载")), 1 /* TEXT */)
+                  _createElementVNode("span", null, _toDisplayString(_ctx.promptSaving ? uiText("保存中...") : uiText("保存")), 1 /* TEXT */)
                 ], 8 /* PROPS */, ["onClick", "disabled"])
               ])
             ]),
-            _createElementVNode("div", { class: "space-y-4" }, [
+            _createElementVNode("div", { class: "space-y-3" }, [
               _createCommentVNode(" Mode Switcher Bar "),
-              _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200" }, [
-                _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                  _createElementVNode("i", { class: "fa-solid fa-sliders text-teal-600 text-sm" }),
-                  _createElementVNode("div", null, [
-                    _createElementVNode("span", { class: "text-xs font-bold text-slate-800" }, uiText("核心设置 (gemini_qq_bot/agent/config.json)")),
-                    _createElementVNode("span", { class: "text-[11px] text-slate-500 ml-2 hidden sm:inline" }, uiText("结构化列表选择框与表格渲染，修改后点击“保存并实时热重载”即可生效"))
-                  ])
+              _createElementVNode("div", { class: "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 bot-nowrap" }, [
+                _createElementVNode("div", { class: "flex items-center gap-1.5 min-w-0 flex-1" }, [
+                  _createElementVNode("i", { class: "fa-solid fa-sliders text-teal-600 text-xs shrink-0" }),
+                  _createElementVNode("span", { class: "text-xs font-semibold text-slate-700 truncate" }, uiText("config.json")),
+                  _createElementVNode("span", { class: "text-[11px] text-slate-500 ml-1 hidden sm:inline truncate" }, uiText("修改后点击保存即可热重载生效"))
                 ]),
-                _createElementVNode("div", { class: "flex items-center space-x-1.5 self-end sm:self-auto" }, [
+                _createElementVNode("div", { class: "flex items-center gap-1 shrink-0 bot-nowrap" }, [
                   _createElementVNode("button", {
                     type: "button",
                     onClick: $event => (_ctx.switchConfigViewMode('table')),
-                    class: _normalizeClass(["px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center space-x-1 cursor-pointer", _ctx.configViewMode === 'table' ? 'bg-brand-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'])
+                    class: _normalizeClass(["px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1 cursor-pointer", _ctx.configViewMode === 'table' ? 'bg-brand-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'])
                   }, [
-                    _createElementVNode("i", { class: "fa-solid fa-table-list" }),
-                    _createElementVNode("span", null, uiText("表单模式"))
+                    _createElementVNode("i", { class: "fa-solid fa-table-list text-[11px]" }),
+                    _createElementVNode("span", null, uiText("表单"))
                   ], 10 /* CLASS, PROPS */, ["onClick"]),
                   _createElementVNode("button", {
                     type: "button",
                     onClick: $event => (_ctx.switchConfigViewMode('json')),
-                    class: _normalizeClass(["px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center space-x-1 cursor-pointer", _ctx.configViewMode === 'json' ? 'bg-brand-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'])
+                    class: _normalizeClass(["px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1 cursor-pointer", _ctx.configViewMode === 'json' ? 'bg-brand-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'])
                   }, [
-                    _createElementVNode("i", { class: "fa-solid fa-code" }),
-                    _createElementVNode("span", null, uiText("JSON 源码"))
+                    _createElementVNode("i", { class: "fa-solid fa-code text-[11px]" }),
+                    _createElementVNode("span", null, "JSON")
                   ], 10 /* CLASS, PROPS */, ["onClick"]),
                   (_ctx.configViewMode === 'json')
                     ? (_openBlock(), _createElementBlock("button", {
                         key: 0,
                         type: "button",
                         onClick: _ctx.formatRawJson,
-                        class: "px-2.5 py-1.5 rounded-lg text-xs bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition cursor-pointer",
-                        title: uiText("格式化 JSON")
+                        class: "px-2 py-1 rounded-lg text-xs bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition cursor-pointer",
+                        title: uiText("格式化 JSON"),
+                        "aria-label": uiText("格式化 JSON")
                       }, [
-                        _createElementVNode("i", { class: "fa-solid fa-wand-magic-sparkles mr-1" }),
-                        _createTextVNode(uiText("格式化 "))
+                        _createElementVNode("i", { class: "fa-solid fa-wand-magic-sparkles" })
                       ], 8 /* PROPS */, ["onClick"]))
                     : _createCommentVNode("v-if", true)
                 ])
@@ -5449,7 +5490,7 @@ export function renderBotViews(_ctx, _cache) {
                       _createElementVNode("strong", { class: "font-mono text-slate-700" }, _toDisplayString((_ctx.prompts['config'] || '').length), 1 /* TEXT */),
                       _createTextVNode(uiText(" 字符 "))
                     ])),
-                _createElementVNode("span", null, uiText("保存时将同时同步写入 config.json 并调用 ConfigStore.reload()"))
+                _createElementVNode("span", { class: "bot-mobile-hide" }, uiText("保存时将同时同步写入 config.json 并调用 ConfigStore.reload()"))
               ])
             ])
           ])
@@ -5464,109 +5505,138 @@ export function renderBotViews(_ctx, _cache) {
           class: "space-y-6 ui-tab-enter"
         }, [
           _createElementVNode("div", { class: "glass-card rounded-2xl p-6" }, [
-            _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6" }, [
-              _createElementVNode("div", null, [
-                _createElementVNode("h2", { class: "text-base font-semibold text-slate-900 flex items-center space-x-2" }, [
+            _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4" }, [
+              _createElementVNode("div", { class: "min-w-0" }, [
+                _createElementVNode("h2", { class: "text-base font-semibold text-slate-900 flex items-center gap-2" }, [
                   _createElementVNode("i", { class: "fa-solid fa-users-gear text-brand-600" }),
-                  _createElementVNode("span", null, uiText("群友身份与画像评价"))
+                  _createElementVNode("span", null, uiText("群友身份与画像"))
                 ]),
-                _createElementVNode("p", { class: "text-xs text-slate-500 mt-1" }, uiText(" 管理群友身份角色、响应阈值与 AI 自动提炼的个性化印象 "))
+                _createElementVNode("p", { class: "text-xs text-slate-500 mt-0.5 bot-mobile-hide" }, uiText(" 管理群友身份角色、响应阈值与 AI 自动提炼的个性化印象 "))
               ]),
-              _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 shrink-0" }, [
+              _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap w-full sm:w-auto" }, [
                 _createElementVNode("button", {
                   type: "button",
                   onClick: _ctx.triggerProfileEvolution,
                   disabled: _ctx.evolutionLoading,
-                  class: "h-9 px-3.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer",
+                  class: "h-8 px-3 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none",
                   title: uiText("复盘近期群聊记录，自动提炼群友画像与偏好")
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-wand-magic-sparkles", { 'animate-spin': _ctx.evolutionLoading }])
                   }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, _toDisplayString(_ctx.evolutionLoading ? uiText("画像提炼中...") : uiText("AI 自动进化画像")), 1 /* TEXT */)
+                  _createElementVNode("span", null, _toDisplayString(_ctx.evolutionLoading ? uiText("提炼中...") : uiText("AI 进化")), 1 /* TEXT */)
                 ], 8 /* PROPS */, ["onClick", "disabled"]),
                 _createElementVNode("button", {
                   type: "button",
-                  onClick: _ctx.fetchUsers,
-                  class: "h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition flex items-center space-x-1.5 shadow-2xs cursor-pointer"
-                }, [
-                  _createElementVNode("i", {
-                    class: _normalizeClass(["fa-solid fa-rotate-right", { 'animate-spin': _ctx.usersLoading }])
-                  }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, uiText("刷新"))
-                ], 8 /* PROPS */, ["onClick"]),
-                _createElementVNode("button", {
-                  type: "button",
                   onClick: $event => (_ctx.openUserModal(null)),
-                  class: "h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-xs cursor-pointer"
+                  class: "h-8 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer flex-1 sm:flex-none"
                 }, [
                   _createElementVNode("i", {
                     class: "fa-solid fa-user-plus",
                     "aria-hidden": "true"
                   }),
-                  _createElementVNode("span", null, uiText("添加用户"))
+                  _createElementVNode("span", null, uiText("添加"))
+                ], 8 /* PROPS */, ["onClick"]),
+                _createElementVNode("button", {
+                  type: "button",
+                  onClick: _ctx.fetchUsers,
+                  title: uiText("刷新用户列表"),
+                  "aria-label": uiText("刷新用户列表"),
+                  class: "w-8 h-8 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition flex items-center justify-center shadow-2xs cursor-pointer shrink-0"
+                }, [
+                  _createElementVNode("i", {
+                    class: _normalizeClass(["fa-solid fa-rotate-right", { 'animate-spin': _ctx.usersLoading }])
+                  }, null, 2 /* CLASS */)
                 ], 8 /* PROPS */, ["onClick"])
               ])
             ]),
-            _createCommentVNode(" Stats Overview Cards "),
-            _createElementVNode("div", { class: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" }, [
-              _createElementVNode("div", { class: "p-4 rounded-xl bg-slate-50 border border-slate-200/80" }, [
-                _createElementVNode("div", { class: "text-[11px] font-medium text-slate-500" }, uiText("已建档用户")),
-                _createElementVNode("div", { class: "text-xl font-bold font-mono text-slate-800 mt-1" }, _toDisplayString(_ctx.userStats.total_users || 0), 1 /* TEXT */)
-              ]),
-              _createElementVNode("div", { class: "p-4 rounded-xl bg-purple-50/60 border border-purple-200/80" }, [
-                _createElementVNode("div", { class: "text-[11px] font-medium text-purple-700" }, uiText("专属主人")),
-                _createElementVNode("div", { class: "text-xl font-bold font-mono text-purple-800 mt-1" }, _toDisplayString(_ctx.userStats.masters_count || 0), 1 /* TEXT */)
-              ]),
-              _createElementVNode("div", { class: "p-4 rounded-xl bg-amber-50/60 border border-amber-200/80" }, [
-                _createElementVNode("div", { class: "text-[11px] font-medium text-amber-700" }, uiText("重要成员")),
-                _createElementVNode("div", { class: "text-xl font-bold font-mono text-amber-800 mt-1" }, _toDisplayString(_ctx.userStats.vip_count || 0), 1 /* TEXT */)
-              ]),
-              _createElementVNode("div", { class: "p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80" }, [
-                _createElementVNode("div", { class: "text-[11px] font-medium text-emerald-700" }, uiText("普通群友")),
-                _createElementVNode("div", { class: "text-xl font-bold font-mono text-emerald-800 mt-1" }, _toDisplayString(_ctx.userStats.normal_count || 0), 1 /* TEXT */)
-              ]),
-              _createElementVNode("div", { class: "p-4 rounded-xl bg-orange-50/60 border border-orange-200/80" }, [
-                _createElementVNode("div", { class: "text-[11px] font-medium text-orange-700" }, uiText("高阈值成员")),
-                _createElementVNode("div", { class: "text-xl font-bold font-mono text-orange-800 mt-1" }, _toDisplayString(_ctx.userStats.noisy_count || 0), 1 /* TEXT */)
-              ]),
-              _createElementVNode("div", { class: "p-4 rounded-xl bg-slate-50 border border-slate-200" }, [
-                _createElementVNode("div", { class: "text-[11px] font-medium text-slate-600" }, uiText("群内机器人")),
-                _createElementVNode("div", { class: "text-xl font-bold font-mono text-slate-800 mt-1" }, _toDisplayString(_ctx.userStats.bot_count || 0), 1 /* TEXT */)
-              ])
-            ]),
-            _createCommentVNode(" Role Filter Chips "),
-            _createElementVNode("div", { class: "flex flex-wrap items-center gap-2 mb-5 text-xs" }, [
-              _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("按身份筛选：")),
+            _createCommentVNode(" Clickable Compact 3x2 Role Filter KPI Grid "),
+            _createElementVNode("div", { class: "grid grid-cols-3 lg:grid-cols-6 gap-2 mb-4" }, [
               _createElementVNode("button", {
                 type: "button",
                 onClick: $event => {_ctx.userRoleFilter = ''; _ctx.fetchUsers()},
-                class: _normalizeClass(["px-3 py-1.5 rounded-lg border transition font-medium cursor-pointer", _ctx.userRoleFilter === '' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'])
-              }, uiText(" 全部 (") + _toDisplayString(_ctx.userStats.total_users || 0) + ") ", 11 /* TEXT, CLASS, PROPS */, ["onClick"]),
+                class: _normalizeClass(["p-2.5 rounded-xl border text-left transition cursor-pointer", _ctx.userRoleFilter === '' ? 'bg-brand-50 border-brand-400 ring-1 ring-brand-200' : 'bg-slate-50 border-slate-200/80'])
+              }, [
+                _createElementVNode("div", { class: "text-[11px] font-medium text-slate-500 truncate" }, uiText("全部")),
+                _createElementVNode("div", { class: "text-base sm:text-xl font-bold font-mono text-slate-800 mt-0.5" }, _toDisplayString(_ctx.userStats.total_users || 0), 1 /* TEXT */)
+              ], 10 /* CLASS, PROPS */, ["onClick"]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => {_ctx.userRoleFilter = 'master'; _ctx.fetchUsers()},
-                class: _normalizeClass(["px-3 py-1.5 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'master' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-purple-50'])
-              }, uiText(" 主人 "), 10 /* CLASS, PROPS */, ["onClick"]),
+                class: _normalizeClass(["p-2.5 rounded-xl border text-left transition cursor-pointer", _ctx.userRoleFilter === 'master' ? 'bg-purple-100 border-purple-400 ring-1 ring-purple-200' : 'bg-purple-50/60 border-purple-200/80'])
+              }, [
+                _createElementVNode("div", { class: "text-[11px] font-medium text-purple-700 truncate" }, uiText("主人")),
+                _createElementVNode("div", { class: "text-base sm:text-xl font-bold font-mono text-purple-800 mt-0.5" }, _toDisplayString(_ctx.userStats.masters_count || 0), 1 /* TEXT */)
+              ], 10 /* CLASS, PROPS */, ["onClick"]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => {_ctx.userRoleFilter = 'vip'; _ctx.fetchUsers()},
-                class: _normalizeClass(["px-3 py-1.5 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'vip' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50'])
-              }, uiText(" 重要成员/VIP "), 10 /* CLASS, PROPS */, ["onClick"]),
+                class: _normalizeClass(["p-2.5 rounded-xl border text-left transition cursor-pointer", _ctx.userRoleFilter === 'vip' ? 'bg-amber-100 border-amber-400 ring-1 ring-amber-200' : 'bg-amber-50/60 border-amber-200/80'])
+              }, [
+                _createElementVNode("div", { class: "text-[11px] font-medium text-amber-700 truncate" }, uiText("重要/VIP")),
+                _createElementVNode("div", { class: "text-base sm:text-xl font-bold font-mono text-amber-800 mt-0.5" }, _toDisplayString(_ctx.userStats.vip_count || 0), 1 /* TEXT */)
+              ], 10 /* CLASS, PROPS */, ["onClick"]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => {_ctx.userRoleFilter = 'normal'; _ctx.fetchUsers()},
-                class: _normalizeClass(["px-3 py-1.5 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'normal' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'])
-              }, uiText(" 普通群友 "), 10 /* CLASS, PROPS */, ["onClick"]),
+                class: _normalizeClass(["p-2.5 rounded-xl border text-left transition cursor-pointer", _ctx.userRoleFilter === 'normal' ? 'bg-emerald-100 border-emerald-400 ring-1 ring-emerald-200' : 'bg-emerald-50/60 border-emerald-200/80'])
+              }, [
+                _createElementVNode("div", { class: "text-[11px] font-medium text-emerald-700 truncate" }, uiText("普通群友")),
+                _createElementVNode("div", { class: "text-base sm:text-xl font-bold font-mono text-emerald-800 mt-0.5" }, _toDisplayString(_ctx.userStats.normal_count || 0), 1 /* TEXT */)
+              ], 10 /* CLASS, PROPS */, ["onClick"]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => {_ctx.userRoleFilter = 'noisy'; _ctx.fetchUsers()},
-                class: _normalizeClass(["px-3 py-1.5 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'noisy' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-orange-50'])
-              }, uiText(" 水群/高阈值 "), 10 /* CLASS, PROPS */, ["onClick"]),
+                class: _normalizeClass(["p-2.5 rounded-xl border text-left transition cursor-pointer", _ctx.userRoleFilter === 'noisy' ? 'bg-orange-100 border-orange-400 ring-1 ring-orange-200' : 'bg-orange-50/60 border-orange-200/80'])
+              }, [
+                _createElementVNode("div", { class: "text-[11px] font-medium text-orange-700 truncate" }, uiText("高阈值")),
+                _createElementVNode("div", { class: "text-base sm:text-xl font-bold font-mono text-orange-800 mt-0.5" }, _toDisplayString(_ctx.userStats.noisy_count || 0), 1 /* TEXT */)
+              ], 10 /* CLASS, PROPS */, ["onClick"]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => {_ctx.userRoleFilter = 'bot'; _ctx.fetchUsers()},
-                class: _normalizeClass(["px-3 py-1.5 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'bot' ? 'bg-gray-700 text-white border-gray-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-gray-100'])
-              }, uiText(" 机器人 "), 10 /* CLASS, PROPS */, ["onClick"]),
+                class: _normalizeClass(["p-2.5 rounded-xl border text-left transition cursor-pointer", _ctx.userRoleFilter === 'bot' ? 'bg-slate-200 border-slate-400 ring-1 ring-slate-300' : 'bg-slate-50 border-slate-200'])
+              }, [
+                _createElementVNode("div", { class: "text-[11px] font-medium text-slate-600 truncate" }, uiText("机器人")),
+                _createElementVNode("div", { class: "text-base sm:text-xl font-bold font-mono text-slate-800 mt-0.5" }, _toDisplayString(_ctx.userStats.bot_count || 0), 1 /* TEXT */)
+              ], 10 /* CLASS, PROPS */, ["onClick"])
+            ]),
+            _createCommentVNode(" Role Filter Chips (Desktop full bar; mobile keeps only blocked chip) "),
+            _createElementVNode("div", { class: "flex items-center justify-between gap-2 mb-4 text-xs" }, [
+              _createElementVNode("span", { class: "text-slate-500 text-[11px] sm:hidden" }, uiText("点击上方卡片筛选角色")),
+              _createElementVNode("div", { class: "hidden sm:flex flex-wrap items-center gap-2" }, [
+                _createElementVNode("span", { class: "text-slate-600 font-medium" }, uiText("按身份筛选：")),
+                _createElementVNode("button", {
+                  type: "button",
+                  onClick: $event => {_ctx.userRoleFilter = ''; _ctx.fetchUsers()},
+                  class: _normalizeClass(["px-3 py-1 rounded-lg border transition font-medium cursor-pointer", _ctx.userRoleFilter === '' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'])
+                }, uiText(" 全部 (") + _toDisplayString(_ctx.userStats.total_users || 0) + ") ", 11 /* TEXT, CLASS, PROPS */, ["onClick"]),
+                _createElementVNode("button", {
+                  onClick: $event => {_ctx.userRoleFilter = 'master'; _ctx.fetchUsers()},
+                  class: _normalizeClass(["px-3 py-1 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'master' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-purple-50'])
+                }, uiText(" 主人 "), 10 /* CLASS, PROPS */, ["onClick"]),
+                _createElementVNode("button", {
+                  onClick: $event => {_ctx.userRoleFilter = 'vip'; _ctx.fetchUsers()},
+                  class: _normalizeClass(["px-3 py-1 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'vip' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50'])
+                }, uiText(" 重要成员/VIP "), 10 /* CLASS, PROPS */, ["onClick"]),
+                _createElementVNode("button", {
+                  onClick: $event => {_ctx.userRoleFilter = 'normal'; _ctx.fetchUsers()},
+                  class: _normalizeClass(["px-3 py-1 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'normal' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'])
+                }, uiText(" 普通群友 "), 10 /* CLASS, PROPS */, ["onClick"]),
+                _createElementVNode("button", {
+                  onClick: $event => {_ctx.userRoleFilter = 'noisy'; _ctx.fetchUsers()},
+                  class: _normalizeClass(["px-3 py-1 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'noisy' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-orange-50'])
+                }, uiText(" 水群/高阈值 "), 10 /* CLASS, PROPS */, ["onClick"]),
+                _createElementVNode("button", {
+                  onClick: $event => {_ctx.userRoleFilter = 'bot'; _ctx.fetchUsers()},
+                  class: _normalizeClass(["px-3 py-1 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'bot' ? 'bg-gray-700 text-white border-gray-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-gray-100'])
+                }, uiText(" 机器人 "), 10 /* CLASS, PROPS */, ["onClick"])
+              ]),
               _createElementVNode("button", {
-                onClick: $event => {_ctx.userRoleFilter = 'blocked'; _ctx.fetchUsers()},
-                class: _normalizeClass(["px-3 py-1.5 rounded-lg border transition font-medium", _ctx.userRoleFilter === 'blocked' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50'])
-              }, uiText(" 黑名单 "), 10 /* CLASS, PROPS */, ["onClick"])
+                type: "button",
+                onClick: $event => {_ctx.userRoleFilter = _ctx.userRoleFilter === 'blocked' ? '' : 'blocked'; _ctx.fetchUsers()},
+                class: _normalizeClass(["px-2.5 py-1 rounded-lg border transition font-medium cursor-pointer shrink-0", _ctx.userRoleFilter === 'blocked' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50'])
+              }, uiText("黑名单"), 10 /* CLASS, PROPS */, ["onClick"])
             ]),
             _createCommentVNode(" Users List Grid "),
             _createElementVNode("div", { class: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" }, [
@@ -5642,23 +5712,29 @@ export function renderBotViews(_ctx, _cache) {
                       ])
                     ])
                   ]),
-                  _createElementVNode("div", { class: "pt-2 flex items-center justify-end space-x-2 border-t border-slate-100 text-xs" }, [
+                  _createElementVNode("div", { class: "pt-2 flex items-center justify-end gap-1.5 border-t border-slate-100 text-xs bot-nowrap" }, [
                     (u.role !== 'master')
                       ? (_openBlock(), _createElementBlock("button", {
                           key: 0,
+                          type: "button",
                           onClick: $event => (_ctx.requestDeleteUser(u)),
-                          class: "px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition font-medium"
+                          title: uiText("删除用户"),
+                          "aria-label": uiText("删除用户"),
+                          class: "px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition font-medium cursor-pointer flex items-center gap-1"
                         }, [
-                          _createElementVNode("i", { class: "fa-regular fa-trash-can mr-1" }),
-                          _createTextVNode(uiText(" 删除用户 "))
+                          _createElementVNode("i", { class: "fa-regular fa-trash-can" }),
+                          _createElementVNode("span", { class: "bot-mobile-hide" }, uiText("删除"))
                         ], 8 /* PROPS */, ["onClick"]))
                       : _createCommentVNode("v-if", true),
                     _createElementVNode("button", {
+                      type: "button",
                       onClick: $event => (_ctx.openUserModal(u)),
-                      class: "px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition font-medium"
+                      title: uiText("编辑档案"),
+                      "aria-label": uiText("编辑档案"),
+                      class: "px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition font-medium cursor-pointer flex items-center gap-1"
                     }, [
-                      _createElementVNode("i", { class: "fa-solid fa-pen-to-square mr-1" }),
-                      _createTextVNode(uiText(" 编辑档案 "))
+                      _createElementVNode("i", { class: "fa-solid fa-pen-to-square" }),
+                      _createElementVNode("span", null, uiText("编辑"))
                     ], 8 /* PROPS */, ["onClick"])
                   ])
                 ]))
@@ -5919,28 +5995,31 @@ export function renderBotDialogs(_ctx, _cache) {
                 ])
               ]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => (_ctx.showBackupModal = false),
-                class: "text-slate-400 hover:text-slate-600 p-1"
+                "aria-label": uiText("关闭备份弹窗"),
+                class: "text-slate-400 hover:text-slate-600 p-1 shrink-0 cursor-pointer"
               }, [
                 _createElementVNode("i", { class: "fa-solid fa-xmark text-lg" })
               ], 8 /* PROPS */, ["onClick"])
             ]),
             _createCommentVNode(" Export Section "),
-            _createElementVNode("div", { class: "p-4 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2.5" }, [
-              _createElementVNode("div", { class: "flex items-center justify-between" }, [
-                _createElementVNode("div", { class: "flex items-center space-x-2 text-slate-800 font-bold text-xs" }, [
-                  _createElementVNode("i", { class: "fa-solid fa-cloud-arrow-down text-teal-600" }),
-                  _createElementVNode("span", null, uiText("导出全量数据包 (.zip)"))
+            _createElementVNode("div", { class: "p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2.5" }, [
+              _createElementVNode("div", { class: "flex items-center justify-between gap-2 bot-nowrap" }, [
+                _createElementVNode("div", { class: "flex items-center gap-2 text-slate-800 font-bold text-xs min-w-0 truncate" }, [
+                  _createElementVNode("i", { class: "fa-solid fa-cloud-arrow-down text-teal-600 shrink-0" }),
+                  _createElementVNode("span", { class: "truncate" }, uiText("导出全量备份 (.zip)"))
                 ]),
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: _ctx.exportBackup,
                   disabled: _ctx.backupLoading,
-                  class: "px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition flex items-center space-x-1.5 shadow-sm cursor-pointer"
+                  class: "px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-download", { 'animate-spin': _ctx.backupLoading }])
                   }, null, 2 /* CLASS */),
-                  _createElementVNode("span", null, _toDisplayString(_ctx.backupLoading ? uiText("正在打包...") : uiText("立即下载全量备份包")), 1 /* TEXT */)
+                  _createElementVNode("span", null, _toDisplayString(_ctx.backupLoading ? uiText("打包中...") : uiText("下载备份")), 1 /* TEXT */)
                 ], 8 /* PROPS */, ["onClick", "disabled"])
               ]),
               _createElementVNode("p", { class: "text-[11px] text-slate-500 leading-relaxed" }, [
@@ -5950,7 +6029,7 @@ export function renderBotDialogs(_ctx, _cache) {
               ])
             ]),
             _createCommentVNode(" Import / Restore Section "),
-            _createElementVNode("div", { class: "p-4 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-3" }, [
+            _createElementVNode("div", { class: "p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-3" }, [
               _createElementVNode("div", { class: "flex items-center space-x-2 text-slate-800 font-bold text-xs" }, [
                 _createElementVNode("i", { class: "fa-solid fa-cloud-arrow-up text-indigo-600" }),
                 _createElementVNode("span", null, uiText("一键无缝还原全量备份"))
@@ -5960,17 +6039,18 @@ export function renderBotDialogs(_ctx, _cache) {
                 _createElementVNode("code", { class: "px-1 py-0.5 rounded bg-indigo-100/70 text-indigo-800 font-mono" }, ".zip"),
                 _createTextVNode(uiText(" 备份文件。系统将自动解析元数据、覆盖还原所有配置、同步 pgvector 向量库并热重载所有后台运行组件。 "))
               ]),
-              _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+              _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center gap-2" }, [
                 _createElementVNode("input", {
                   type: "file",
                   ref: "backupFileInput",
                   accept: ".zip",
-                  class: "block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer"
+                  class: "block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer min-w-0"
                 }, null, 512 /* NEED_PATCH */),
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: _ctx.importBackup,
                   disabled: _ctx.restoreLoading,
-                  class: "px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center space-x-1.5 whitespace-nowrap shadow-sm cursor-pointer"
+                  class: "w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap shadow-sm cursor-pointer shrink-0"
                 }, [
                   _createElementVNode("i", {
                     class: _normalizeClass(["fa-solid fa-arrows-rotate", { 'animate-spin': _ctx.restoreLoading }])
@@ -6129,16 +6209,18 @@ export function renderBotDialogs(_ctx, _cache) {
                 ])
               ])
             ]),
-            _createElementVNode("div", { class: "flex items-center justify-end space-x-2 pt-2" }, [
+            _createElementVNode("div", { class: "bot-modal-foot flex items-center justify-end gap-2 pt-2" }, [
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => (_ctx.showEditMemoryModal = false),
-                class: "px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs"
+                class: "px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs cursor-pointer"
               }, uiText("取消"), 8 /* PROPS */, ["onClick"]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: _ctx.saveEditMemory,
                 disabled: _ctx.updatingMemory,
-                class: "px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-sm"
-              }, _toDisplayString(_ctx.updatingMemory ? uiText("重新向量化并更新中...") : uiText("保存修改")), 9 /* TEXT, PROPS */, ["onClick", "disabled"])
+                class: "px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-sm cursor-pointer"
+              }, _toDisplayString(_ctx.updatingMemory ? uiText("更新中...") : uiText("保存修改")), 9 /* TEXT, PROPS */, ["onClick", "disabled"])
             ])
           ])
         ]))
@@ -6172,8 +6254,8 @@ export function renderBotDialogs(_ctx, _cache) {
                   key: 0,
                   class: "space-y-3 text-xs"
                 }, [
-                  _createElementVNode("div", { class: "grid grid-cols-3 gap-3" }, [
-                    _createElementVNode("div", { class: "col-span-2" }, [
+                  _createElementVNode("div", { class: "grid grid-cols-1 sm:grid-cols-3 gap-3" }, [
+                    _createElementVNode("div", { class: "sm:col-span-2" }, [
                       _createElementVNode("label", { class: "block text-slate-600 mb-1 font-medium" }, uiText("服务器 IP / 主机名")),
                       _withDirectives(_createElementVNode("input", {
                         "onUpdate:modelValue": $event => ((_ctx.infraModalForm.postgres.host) = $event),
@@ -6399,11 +6481,12 @@ export function renderBotDialogs(_ctx, _cache) {
                 ], 2 /* CLASS */))
               : _createCommentVNode("v-if", true),
             _createCommentVNode(" Actions "),
-            _createElementVNode("div", { class: "flex items-center justify-between pt-2" }, [
+            _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2" }, [
               _createElementVNode("button", {
+                type: "button",
                 onClick: _ctx.testInfraConnection,
                 disabled: _ctx.infraTesting,
-                class: "px-3.5 py-2 rounded-xl text-xs font-medium border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center space-x-1.5 transition cursor-pointer"
+                class: "w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl text-xs font-medium border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 transition cursor-pointer"
               }, [
                 (_ctx.infraTesting)
                   ? (_openBlock(), _createElementBlock("i", {
@@ -6414,21 +6497,23 @@ export function renderBotDialogs(_ctx, _cache) {
                       key: 1,
                       class: "fa-solid fa-satellite-dish text-xs"
                     })),
-                _createElementVNode("span", null, _toDisplayString(_ctx.infraTesting ? uiText("正在探测...") : uiText("测试连通性")), 1 /* TEXT */)
+                _createElementVNode("span", null, _toDisplayString(_ctx.infraTesting ? uiText("探测中...") : uiText("测试连通性")), 1 /* TEXT */)
               ], 8 /* PROPS */, ["onClick", "disabled"]),
-              _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+              _createElementVNode("div", { class: "bot-modal-foot flex items-center gap-2" }, [
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: $event => (_ctx.showInfraModal = false),
                   class: "px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs cursor-pointer"
                 }, uiText("取消"), 8 /* PROPS */, ["onClick"]),
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: _ctx.saveInfraConfig,
                   disabled: _ctx.infraSaving,
                   class: _normalizeClass(["px-5 py-2 rounded-xl text-white text-xs font-bold shadow-sm transition cursor-pointer", _ctx.infraModalTarget === 'postgres' ? 'bg-sky-600 hover:bg-sky-500' : 'bg-amber-600 hover:bg-amber-500'])
                 }, [
                   (_ctx.infraSaving)
-                    ? (_openBlock(), _createElementBlock("span", { key: 0 }, uiText("保存生效中...")))
-                    : (_openBlock(), _createElementBlock("span", { key: 1 }, uiText("保存并实时应用")))
+                    ? (_openBlock(), _createElementBlock("span", { key: 0 }, uiText("保存中...")))
+                    : (_openBlock(), _createElementBlock("span", { key: 1 }, uiText("保存应用")))
                 ], 10 /* CLASS, PROPS */, ["onClick", "disabled"])
               ])
             ])
@@ -6831,52 +6916,57 @@ export function renderBotDialogs(_ctx, _cache) {
         }, [
           _createElementVNode("div", { class: "glass-card rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-teal-200 shadow-2xl flex flex-col max-h-[88vh]" }, [
             _createCommentVNode(" Header "),
-            _createElementVNode("div", { class: "flex items-center justify-between pb-3 border-b border-slate-100" }, [
-              _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                _createElementVNode("div", { class: "w-8 h-8 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-sm" }, [
+            _createElementVNode("div", { class: "flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 bot-nowrap" }, [
+              _createElementVNode("div", { class: "flex items-center gap-2 min-w-0 flex-1 bot-nowrap" }, [
+                _createElementVNode("div", { class: "w-8 h-8 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-sm shrink-0" }, [
                   _createElementVNode("i", { class: "fa-solid fa-comments" })
                 ]),
-                _createElementVNode("div", null, [
-                  _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                    _createElementVNode("h3", { class: "text-base font-bold text-slate-800" }, uiText("会话上下文与历史存档检查器")),
-                    _createElementVNode("span", { class: "text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono font-medium" }, _toDisplayString(_ctx.activeContext.target_name), 1 /* TEXT */)
+                _createElementVNode("div", { class: "min-w-0 flex-1" }, [
+                  _createElementVNode("div", { class: "flex items-center gap-1.5 min-w-0 bot-nowrap" }, [
+                    _createElementVNode("h3", { class: "text-sm sm:text-base font-bold text-slate-800 truncate" }, _toDisplayString(_ctx.activeContext.target_name || uiText("会话上下文")), 1 /* TEXT */)
                   ]),
-                  _createElementVNode("p", { class: "text-[11px] font-mono text-slate-600 font-medium" }, _toDisplayString(_ctx.activeContext.scope), 1 /* TEXT */)
+                  _createElementVNode("p", { class: "text-[11px] font-mono text-slate-500 truncate" }, _toDisplayString(_ctx.activeContext.scope), 1 /* TEXT */)
                 ])
               ]),
-              _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+              _createElementVNode("div", { class: "flex items-center gap-1.5 shrink-0 bot-nowrap" }, [
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: _ctx.refreshContextTurns,
                   title: uiText("刷新最新上下文"),
-                  class: "text-slate-500 hover:text-slate-800 text-xs px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+                  "aria-label": uiText("刷新最新上下文"),
+                  class: "w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition cursor-pointer"
                 }, [
                   _createElementVNode("i", {
-                    class: _normalizeClass(["fa-solid fa-arrows-rotate", { 'fa-spin': _ctx.activeContext.loading }])
+                    class: _normalizeClass(["fa-solid fa-arrows-rotate text-xs", { 'fa-spin': _ctx.activeContext.loading }])
                   }, null, 2 /* CLASS */)
                 ], 8 /* PROPS */, ["onClick"]),
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: $event => (_ctx.showContextModal = false),
-                  class: "text-slate-500 hover:text-slate-800 cursor-pointer"
+                  "aria-label": uiText("关闭上下文检查器"),
+                  class: "w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
                 }, [
-                  _createElementVNode("i", { class: "fa-solid fa-xmark text-lg" })
+                  _createElementVNode("i", { class: "fa-solid fa-xmark text-base" })
                 ], 8 /* PROPS */, ["onClick"])
               ])
             ]),
             _createCommentVNode(" Mode Switcher Tabs: Prompt vs History "),
-            _createElementVNode("div", { class: "flex items-center space-x-2 bg-slate-100/80 p-1 rounded-xl text-xs" }, [
+            _createElementVNode("div", { class: "grid grid-cols-2 gap-1 bg-slate-100/80 p-1 rounded-xl text-xs" }, [
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => (_ctx.switchContextMode('prompt')),
-                class: _normalizeClass([_ctx.activeContext.mode === 'prompt' ? 'bg-white text-teal-800 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900 font-medium', "flex-1 py-1.5 px-3 rounded-lg transition text-center cursor-pointer flex items-center justify-center space-x-1.5"])
+                class: _normalizeClass([_ctx.activeContext.mode === 'prompt' ? 'bg-white text-teal-800 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900 font-medium', "py-1.5 px-2 rounded-lg transition text-center cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap"])
               }, [
-                _createElementVNode("i", { class: "fa-solid fa-bolt-lightning text-[11px] text-teal-600" }),
-                _createElementVNode("span", null, uiText("当前 Prompt 上下文 (") + _toDisplayString(_ctx.activeContext.mode === 'prompt' ? _ctx.activeContext.turns.length : (_ctx.activeContext.prompt_count || 0)) + ")", 1 /* TEXT */)
+                _createElementVNode("i", { class: "fa-solid fa-bolt-lightning text-[11px] text-teal-600 shrink-0" }),
+                _createElementVNode("span", { class: "truncate" }, uiText("Prompt (") + _toDisplayString(_ctx.activeContext.mode === 'prompt' ? _ctx.activeContext.turns.length : (_ctx.activeContext.prompt_count || 0)) + ")", 1 /* TEXT */)
               ], 10 /* CLASS, PROPS */, ["onClick"]),
               _createElementVNode("button", {
+                type: "button",
                 onClick: $event => (_ctx.switchContextMode('history')),
-                class: _normalizeClass([_ctx.activeContext.mode === 'history' ? 'bg-white text-indigo-800 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900 font-medium', "flex-1 py-1.5 px-3 rounded-lg transition text-center cursor-pointer flex items-center justify-center space-x-1.5"])
+                class: _normalizeClass([_ctx.activeContext.mode === 'history' ? 'bg-white text-indigo-800 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900 font-medium', "py-1.5 px-2 rounded-lg transition text-center cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap"])
               }, [
-                _createElementVNode("i", { class: "fa-solid fa-box-archive text-[11px] text-indigo-600" }),
-                _createElementVNode("span", null, uiText("长期全量历史存档 (") + _toDisplayString(_ctx.activeContext.total_messages || _ctx.activeContext.turns.length) + ")", 1 /* TEXT */)
+                _createElementVNode("i", { class: "fa-solid fa-box-archive text-[11px] text-indigo-600 shrink-0" }),
+                _createElementVNode("span", { class: "truncate" }, uiText("历史 (") + _toDisplayString(_ctx.activeContext.total_messages || _ctx.activeContext.turns.length) + ")", 1 /* TEXT */)
               ], 10 /* CLASS, PROPS */, ["onClick"])
             ]),
             _createCommentVNode(" Session Token & Context Metrics Summary Banner "),
@@ -6929,7 +7019,7 @@ export function renderBotDialogs(_ctx, _cache) {
               (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.activeContext.turns, (turn, idx) => {
                 return (_openBlock(), _createElementBlock("div", {
                   key: idx,
-                  class: _normalizeClass(["p-3 rounded-xl border transition group relative", turn.role === 'assistant' ? 'bg-teal-50/50 border-teal-200/80 ml-4' : 'bg-white border-slate-200/80 mr-4'])
+                  class: _normalizeClass(["p-3 rounded-xl border transition group relative", turn.role === 'assistant' ? 'bg-teal-50/50 border-teal-200/80 sm:ml-4' : 'bg-white border-slate-200/80 sm:mr-4'])
                 }, [
                   _createCommentVNode(" Turn Meta Header "),
                   _createElementVNode("div", { class: "flex items-center justify-between mb-1.5" }, [
@@ -6962,29 +7052,32 @@ export function renderBotDialogs(_ctx, _cache) {
               }), 128 /* KEYED_FRAGMENT */))
             ]),
             _createCommentVNode(" Footer "),
-            _createElementVNode("div", { class: "flex items-center justify-between pt-3 border-t border-slate-100 text-xs" }, [
-              _createElementVNode("span", { class: "text-slate-500 font-mono" }, _toDisplayString(_ctx.activeContext.mode === 'prompt' ? uiText("当前显示短程 Prompt 轮次") : uiText("当前显示全量长期历史归档")) + uiText("：共 ") + _toDisplayString(_ctx.activeContext.turns.length) + uiText(" 条"), 1 /* TEXT */),
-              _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+            _createElementVNode("div", { class: "flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs" }, [
+              _createElementVNode("span", { class: "text-slate-500 font-mono bot-mobile-hide" }, _toDisplayString(_ctx.activeContext.mode === 'prompt' ? uiText("短程 Prompt") : uiText("历史归档")) + uiText(" · 共 ") + _toDisplayString(_ctx.activeContext.turns.length) + uiText(" 条"), 1 /* TEXT */),
+              _createElementVNode("div", { class: "bot-modal-foot flex items-center gap-2" }, [
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: $event => (_ctx.triggerSessionHandoff(_ctx.activeContext.scope)),
                   disabled: _ctx.activeContext.turns.length === 0,
-                  class: "px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  class: "px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
                 }, [
-                  _createElementVNode("i", { class: "fa-solid fa-file-export mr-1" }),
-                  _createTextVNode(uiText("立即归档交接笔记 "))
+                  _createElementVNode("i", { class: "fa-solid fa-file-export" }),
+                  _createElementVNode("span", null, uiText("归档交接"))
                 ], 8 /* PROPS */, ["onClick", "disabled"]),
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: $event => (_ctx.clearSessionContext(_ctx.activeContext.scope)),
                   disabled: _ctx.activeContext.turns.length === 0,
-                  class: "px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  class: "px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
                 }, [
-                  _createElementVNode("i", { class: "fa-solid fa-trash-can mr-1" }),
-                  _createTextVNode(uiText("清空此会话 "))
+                  _createElementVNode("i", { class: "fa-solid fa-trash-can" }),
+                  _createElementVNode("span", null, uiText("清空会话"))
                 ], 8 /* PROPS */, ["onClick", "disabled"]),
                 _createElementVNode("button", {
+                  type: "button",
                   onClick: $event => (_ctx.showContextModal = false),
-                  class: "px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs cursor-pointer"
-                }, uiText(" 关闭 "), 8 /* PROPS */, ["onClick"])
+                  class: "px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs cursor-pointer bot-mobile-hide"
+                }, uiText("关闭"), 8 /* PROPS */, ["onClick"])
               ])
             ])
           ])
@@ -7216,7 +7309,7 @@ export function renderBotDialogs(_ctx, _cache) {
               ]))
             : (_openBlock(), _createElementBlock("div", {
                 key: 3,
-                class: "flex items-center gap-2"
+                class: "bot-modal-foot flex items-center gap-2"
               }, [
                 _createElementVNode("button", {
                   type: "button",

@@ -2,6 +2,16 @@
   width: auto;
   padding: 0 9px;
   margin-right: 12px;
+  gap: 6px;
+}
+.global-search.is-active {
+  background: var(--rose);
+  color: var(--accent);
+}
+.global-search .nav-btn-label {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .global-search kbd {
   padding: 1px 5px;
@@ -299,7 +309,8 @@ dialog .stack p {
   flex: 1;
 }
 @media (max-width: 780px) {
-  .global-search kbd {
+  .global-search kbd,
+  .global-search .nav-btn-label {
     display: none;
   }
   .global-search {
