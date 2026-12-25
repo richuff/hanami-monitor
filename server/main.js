@@ -80,6 +80,14 @@ const monitor = createMonitor({
   alerts: alertOptions(env),
 })
 const attempts = new Map()
+setInterval(() => {
+  const now = Date.now()
+  for (const [ip, list] of attempts) {
+    const recent = list.filter((t) => now - t < 60000)
+    if (recent.length) attempts.set(ip, recent)
+    else attempts.delete(ip)
+  }
+}, 5 * 60 * 1000).unref()
 const xuiProxyUrl = (env.HANAMI_XUI_PROXY_URL || '').trim()
 const xuiBasePath = (env.HANAMI_XUI_BASE_PATH || '').trim()
 const clipStreams = new Set()
