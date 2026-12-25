@@ -227,7 +227,7 @@ export default function InspectDrawer({ target, onClose }) {
                   </div>
                   <div className="table-wrap">
                     {!conns.live.length
-                      ? <Empty description="该组合当前没有活跃连接。" icon="wifi-off" />
+                      ? <Empty description="该组合当前没有活跃连接。" icon="ban" />
                       : <DataTable compact columns={liveColumns} rows={conns.live.map((r, i) => ({ ...r, __key: i }))} mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>} />}
                   </div>
                   <p className="panel-desc">仅对此刻仍存活的连接可见；Clash 只提供连接元数据（目标、端口、命中规则、收发字节），HTTPS 内容端到端加密，看不到报文正文。</p>
@@ -236,7 +236,7 @@ export default function InspectDrawer({ target, onClose }) {
                 <Sec title="历史连接明细" extra={`${conns.history.length} 条 · 最近 7 天`} collapsible defaultOpen>
                   <div className="table-wrap inspect-scroll inspect-scroll--table">
                     {!conns.history.length
-                      ? <Empty description="最近 7 天没有该组合的连接明细（只记录传输过数据的连接）。" icon="wifi-off" />
+                      ? <Empty description="最近 7 天没有该组合的连接明细（只记录传输过数据的连接）。" icon="ban" />
                       : <DataTable compact columns={historyColumns} rows={conns.history.map((r, i) => ({ ...r, __key: i }))} mobileValue={(r) => <b className="m-total">{fmtBytes((r.up || 0) + (r.down || 0))}</b>} />}
                   </div>
                   <p className="panel-desc">连接关闭后仍可回看具体连到了哪里、传了多少；连接元数据来自内核，不含报文正文。</p>

@@ -170,9 +170,9 @@ function formatCost(amount: number, currency: 'USD' | 'CNY' = 'USD'): string {
 }
 
 const WINDOW_TABS: readonly TabItem[] = [
-  { value: '7', label: uiText("近 7 天"), icon: 'calendar' },
-  { value: '14', label: uiText("近 14 天"), icon: 'bar-chart-3' },
-  { value: '30', label: uiText("近 30 天"), icon: 'trending-up' },
+  { value: '7', label: uiText("近 7 天"), icon: 'clock' },
+  { value: '14', label: uiText("近 14 天"), icon: 'pie-chart' },
+  { value: '30', label: uiText("近 30 天"), icon: 'activity' },
 ];
 
 const TOKEN_CHART_TABS: readonly TabItem[] = [
@@ -836,7 +836,7 @@ export function DailyStatsPage(): React.ReactElement {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-200/60 flex items-center justify-center shrink-0 mt-0.5">
-              <RuiIcon name="bar-chart-3" size={19} />
+              <RuiIcon name="pie-chart" size={19} />
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -1133,7 +1133,7 @@ export function DailyStatsPage(): React.ReactElement {
                   />
                 ) : (
                   <RuiEmpty
-                    icon="trending-up"
+                    icon="activity"
                     description={
                       tokenMode === 'cache'
                         ? uiText("所选周期内暂无缓存命中记录，连续多轮对话后将自动绘制命中率曲线")
@@ -1190,7 +1190,7 @@ export function DailyStatsPage(): React.ReactElement {
                   />
                 ) : (
                   <RuiEmpty
-                    icon={activityMode === 'tools' ? 'wrench' : 'bar-chart-3'}
+                    icon={activityMode === 'tools' ? 'wrench' : 'pie-chart'}
                     description={
                       activityMode === 'tools'
                         ? uiText("所选周期内暂无工具调用或表情包记录，触发工具与表情后将自动统计")

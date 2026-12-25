@@ -1229,33 +1229,40 @@ export default function ClashPage({ active, store }) {
     }
   };
 
-  const speedNode = (name) => runBusy("node:" + name, "测速中…", async () => {
-    try {
-      const r = (await delayNodeApi(name)).data;
-      if (r && r.ok) toast.success(`${name}：${r.delay} ms`);
-      else toast.warning(`${name} 测速失败：${(r && r.error) || "超时"}`);
-      reload();
-    } catch (e) {
-      if (!isAbortError(e)) toast.error("测速失败：" + e.message);
-    }
-  });
+  const speedNode = (name) => {
+    if (isServer) { toast.info("服务端模式仅支持只读查看"); return; }
+    return runBusy("node:" + name, "测速中…", async () => {
+      try {
+        const r = (await delayNodeApi(name)).data;
+        if (r && r.ok) toast.success(`${name}：${r.delay} ms`);
+        else toast.warning(`${name} 测速失败：${(r && r.error) || "超时"}`);
+        reload();
+      } catch (e) {
+        if (!isAbortError(e)) toast.error("测速失败：" + e.message);
+      }
+    });
+  };
 
-  const speedGroup = (group) => runBusy("group:" + group, "测速中…", async () => {
-    try {
-      const names = collectNodes(group);
-      if (!names.length) { toast.warning(`「${group}」没有可测速的节点`); return; }
-      const r = (await delayBatchApi(names, 3000, "delay-batch:g:" + group)).data;
-      if (!r) { toast.warning("未获取到测速结果"); return; }
-      const fastest = r.fastest ? `，最快 ${r.fastest.name} ${r.fastest.delay} ms` : "";
-      if (r.alive) toast.success(`${group}：${r.alive}/${r.total} 可用${fastest}`);
-      else toast.warning(`${group}：${r.total} 个节点全部超时`);
-      reload();
-    } catch (e) {
-      if (!isAbortError(e)) toast.error("整组测速失败：" + e.message);
-    }
-  });
+  const speedGroup = (group) => {
+    if (isServer) { toast.info("服务端模式仅支持只读查看"); return; }
+    return runBusy("group:" + group, "测速中…", async () => {
+      try {
+        const names = collectNodes(group);
+        if (!names.length) { toast.warning(`「${group}」没有可测速的节点`); return; }
+        const r = (await delayBatchApi(names, 3000, "delay-batch:g:" + group)).data;
+        if (!r) { toast.warning("未获取到测速结果"); return; }
+        const fastest = r.fastest ? `，最快 ${r.fastest.name} ${r.fastest.delay} ms` : "";
+        if (r.alive) toast.success(`${group}：${r.alive}/${r.total} 可用${fastest}`);
+        else toast.warning(`${group}：${r.total} 个节点全部超时`);
+        reload();
+      } catch (e) {
+        if (!isAbortError(e)) toast.error("整组测速失败：" + e.message);
+      }
+    });
+  };
 
   const speedAll = () => {
+    if (isServer) { toast.info("服务端模式仅支持只读查看"); return; }
     const names = collectNodes();
     if (!names.length) { toast.warning("暂无代理组数据，请先刷新"); return; }
     runBusy("__all__", `测速中 ${names.length} 个…`, async () => {
@@ -1283,6 +1290,7 @@ export default function ClashPage({ active, store }) {
   };
 
   const switchNode = (group, name, isCurrent) => {
+    if (isServer) { toast.info("服务端模式仅支持只读查看"); return; }
     if (isCurrent) { toast.info(`${group} 当前已在使用「${name}」`); return; }
     const key = `switch:${group}:${name}`;
     runBusy(key, "切换中…", async () => {
