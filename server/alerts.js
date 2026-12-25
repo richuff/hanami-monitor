@@ -72,6 +72,7 @@ export function createAlerts(db, event, options = alertOptions({})) {
     })
     // OneBot reports application errors inside an HTTP 200 response.
     if (res.ok && /\/send_private_msg\/?$/.test(url.pathname)) {
+      if (!res.body) throw new Error()
       const chunks = []
       let size = 0
       for await (const chunk of res.body) {
@@ -80,7 +81,7 @@ export function createAlerts(db, event, options = alertOptions({})) {
         chunks.push(chunk)
       }
       const payload = JSON.parse(Buffer.concat(chunks).toString())
-      if (payload.status !== 'ok' || payload.retcode !== 0) throw new Error()
+      if (payload?.status !== 'ok' || payload?.retcode !== 0) throw new Error()
     } else {
       await res.body?.cancel()
       if (!res.ok) throw new Error()
