@@ -652,6 +652,139 @@ dialog.profile-editor * {
   }
 }
 
+/* Compact single-line Auto-Reply & Role Threshold cards */
+.bot-body .bot-rw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.bot-body .bot-rw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 520px;
+}
+.bot-body .bot-rw-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--panel-soft, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--line, #e2e8f0);
+  min-width: 0;
+}
+.bot-body .bot-rw-label {
+  font-size: 11.5px;
+  color: var(--dim, #64748b);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bot-body .bot-rw-input,
+.bot-body .bot-th-input {
+  width: 54px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 2px 4px !important;
+  margin: 0 !important;
+  text-align: center !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border-radius: 6px !important;
+  background: var(--panel, #ffffff) !important;
+  color: var(--text, #1e293b);
+  border: 1px solid var(--line, #cbd5e1) !important;
+  flex-shrink: 0;
+}
+.bot-body .bot-th-presets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.bot-body .bot-th-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 500;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+@container botworkspace (max-width: 920px) {
+  .bot-body .bot-config-table tbody tr.bot-rw-row {
+    padding: 10px 12px !important;
+  }
+  .bot-body .bot-config-table tbody tr.bot-rw-row td + td {
+    margin-top: 8px !important;
+  }
+  .bot-body .bot-threshold-table tbody tr.bot-threshold-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 8px 12px !important;
+    flex-wrap: nowrap !important;
+  }
+  .bot-body .bot-threshold-table tbody tr.bot-threshold-row td {
+    display: flex !important;
+    align-items: center !important;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+  }
+  .bot-body .bot-threshold-table tbody tr.bot-threshold-row td.bot-th-role {
+    flex: 1 1 auto !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+    font-size: 12.5px !important;
+    order: 1;
+  }
+  .bot-body .bot-threshold-table tbody tr.bot-threshold-row td:nth-child(2) {
+    display: none !important;
+  }
+  .bot-body .bot-threshold-table tbody tr.bot-threshold-row td.bot-th-presets {
+    flex: 0 0 auto !important;
+    order: 2;
+    gap: 4px !important;
+  }
+  .bot-body .bot-threshold-table tbody tr.bot-threshold-row td.bot-th-input-cell {
+    flex: 0 0 auto !important;
+    order: 3;
+  }
+  .bot-body .bot-threshold-table .bot-th-input {
+    width: 52px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    font-size: 12px !important;
+  }
+}
+@container botworkspace (min-width: 921px) {
+  .bot-body .bot-rw-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 560px;
+  }
+  .bot-body .bot-threshold-table td.bot-th-presets {
+    display: table-cell;
+  }
+  .bot-body .bot-threshold-table td.bot-th-presets > button + button {
+    margin-left: 4px;
+  }
+}
+
 .bot-body h3.bot-model-name {
   white-space: normal;
   overflow-wrap: anywhere;

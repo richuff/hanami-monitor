@@ -244,8 +244,12 @@ export function useTrafficStore() {
     const pollOnce = (immediate = false) => {
       tickRef.current++;
       const tick = tickRef.current;
-      fetchSnapshot(immediate);
       const t = ref.current.tab;
+      // 非实时列表页（stats / manage）降频为 6s 拉一次快照，减少 67% 无效轮询
+      const isSlowTab = t === "stats" || t === "manage";
+      if (immediate || !isSlowTab || tick % 3 === 0) {
+        fetchSnapshot(immediate);
+      }
       if (t === "records" && (immediate || tick % 2 === 0)) fetchRecords({ priority: immediate, silent: true });
       else if (t === "stats" && (immediate || tick % 3 === 0)) fetchStats({ priority: immediate, silent: true });
     };

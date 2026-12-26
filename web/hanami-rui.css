@@ -346,11 +346,13 @@ label .rui-select {
   z-index: 40;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style;
 }
 .petals.global-petals span {
   top: -28px;
   height: 100vh;
   animation-name: globalFall;
+  will-change: transform;
 }
 .petals.global-petals i {
   opacity: 0.56;
@@ -1149,9 +1151,9 @@ dialog.dialog-compare {
     height: 44px;
     border-radius: 50%;
     border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     color: var(--strong);
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
     opacity: 0;

@@ -4399,35 +4399,38 @@ export function renderBotViews(_ctx, _cache) {
                                     ])
                                   ])
                                 ]),
-                                _createElementVNode("tr", { class: "hover:bg-slate-50/80 transition" }, [
+                                _createElementVNode("tr", { class: "bot-rw-row hover:bg-slate-50/80 transition" }, [
                                   _createElementVNode("td", { class: "py-3 px-4" }, [
-                                    _createElementVNode("div", { class: "font-bold text-slate-800" }, uiText("智能回复欲望与环境搭话计算")),
-                                    _createElementVNode("div", { class: "text-[11px] text-slate-500" }, uiText("基础欲望阈值、闲置搭话概率、刚聊过加权增益与持续窗口"))
-                                  ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 font-mono text-[11px] text-slate-500" }, "reply_worthiness.*"),
-                                  _createElementVNode("td", { class: "py-3 px-4 space-y-2" }, [
-                                    _createElementVNode("div", { class: "flex items-center space-x-2" }, [
+                                    _createElementVNode("div", { class: "bot-rw-head" }, [
+                                      _createElementVNode("div", { class: "min-w-0" }, [
+                                        _createElementVNode("div", { class: "font-bold text-slate-800 whitespace-nowrap" }, "自动回复设置"),
+                                        _createElementVNode("div", { class: "text-[11px] text-slate-500 truncate" }, "阈值、搭话概率与热聊窗口")
+                                      ]),
                                       _createElementVNode("button", {
                                         type: "button",
+                                        "aria-label": "启用自动回复判断",
+                                        title: "启用自动回复判断",
                                         onClick: $event => (_ctx.agentConfig.reply_worthiness.enable = !_ctx.agentConfig.reply_worthiness.enable),
-                                        class: _normalizeClass(["relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer", _ctx.agentConfig.reply_worthiness.enable ? 'bg-teal-600' : 'bg-slate-300'])
+                                        class: _normalizeClass(["bot-rw-switch relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer", _ctx.agentConfig.reply_worthiness.enable ? 'bg-teal-600' : 'bg-slate-300'])
                                       }, [
                                         _createElementVNode("span", {
                                           class: _normalizeClass(["inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform duration-200", _ctx.agentConfig.reply_worthiness.enable ? 'translate-x-4' : 'translate-x-0.5'])
                                         }, null, 2 /* CLASS */)
-                                      ], 10 /* CLASS, PROPS */, ["onClick"]),
-                                      _createElementVNode("span", { class: "text-xs" }, uiText("启用智能回复欲望计算模型"))
-                                    ]),
-                                    _createElementVNode("div", { class: "grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 max-w-xl" }, [
-                                      _createElementVNode("div", { class: "p-2 rounded-lg bg-slate-50 border border-slate-200" }, [
-                                        _createElementVNode("div", { class: "text-[10px] text-slate-500" }, uiText("全局基础阈值:")),
+                                      ], 10 /* CLASS, PROPS */, ["onClick"])
+                                    ])
+                                  ]),
+                                  _createElementVNode("td", { class: "py-3 px-4 font-mono text-[11px] text-slate-500" }, "reply_worthiness.*"),
+                                  _createElementVNode("td", { class: "py-3 px-4" }, [
+                                    _createElementVNode("div", { class: "bot-rw-grid" }, [
+                                      _createElementVNode("div", { class: "bot-rw-item" }, [
+                                        _createElementVNode("span", { class: "bot-rw-label" }, "基础阈值"),
                                         _withDirectives(_createElementVNode("input", {
                                           "onUpdate:modelValue": $event => ((_ctx.agentConfig.reply_worthiness.threshold) = $event),
                                           type: "number",
                                           step: "0.05",
                                           min: "0",
                                           max: "1",
-                                          class: "w-full mt-1 p-1 text-center rounded bg-white border border-slate-200 font-mono text-xs"
+                                          class: "bot-rw-input"
                                         }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                           [
                                             _vModelText,
@@ -4437,15 +4440,15 @@ export function renderBotViews(_ctx, _cache) {
                                           ]
                                         ])
                                       ]),
-                                      _createElementVNode("div", { class: "p-2 rounded-lg bg-slate-50 border border-slate-200" }, [
-                                        _createElementVNode("div", { class: "text-[10px] text-slate-500" }, uiText("环境搭话概率:")),
+                                      _createElementVNode("div", { class: "bot-rw-item" }, [
+                                        _createElementVNode("span", { class: "bot-rw-label" }, "搭话概率"),
                                         _withDirectives(_createElementVNode("input", {
                                           "onUpdate:modelValue": $event => ((_ctx.agentConfig.reply_worthiness.ambient_reply_probability) = $event),
                                           type: "number",
                                           step: "0.01",
                                           min: "0",
                                           max: "1",
-                                          class: "w-full mt-1 p-1 text-center rounded bg-white border border-slate-200 font-mono text-xs"
+                                          class: "bot-rw-input"
                                         }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                           [
                                             _vModelText,
@@ -4455,15 +4458,15 @@ export function renderBotViews(_ctx, _cache) {
                                           ]
                                         ])
                                       ]),
-                                      _createElementVNode("div", { class: "p-2 rounded-lg bg-slate-50 border border-slate-200" }, [
-                                        _createElementVNode("div", { class: "text-[10px] text-slate-500" }, uiText("刚聊过加权提升:")),
+                                      _createElementVNode("div", { class: "bot-rw-item" }, [
+                                        _createElementVNode("span", { class: "bot-rw-label" }, "热聊加权"),
                                         _withDirectives(_createElementVNode("input", {
                                           "onUpdate:modelValue": $event => ((_ctx.agentConfig.reply_worthiness.recent_conversation_boost) = $event),
                                           type: "number",
                                           step: "0.05",
                                           min: "0",
                                           max: "1",
-                                          class: "w-full mt-1 p-1 text-center rounded bg-white border border-slate-200 font-mono text-xs"
+                                          class: "bot-rw-input"
                                         }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                           [
                                             _vModelText,
@@ -4473,15 +4476,15 @@ export function renderBotViews(_ctx, _cache) {
                                           ]
                                         ])
                                       ]),
-                                      _createElementVNode("div", { class: "p-2 rounded-lg bg-slate-50 border border-slate-200" }, [
-                                        _createElementVNode("div", { class: "text-[10px] text-slate-500" }, uiText("热聊窗口 (秒):")),
+                                      _createElementVNode("div", { class: "bot-rw-item" }, [
+                                        _createElementVNode("span", { class: "bot-rw-label" }, "热聊秒数"),
                                         _withDirectives(_createElementVNode("input", {
                                           "onUpdate:modelValue": $event => ((_ctx.agentConfig.reply_worthiness.recent_conversation_window) = $event),
                                           type: "number",
                                           step: "10",
                                           min: "10",
                                           max: "600",
-                                          class: "w-full mt-1 p-1 text-center rounded bg-white border border-slate-200 font-mono text-xs"
+                                          class: "bot-rw-input"
                                         }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                           [
                                             _vModelText,
@@ -4498,38 +4501,38 @@ export function renderBotViews(_ctx, _cache) {
                             ])
                           ]),
                           _createCommentVNode(" Dedicated Fillable Thresholds Table "),
-                          _createElementVNode("div", { class: "overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs" }, [
-                            _createElementVNode("div", { class: "p-3 bg-slate-50/90 border-b border-slate-200 flex items-center justify-between" }, [
-                              _createElementVNode("div", { class: "flex items-center space-x-2" }, [
-                                _createElementVNode("i", { class: "fa-solid fa-table text-teal-600" }),
-                                _createElementVNode("span", { class: "text-xs font-bold text-slate-800" }, uiText("各角色回复欲望判定阈值对照表 (user_profiles.default_thresholds)"))
+                          _createElementVNode("div", { class: "bot-threshold-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs" }, [
+                            _createElementVNode("div", { class: "bot-threshold-header px-3.5 py-2.5 bg-slate-50/90 border-b border-slate-200 flex items-center justify-between gap-2" }, [
+                              _createElementVNode("div", { class: "flex items-center space-x-1.5 min-w-0" }, [
+                                _createElementVNode("i", { class: "fa-solid fa-table text-teal-600 text-xs shrink-0" }),
+                                _createElementVNode("span", { class: "text-xs font-bold text-slate-800 whitespace-nowrap" }, "角色默认阈值")
                               ]),
-                              _createElementVNode("span", { class: "text-[11px] text-slate-500" }, uiText("阈值区间 0.00 ~ 1.00，数值越小越优先搭理回复"))
+                              _createElementVNode("span", { class: "text-[11px] text-slate-500 whitespace-nowrap shrink-0" }, "0–1 越小越易回")
                             ]),
-                            _createElementVNode("table", { class: "bot-config-table min-w-full divide-y divide-slate-200 text-xs" }, [
+                            _createElementVNode("table", { class: "bot-config-table bot-threshold-table min-w-full divide-y divide-slate-200 text-xs" }, [
                               _createElementVNode("thead", { class: "bg-slate-50 text-slate-600 font-bold" }, [
                                 _createElementVNode("tr", null, [
-                                  _createElementVNode("th", { class: "py-2.5 px-4 text-left" }, uiText("角色身份 (Role)")),
-                                  _createElementVNode("th", { class: "py-2.5 px-4 text-left" }, uiText("角色定位说明")),
-                                  _createElementVNode("th", { class: "py-2.5 px-4 text-left w-48" }, uiText("触发欲望阈值 (0.00~1.00)")),
-                                  _createElementVNode("th", { class: "py-2.5 px-4 text-left w-52" }, uiText("快捷预设设定"))
+                                  _createElementVNode("th", { class: "py-2 px-4 text-left" }, "角色"),
+                                  _createElementVNode("th", { class: "py-2 px-4 text-left" }, "说明"),
+                                  _createElementVNode("th", { class: "py-2 px-4 text-left w-36" }, "阈值"),
+                                  _createElementVNode("th", { class: "py-2 px-4 text-left w-40" }, "预设")
                                 ])
                               ]),
                               _createElementVNode("tbody", { class: "divide-y divide-slate-100 text-slate-700" }, [
-                                _createElementVNode("tr", { class: "hover:bg-purple-50/40 transition" }, [
-                                  _createElementVNode("td", { class: "py-3 px-4 font-bold text-purple-800 flex items-center space-x-1.5" }, [
+                                _createElementVNode("tr", { class: "bot-threshold-row hover:bg-purple-50/40 transition" }, [
+                                  _createElementVNode("td", { class: "bot-th-role py-2.5 px-4 font-bold text-purple-800 flex items-center space-x-1.5" }, [
                                     _createElementVNode("i", { class: "fa-solid fa-crown text-purple-600" }),
-                                    _createElementVNode("span", null, uiText("专属主人 (master)"))
+                                    _createElementVNode("span", null, "主人")
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 text-slate-600" }, uiText("拥有专属特权与最高信任，必须 100% 优先响应")),
-                                  _createElementVNode("td", { class: "py-3 px-4" }, [
+                                  _createElementVNode("td", { class: "py-2.5 px-4 text-slate-500" }, "最高优先级，必回"),
+                                  _createElementVNode("td", { class: "bot-th-input-cell py-2.5 px-4" }, [
                                     _withDirectives(_createElementVNode("input", {
                                       "onUpdate:modelValue": $event => ((_ctx.agentConfig.user_profiles.default_thresholds.master) = $event),
                                       type: "number",
                                       step: "0.05",
                                       min: "0",
                                       max: "1",
-                                      class: "w-28 p-1.5 text-center rounded-lg bg-slate-50 border border-slate-200 font-mono font-bold text-purple-800 focus:bg-white focus:outline-none"
+                                      class: "bot-th-input text-purple-800"
                                     }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                       [
                                         _vModelText,
@@ -4539,33 +4542,33 @@ export function renderBotViews(_ctx, _cache) {
                                       ]
                                     ])
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 space-x-1" }, [
+                                  _createElementVNode("td", { class: "bot-th-presets py-2.5 px-4" }, [
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.master = 0.0),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-purple-100 text-purple-800 hover:bg-purple-200 cursor-pointer"
-                                    }, uiText(" 0.00 (必回) "), 8 /* PROPS */, ["onClick"]),
+                                      class: "bot-th-pill bg-purple-100 text-purple-800 hover:bg-purple-200"
+                                    }, "0.00", 8 /* PROPS */, ["onClick"]),
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.master = 0.05),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
-                                    }, " 0.05 ", 8 /* PROPS */, ["onClick"])
+                                      class: "bot-th-pill bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                    }, "0.05", 8 /* PROPS */, ["onClick"])
                                   ])
                                 ]),
-                                _createElementVNode("tr", { class: "hover:bg-amber-50/40 transition" }, [
-                                  _createElementVNode("td", { class: "py-3 px-4 font-bold text-amber-800 flex items-center space-x-1.5" }, [
+                                _createElementVNode("tr", { class: "bot-threshold-row hover:bg-amber-50/40 transition" }, [
+                                  _createElementVNode("td", { class: "bot-th-role py-2.5 px-4 font-bold text-amber-800 flex items-center space-x-1.5" }, [
                                     _createElementVNode("i", { class: "fa-solid fa-star text-amber-500" }),
-                                    _createElementVNode("span", null, uiText("VIP 关注群友 (vip)"))
+                                    _createElementVNode("span", null, "VIP")
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 text-slate-600" }, uiText("核心管理、高好感度或高频互动成员，极优先回复")),
-                                  _createElementVNode("td", { class: "py-3 px-4" }, [
+                                  _createElementVNode("td", { class: "py-2.5 px-4 text-slate-500" }, "核心群友，优先回复"),
+                                  _createElementVNode("td", { class: "bot-th-input-cell py-2.5 px-4" }, [
                                     _withDirectives(_createElementVNode("input", {
                                       "onUpdate:modelValue": $event => ((_ctx.agentConfig.user_profiles.default_thresholds.vip) = $event),
                                       type: "number",
                                       step: "0.05",
                                       min: "0",
                                       max: "1",
-                                      class: "w-28 p-1.5 text-center rounded-lg bg-slate-50 border border-slate-200 font-mono font-bold text-amber-800 focus:bg-white focus:outline-none"
+                                      class: "bot-th-input text-amber-800"
                                     }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                       [
                                         _vModelText,
@@ -4575,33 +4578,33 @@ export function renderBotViews(_ctx, _cache) {
                                       ]
                                     ])
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 space-x-1" }, [
+                                  _createElementVNode("td", { class: "bot-th-presets py-2.5 px-4" }, [
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.vip = 0.05),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-amber-100 text-amber-800 hover:bg-amber-200 cursor-pointer"
-                                    }, uiText(" 0.05 (秒回) "), 8 /* PROPS */, ["onClick"]),
+                                      class: "bot-th-pill bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                    }, "0.05", 8 /* PROPS */, ["onClick"]),
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.vip = 0.10),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
-                                    }, " 0.10 ", 8 /* PROPS */, ["onClick"])
+                                      class: "bot-th-pill bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                    }, "0.10", 8 /* PROPS */, ["onClick"])
                                   ])
                                 ]),
-                                _createElementVNode("tr", { class: "hover:bg-emerald-50/40 transition" }, [
-                                  _createElementVNode("td", { class: "py-3 px-4 font-bold text-emerald-800 flex items-center space-x-1.5" }, [
+                                _createElementVNode("tr", { class: "bot-threshold-row hover:bg-emerald-50/40 transition" }, [
+                                  _createElementVNode("td", { class: "bot-th-role py-2.5 px-4 font-bold text-emerald-800 flex items-center space-x-1.5" }, [
                                     _createElementVNode("i", { class: "fa-solid fa-user text-emerald-600" }),
-                                    _createElementVNode("span", null, uiText("普通群友 (normal)"))
+                                    _createElementVNode("span", null, "普通")
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 text-slate-600" }, uiText("日常正常社交与提问交流，保持适度自然的交流频率")),
-                                  _createElementVNode("td", { class: "py-3 px-4" }, [
+                                  _createElementVNode("td", { class: "py-2.5 px-4 text-slate-500" }, "日常正常交流频率"),
+                                  _createElementVNode("td", { class: "bot-th-input-cell py-2.5 px-4" }, [
                                     _withDirectives(_createElementVNode("input", {
                                       "onUpdate:modelValue": $event => ((_ctx.agentConfig.user_profiles.default_thresholds.normal) = $event),
                                       type: "number",
                                       step: "0.05",
                                       min: "0",
                                       max: "1",
-                                      class: "w-28 p-1.5 text-center rounded-lg bg-slate-50 border border-slate-200 font-mono font-bold text-emerald-800 focus:bg-white focus:outline-none"
+                                      class: "bot-th-input text-emerald-800"
                                     }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                       [
                                         _vModelText,
@@ -4611,33 +4614,33 @@ export function renderBotViews(_ctx, _cache) {
                                       ]
                                     ])
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 space-x-1" }, [
+                                  _createElementVNode("td", { class: "bot-th-presets py-2.5 px-4" }, [
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.normal = 0.15),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-emerald-100 text-emerald-800 hover:bg-emerald-200 cursor-pointer"
-                                    }, uiText(" 0.15 (常态) "), 8 /* PROPS */, ["onClick"]),
+                                      class: "bot-th-pill bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                    }, "0.15", 8 /* PROPS */, ["onClick"]),
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.normal = 0.20),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
-                                    }, " 0.20 ", 8 /* PROPS */, ["onClick"])
+                                      class: "bot-th-pill bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                    }, "0.20", 8 /* PROPS */, ["onClick"])
                                   ])
                                 ]),
-                                _createElementVNode("tr", { class: "hover:bg-orange-50/40 transition" }, [
-                                  _createElementVNode("td", { class: "py-3 px-4 font-bold text-orange-800 flex items-center space-x-1.5" }, [
+                                _createElementVNode("tr", { class: "bot-threshold-row hover:bg-orange-50/40 transition" }, [
+                                  _createElementVNode("td", { class: "bot-th-role py-2.5 px-4 font-bold text-orange-800 flex items-center space-x-1.5" }, [
                                     _createElementVNode("i", { class: "fa-solid fa-volume-high text-orange-500" }),
-                                    _createElementVNode("span", null, uiText("话痨刷屏 (noisy)"))
+                                    _createElementVNode("span", null, "话痨")
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 text-slate-600" }, uiText("频繁刷屏发无意义灌水消息，大幅提高门槛减少插嘴")),
-                                  _createElementVNode("td", { class: "py-3 px-4" }, [
+                                  _createElementVNode("td", { class: "py-2.5 px-4 text-slate-500" }, "刷屏灌水，适度克制"),
+                                  _createElementVNode("td", { class: "bot-th-input-cell py-2.5 px-4" }, [
                                     _withDirectives(_createElementVNode("input", {
                                       "onUpdate:modelValue": $event => ((_ctx.agentConfig.user_profiles.default_thresholds.noisy) = $event),
                                       type: "number",
                                       step: "0.05",
                                       min: "0",
                                       max: "1",
-                                      class: "w-28 p-1.5 text-center rounded-lg bg-slate-50 border border-slate-200 font-mono font-bold text-orange-800 focus:bg-white focus:outline-none"
+                                      class: "bot-th-input text-orange-800"
                                     }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                       [
                                         _vModelText,
@@ -4647,33 +4650,33 @@ export function renderBotViews(_ctx, _cache) {
                                       ]
                                     ])
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 space-x-1" }, [
+                                  _createElementVNode("td", { class: "bot-th-presets py-2.5 px-4" }, [
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.noisy = 0.50),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-orange-100 text-orange-800 hover:bg-orange-200 cursor-pointer"
-                                    }, uiText(" 0.50 (克制) "), 8 /* PROPS */, ["onClick"]),
+                                      class: "bot-th-pill bg-orange-100 text-orange-800 hover:bg-orange-200"
+                                    }, "0.50", 8 /* PROPS */, ["onClick"]),
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.noisy = 0.60),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
-                                    }, " 0.60 ", 8 /* PROPS */, ["onClick"])
+                                      class: "bot-th-pill bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                    }, "0.60", 8 /* PROPS */, ["onClick"])
                                   ])
                                 ]),
-                                _createElementVNode("tr", { class: "hover:bg-gray-100/60 transition" }, [
-                                  _createElementVNode("td", { class: "py-3 px-4 font-bold text-gray-700 flex items-center space-x-1.5" }, [
+                                _createElementVNode("tr", { class: "bot-threshold-row hover:bg-gray-100/60 transition" }, [
+                                  _createElementVNode("td", { class: "bot-th-role py-2.5 px-4 font-bold text-gray-700 flex items-center space-x-1.5" }, [
                                     _createElementVNode("i", { class: "fa-solid fa-robot text-gray-500" }),
-                                    _createElementVNode("span", null, uiText("群内机器人 (bot)"))
+                                    _createElementVNode("span", null, "机器人")
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 text-slate-600" }, uiText("其他自动回复机器人，设为极高阈值彻底杜绝无限对轰")),
-                                  _createElementVNode("td", { class: "py-3 px-4" }, [
+                                  _createElementVNode("td", { class: "py-2.5 px-4 text-slate-500" }, "防套娃，极少回应"),
+                                  _createElementVNode("td", { class: "bot-th-input-cell py-2.5 px-4" }, [
                                     _withDirectives(_createElementVNode("input", {
                                       "onUpdate:modelValue": $event => ((_ctx.agentConfig.user_profiles.default_thresholds.bot) = $event),
                                       type: "number",
                                       step: "0.05",
                                       min: "0",
                                       max: "1",
-                                      class: "w-28 p-1.5 text-center rounded-lg bg-slate-50 border border-slate-200 font-mono font-bold text-gray-700 focus:bg-white focus:outline-none"
+                                      class: "bot-th-input text-gray-700"
                                     }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
                                       [
                                         _vModelText,
@@ -4683,17 +4686,17 @@ export function renderBotViews(_ctx, _cache) {
                                       ]
                                     ])
                                   ]),
-                                  _createElementVNode("td", { class: "py-3 px-4 space-x-1" }, [
+                                  _createElementVNode("td", { class: "bot-th-presets py-2.5 px-4" }, [
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.bot = 0.95),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-gray-200 text-gray-800 hover:bg-gray-300 cursor-pointer"
-                                    }, uiText(" 0.95 (极少理会) "), 8 /* PROPS */, ["onClick"]),
+                                      class: "bot-th-pill bg-gray-200 text-gray-800 hover:bg-gray-300"
+                                    }, "0.95", 8 /* PROPS */, ["onClick"]),
                                     _createElementVNode("button", {
                                       type: "button",
                                       onClick: $event => (_ctx.agentConfig.user_profiles.default_thresholds.bot = 1.0),
-                                      class: "px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
-                                    }, uiText(" 1.00 (完全屏蔽) "), 8 /* PROPS */, ["onClick"])
+                                      class: "bot-th-pill bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                    }, "1.00", 8 /* PROPS */, ["onClick"])
                                   ])
                                 ])
                               ])

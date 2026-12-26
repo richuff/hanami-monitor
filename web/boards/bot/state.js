@@ -321,7 +321,7 @@ export function createBotState(store) {
     } else if (item.id === 'action_snowluma') {
       window.open('/snowluma', '_blank', 'noopener,noreferrer')
     } else if (item.id === 'action_refresh') {
-      refreshAll()
+      refreshTab(true)
     }
   }
 
@@ -2286,7 +2286,8 @@ export function createBotState(store) {
         showContextModal.value = false
         activeContext.turns = []
       }
-      await Promise.all([fetchSessionsAndMetrics(), fetchTraces(), fetchMemoryStats()])
+      await Promise.all([fetchSessionsAndMetrics(), fetchMemoryStats()])
+      delete _tabFetchedAt.traces
     } catch (e) {
       showToast(`${uiText('彻底删除失败:')} ${e.message}`, 'error')
     }
@@ -2373,8 +2374,20 @@ export function createBotState(store) {
   const fetchTraces = async () => {
     tracesData.loading = true
     try {
-      const res = await apiFetch('/api/traces?limit=100')
-      tracesData.traces = res.traces || []
+      const prevDetails = new Map()
+      for (const old of tracesData.traces || []) {
+        if (old && old.trace_id && old.steps_loaded && Array.isArray(old.steps)) {
+          prevDetails.set(old.trace_id, old)
+        }
+      }
+      const res = await apiFetch('/api/traces?limit=25&summary=1')
+      tracesData.traces = (res.traces || []).map((t) => {
+        const cached = prevDetails.get(t.trace_id)
+        if (cached && t.steps_loaded === false) {
+          return { ...t, steps: cached.steps, traceback: cached.traceback, steps_loaded: true }
+        }
+        return t
+      })
       if (res.summary) tracesData.summary = res.summary
       if (res.context_window) {
         tracesData.context_window = res.context_window
@@ -2428,8 +2441,28 @@ export function createBotState(store) {
     return list
   })
 
-  const toggleTraceExpand = (traceId) => {
-    expandedTraceId.value = expandedTraceId.value === traceId ? '' : traceId
+  const toggleTraceExpand = async (traceId) => {
+    if (expandedTraceId.value === traceId) {
+      expandedTraceId.value = ''
+      return
+    }
+    expandedTraceId.value = traceId
+    const target = (tracesData.traces || []).find((t) => t.trace_id === traceId)
+    if (!target || target.steps_loaded || (Array.isArray(target.steps) && target.steps.length > 0)) {
+      return
+    }
+    try {
+      target._loadingSteps = true
+      const detail = await apiFetch(`/api/traces/${encodeURIComponent(traceId)}`)
+      if (detail && detail.trace) {
+        Object.assign(target, detail.trace, { steps_loaded: true, _loadingSteps: false })
+      } else {
+        target._loadingSteps = false
+      }
+    } catch (e) {
+      target._loadingSteps = false
+      console.error('Failed to fetch trace detail:', e)
+    }
   }
 
   const clearTraces = async () => {
@@ -2470,7 +2503,9 @@ export function createBotState(store) {
     if (contextConfigSaving.value) return
     contextConfigForm.shared_group_context = !contextConfigForm.shared_group_context
     await saveContextWindowConfig()
-    await Promise.all([fetchSessionsAndMetrics(), fetchTraces()])
+    delete _tabFetchedAt.sessions_metrics
+    delete _tabFetchedAt.traces
+    await (currentTab.value === 'traces' ? fetchTraces() : fetchSessionsAndMetrics())
   }
 
   const triggerSharedContextHandoff = async () => {
@@ -2485,7 +2520,9 @@ export function createBotState(store) {
       })
       if (res.context_window) tracesData.context_window = res.context_window
       showToast(res.detail || uiText('已完成交接文档归档并清理上下文'))
-      await Promise.all([fetchTraces(), fetchSessionsAndMetrics()])
+      delete _tabFetchedAt.sessions_metrics
+      delete _tabFetchedAt.traces
+      await (currentTab.value === 'traces' ? fetchTraces() : fetchSessionsAndMetrics())
     } catch (e) {
       showToast(`${uiText('交接清理失败:')} ${e.message}`, 'error')
     } finally {
@@ -3493,11 +3530,11 @@ export function createBotState(store) {
     clearInterval(logsWs)
     logsWs = setInterval(() => {
       if (!document.hidden) fetchLogsRest()
-    }, 2000)
+    }, 3000)
   }
   const fetchLogsRest = async () => {
     try {
-      const res = await apiFetch('/api/logs?limit=300')
+      const res = await apiFetch('/api/logs?limit=100')
       logs.value = res.logs || []
       logsWsConnected.value = true
       if (logsAutoScroll.value) {
@@ -3755,27 +3792,26 @@ export function createBotState(store) {
   const refreshAll = async () => {
     loading.value = true
     try {
-      await Promise.all([
-        fetchOverview(),
-        fetchMemoryStats(),
-        fetchTasks(),
-        loadPrompts(),
-        fetchToolsAndMcp(),
-        fetchPlugins(),
-        fetchCircuitBreaker(),
-        fetchSessionsAndMetrics(),
-        fetchTraces(),
-        fetchDshStatus(),
-        fetchUsers(),
-        fetchProviders(),
-      ])
-      if (memoryMode.value === 'browse') fetchMemories(1)
+      // 按需刷新：清掉其余 Tab 的时间缓存，只立即拉取当前页面与顶部模型下拉所需供应商
+      for (const k of Object.keys(_tabFetchedAt)) delete _tabFetchedAt[k]
+      const tasks = [refreshTab(true)]
+      if (currentTab.value !== 'providers' && !(providersData.providers || []).length) {
+        tasks.push(fetchProviders())
+      }
+      await Promise.all(tasks)
     } finally {
       loading.value = false
     }
   }
 
-  const refreshTab = () => {
+  const _tabFetchedAt = Object.create(null)
+  const TAB_CACHE_TTL_MS = 10000
+  const refreshTab = (force = true) => {
+    const tab = currentTab.value
+    const now = Date.now()
+    if (!force && _tabFetchedAt[tab] && now - _tabFetchedAt[tab] < TAB_CACHE_TTL_MS) {
+      return Promise.resolve()
+    }
     const readers = {
       overview: () => Promise.all([fetchOverview(), fetchMemoryStats()]),
       daily_stats: fetchOverview,
@@ -3793,14 +3829,19 @@ export function createBotState(store) {
       groups: () => Promise.all([fetchOverview(), fetchPlugins()]),
       config: loadPrompts,
     }
-    return readers[currentTab.value]?.()
+    const fn = readers[tab]
+    if (!fn) return undefined
+    _tabFetchedAt[tab] = now
+    return fn()
   }
-  watch(currentTab, refreshTab)
+  watch(currentTab, () => refreshTab(false))
   onMounted(() => {
     const controller = new AbortController()
+    let pollTimer = 0
     onUnmounted(() => {
       controller.abort()
       clearInterval(logsWs)
+      clearInterval(pollTimer)
       clearTimeout(toastTimer)
       if (avatarUrl.value) URL.revokeObjectURL(avatarUrl.value)
     })
@@ -3812,8 +3853,10 @@ export function createBotState(store) {
         }
       })
       .catch(() => {})
-    refreshTab()
-    fetchProviders()
+    refreshTab(true)
+    if (currentTab.value !== 'providers') {
+      fetchProviders()
+    }
     window.addEventListener(
       'click',
       (e) => {
@@ -3850,7 +3893,7 @@ export function createBotState(store) {
       { signal: controller.signal },
     )
     let lastPollTick = Date.now()
-    const pollTimer = setInterval(() => {
+    pollTimer = setInterval(() => {
       if (document.hidden) return // 页面不可见时彻底休眠
       let intervalMs = 15000
       try {
@@ -3899,7 +3942,6 @@ export function createBotState(store) {
         if (currentTab.value === 'providers') fetchProviders()
       }
     }, 5000)
-    onUnmounted(() => clearInterval(pollTimer))
   })
   return {
     avatarUrl,
