@@ -415,27 +415,45 @@ export function createBotState(store) {
     }, stayTime)
   }
 
-  // HTTP Client helper
+  // HTTP Client helper（附带并发 GET 去重，避免双触或切换竞态重复请求）
+  const _inflightGets = new Map()
   const apiFetch = async (url, options = {}) => {
-    try {
-      const resp = await boardFetch('bot' + url, options)
-      if (!resp.ok) {
-        const errData = await resp.json().catch(() => ({}))
-        throw new Error(errData.detail || errData.error || `HTTP ${resp.status}`)
-      }
-      return await resp.json()
-    } catch (err) {
-      if (err.message !== 'Unauthorized') {
-        showToast(err.message, 'error')
-      }
-      throw err
+    const method = String(options.method || 'GET').toUpperCase()
+    const isDedupeGet = method === 'GET' && !options.signal
+    if (isDedupeGet && _inflightGets.has(url)) {
+      return _inflightGets.get(url)
     }
+    const task = (async () => {
+      try {
+        const resp = await boardFetch('bot' + url, options)
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}))
+          throw new Error(errData.detail || errData.error || `HTTP ${resp.status}`)
+        }
+        return await resp.json()
+      } catch (err) {
+        if (err.message !== 'Unauthorized') {
+          showToast(err.message, 'error')
+        }
+        throw err
+      }
+    })()
+    if (isDedupeGet) {
+      _inflightGets.set(url, task)
+      const clear = () => {
+        if (_inflightGets.get(url) === task) _inflightGets.delete(url)
+      }
+      task.then(clear, clear)
+    }
+    return task
   }
 
   // Fetch Overview (when WS transitions from disconnected -> connected, silently refresh active view)
   let lastWsConnected = null
   const fetchOverview = async () => {
-    void fetchJmProgress()
+    if (currentTab.value === 'overview' || currentTab.value === 'plugins') {
+      void fetchJmProgress()
+    }
     try {
       const data = await apiFetch('/api/overview')
       const nowConnected = Boolean(data.bot && data.bot.connected)
