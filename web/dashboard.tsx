@@ -129,38 +129,33 @@ export function Dashboard() {
   return (
     <>
       {!(mobile && (filter === 'bot' || filter === 'traffic')) && (
-        <>
-          <div className="page-title board-title">
-            <h1>{directory ? uiText('服务导航') : uiText('综合看板')}</h1>
-            {!mobile && !consoleView && !directory && sources.length > 0 && (
-              <RuiSelect
-                ariaLabel={uiText('看板趋势采样范围')}
-                searchable={false}
-                className="hanami-select-compact"
-                value={String(limit)}
-                options={[60, 120, 240].map((n) => ({
-                  value: String(n),
-                  label: uiText('近 ') + n + uiText(' 次采样'),
-                }))}
-                onChange={(v) => setLimit(Number(v))}
-              />
-            )}
+        <div className="board-nav">
+          <div className="telemetry-tabs board-view-tabs" role="group" aria-label={uiText('看板视图')}>
+            {views.map(([key, label]) => (
+              <button
+                key={key}
+                aria-pressed={key === filter}
+                className={'telemetry-tab' + (key === filter ? ' is-active' : '')}
+                onClick={() => go('apps', key)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="board-nav">
-            <div className="telemetry-tabs board-view-tabs" role="group" aria-label={uiText('看板视图')}>
-              {views.map(([key, label]) => (
-                <button
-                  key={key}
-                  aria-pressed={key === filter}
-                  className={'telemetry-tab' + (key === filter ? ' is-active' : '')}
-                  onClick={() => go('apps', key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
+          {!mobile && !consoleView && !directory && sources.length > 0 && (
+            <RuiSelect
+              ariaLabel={uiText('看板趋势采样范围')}
+              searchable={false}
+              className="hanami-select-compact"
+              value={String(limit)}
+              options={[60, 120, 240].map((n) => ({
+                value: String(n),
+                label: uiText('近 ') + n + uiText(' 次采样'),
+              }))}
+              onChange={(v) => setLimit(Number(v))}
+            />
+          )}
+        </div>
       )}
       {directory ? (
         <Apps />

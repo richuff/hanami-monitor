@@ -541,31 +541,68 @@ function App() {
               <button aria-label={uiText('花见首页')} className="home" onClick={() => go('overview')}>
                 <Brand />
               </button>
-              <nav>
-                {(
-                  [
-                    [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files', 'clipboard']],
-                    [uiText('管理'), ['collection', 'events']],
-                  ] as [string, Page[]][]
-                ).map(([section, items]) => (
-                  <div key={section}>
-                    <small>{section}</small>
-                    {items.map((key) => {
-                      const Icon = icons[key]
-                      return (
-                        <a
-                          key={key}
-                          href={'#' + key}
-                          title={pages[key]}
-                          aria-current={page === key ? 'page' : undefined}
-                        >
-                          <Icon />
-                          <span>{pages[key]}</span>
-                        </a>
-                      )
-                    })}
-                  </div>
-                ))}
+              <nav aria-label={activeSubNav ? activeSubNav.title : uiText('主导航')}>
+                {activeSubNav ? (
+                  <>
+                    <div>
+                      <button
+                        type="button"
+                        className="aside-subnav-back"
+                        title={uiText('返回综合看板')}
+                        onClick={activeSubNav.onBack}
+                      >
+                        <ArrowLeft />
+                        <span>{uiText('返回综合看板')}</span>
+                      </button>
+                    </div>
+                    {groupSubItems(activeSubNav.items).map(([section, items]) => (
+                      <div key={section}>
+                        <small>{section}</small>
+                        {items.map((item) => {
+                          const Icon = subIcon(item.iconName)
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              className="aside-subnav-item"
+                              title={item.label}
+                              aria-current={activeSubNav.activeId === item.id ? 'page' : undefined}
+                              onClick={() => activeSubNav.onSelect(item.id)}
+                            >
+                              <Icon />
+                              <span>{item.label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ))}
+                  </>
+                ) : (
+                  (
+                    [
+                      [uiText('工作空间'), ['overview', 'apps', 'host', 'systems', 'records', 'files', 'clipboard']],
+                      [uiText('管理'), ['collection', 'events']],
+                    ] as [string, Page[]][]
+                  ).map(([section, items]) => (
+                    <div key={section}>
+                      <small>{section}</small>
+                      {items.map((key) => {
+                        const Icon = icons[key]
+                        return (
+                          <a
+                            key={key}
+                            href={'#' + key}
+                            title={pages[key]}
+                            aria-current={page === key ? 'page' : undefined}
+                          >
+                            <Icon />
+                            <span>{pages[key]}</span>
+                          </a>
+                        )
+                      })}
+                    </div>
+                  ))
+                )}
               </nav>
               <button className="profile" aria-label={uiText('管理员设置')} onClick={() => open({ kind: 'settings' })}>
                 <span className="avatar" />

@@ -208,6 +208,8 @@ header,
 .status-list button:hover,
 .profile:hover,
 nav a:hover,
+nav button.aside-subnav-item:hover,
+nav button.aside-subnav-back:hover,
 .setting:hover {
   background: var(--surface);
   color: var(--ink);
@@ -333,10 +335,13 @@ nav > div + div {
   margin-top: 24px;
   border-top: 1px solid var(--line);
 }
-nav a {
+nav a,
+nav button.aside-subnav-item,
+nav button.aside-subnav-back {
   display: flex;
   gap: 13px;
   align-items: center;
+  width: 100%;
   height: 45px;
   padding: 0 16px;
   margin: 4px 0;
@@ -345,18 +350,32 @@ nav a {
   font-size: 14.5px;
   font-weight: 500;
   color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }
-nav a svg {
+nav button.aside-subnav-back {
+  color: var(--accent);
+  font-weight: 600;
+}
+nav a svg,
+nav button.aside-subnav-item svg,
+nav button.aside-subnav-back svg {
   width: 19px;
   height: 19px;
+  flex-shrink: 0;
 }
 nav a[aria-current],
-nav a[aria-current]:hover {
+nav a[aria-current]:hover,
+nav button.aside-subnav-item[aria-current],
+nav button.aside-subnav-item[aria-current]:hover {
   color: var(--accent);
   background: var(--rose);
   font-weight: 600;
 }
-nav a[aria-current] svg {
+nav a[aria-current] svg,
+nav button.aside-subnav-item[aria-current] svg {
   stroke-width: 2.1;
 }
 .profile {
@@ -494,6 +513,11 @@ header {
   }
   .mini .profile {
     justify-content: center;
+  }
+  .mini nav button.aside-subnav-item,
+  .mini nav button.aside-subnav-back {
+    justify-content: center;
+    padding-inline: 0;
   }
 }
 main {
