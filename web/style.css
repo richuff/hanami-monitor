@@ -323,6 +323,11 @@ nav {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+nav::-webkit-scrollbar {
+  display: none;
 }
 nav small {
   letter-spacing: 1px;
@@ -507,17 +512,22 @@ header {
     display: none;
   }
   .mini nav small {
-    visibility: hidden;
-    height: 16px;
-    margin-inline: 0;
+    display: none;
+  }
+  .mini nav > div + div {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .mini nav a,
+  .mini nav button.aside-subnav-item,
+  .mini nav button.aside-subnav-back {
+    height: 40px;
+    margin: 2px 0;
+    justify-content: center;
+    padding-inline: 0;
   }
   .mini .profile {
     justify-content: center;
-  }
-  .mini nav button.aside-subnav-item,
-  .mini nav button.aside-subnav-back {
-    justify-content: center;
-    padding-inline: 0;
   }
 }
 main {
