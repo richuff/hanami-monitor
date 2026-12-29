@@ -128,7 +128,7 @@ export function Dashboard() {
   const focused = sources.length > 1 && sources.some((p) => p.id === focus)
   return (
     <>
-      {!(mobile && (filter === 'bot' || filter === 'traffic')) && (
+      {!(filter === 'bot' || filter === 'traffic') && (
         <div className="board-nav">
           <div className="telemetry-tabs board-view-tabs" role="group" aria-label={uiText('看板视图')}>
             {views.map(([key, label]) => (
