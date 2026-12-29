@@ -56,6 +56,7 @@ export interface ModelProviderItem {
   fallback_models: string[];
   timeout: number;
   enabled: boolean;
+  use_proxy?: boolean;
   last_ping_status: boolean | null;
   last_ping_ms: number | null;
   last_ping_error: string;

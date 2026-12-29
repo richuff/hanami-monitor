@@ -344,6 +344,7 @@ export function ProvidersPage(): React.ReactElement {
                               {uiText("生效中")}
                             </RuiBadge>
                           )}
+                          {prov.use_proxy && <RuiBadge variant="brand">{uiText("代理")}</RuiBadge>}
                           {!prov.enabled && <RuiBadge variant="neutral">{uiText("停用")}</RuiBadge>}
                         </div>
                         <div className="hidden sm:flex flex-wrap items-center gap-1.5 mt-1">

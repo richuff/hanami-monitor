@@ -55,6 +55,7 @@ export function ProviderEditModal({
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [timeoutSec, setTimeoutSec] = useState(15);
   const [enabled, setEnabled] = useState(true);
+  const [useProxy, setUseProxy] = useState(false);
   const [notes, setNotes] = useState('');
 
   const [customModelMode, setCustomModelMode] = useState(false);
@@ -91,6 +92,7 @@ export function ProviderEditModal({
       setAvailableModels(initialModels);
       setTimeoutSec(editingProvider.timeout || 15);
       setEnabled(editingProvider.enabled !== false);
+      setUseProxy(Boolean(editingProvider.use_proxy));
       setNotes(editingProvider.notes || '');
       setApiKeyText('');
 
@@ -124,6 +126,7 @@ export function ProviderEditModal({
     setAvailableModels([]);
     setTimeoutSec(15);
     setEnabled(true);
+    setUseProxy(false);
     setNotes('');
     return undefined;
   }, [open, editingProvider]);
@@ -193,6 +196,7 @@ export function ProviderEditModal({
           api_key: parsedKeys[0] || apiKeyText.trim(),
           model: primaryModel.trim(),
           timeout: timeoutSec || 10,
+          use_proxy: useProxy,
         },
       });
       setTestResult(res);
@@ -229,6 +233,7 @@ export function ProviderEditModal({
           base_url: baseUrl.trim(),
           api_key: parsedKeys[0] || apiKeyText.trim(),
           timeout: timeoutSec || 15,
+          use_proxy: useProxy,
         },
       });
       if (res.models && res.models.length > 0) {
@@ -272,6 +277,7 @@ export function ProviderEditModal({
         models: availableModels,
         timeout: Math.max(5, Math.min(120, Math.round(timeoutSec || 15))),
         enabled,
+        use_proxy: useProxy,
         notes: notes.trim(),
       };
 
@@ -649,8 +655,8 @@ export function ProviderEditModal({
           )}
         </div>
 
-        {/* Enabled Switch & Notes */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        {/* Enabled Switch, Proxy Switch & Notes */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
           <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-slate-600 mb-1.5">
               {uiText("备注说明 (可选)")}
@@ -661,11 +667,18 @@ export function ProviderEditModal({
               onChange={(val) => setNotes(val)}
             />
           </div>
-          <div className="pb-1.5">
+          <div className="pb-1">
             <RuiSwitch
               checked={enabled}
               label={uiText("启用该供应商")}
               onChange={(checked) => setEnabled(checked)}
+            />
+          </div>
+          <div className="pb-1">
+            <RuiSwitch
+              checked={useProxy}
+              label={uiText("走 VPS 代理")}
+              onChange={(checked) => setUseProxy(checked)}
             />
           </div>
         </div>
