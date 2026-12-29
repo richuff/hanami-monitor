@@ -2117,3 +2117,19 @@ dialog.profile-editor * {
   }
 }
 
+/* Missing Tailwind sm:* layout utilities inside scoped bot board */
+@media (min-width: 640px) {
+  .bot-body .sm\:w-auto,
+  .rui-modal-backdrop .sm\:w-auto {
+    width: auto;
+  }
+  .bot-body .sm\:flex-none,
+  .rui-modal-backdrop .sm\:flex-none {
+    flex: none;
+  }
+  .bot-body .sm\:justify-start,
+  .rui-modal-backdrop .sm\:justify-start {
+    justify-content: flex-start;
+  }
+}
+
