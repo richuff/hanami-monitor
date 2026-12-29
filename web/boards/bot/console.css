@@ -2133,3 +2133,19 @@ dialog.profile-editor * {
   }
 }
 
+/* PromptsPage markdown editor height (min-h-[260px]/sm:min-h-[380px] missing in utilities.css) */
+.bot-body .prompt-editor {
+  min-height: 360px;
+}
+.bot-body .prompt-editor textarea {
+  min-height: 360px;
+}
+@media (min-width: 640px) {
+  .bot-body .prompt-editor {
+    min-height: clamp(420px, calc(100vh - 280px), 780px);
+  }
+  .bot-body .prompt-editor textarea {
+    min-height: clamp(420px, calc(100vh - 280px), 780px);
+  }
+}
+
