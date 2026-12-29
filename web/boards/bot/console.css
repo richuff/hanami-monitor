@@ -2117,19 +2117,105 @@ dialog.profile-editor * {
   }
 }
 
-/* Missing Tailwind sm:* layout utilities inside scoped bot board */
+/* Missing Tailwind responsive & arbitrary layout utilities inside scoped bot board */
+.bot-body .max-w-\[110px\],
+.rui-modal-backdrop .max-w-\[110px\] {
+  max-width: 110px;
+}
+.bot-body .max-w-\[160px\],
+.rui-modal-backdrop .max-w-\[160px\] {
+  max-width: 160px;
+}
+.bot-body .min-w-\[104px\],
+.rui-modal-backdrop .min-w-\[104px\] {
+  min-width: 104px;
+}
+.bot-body .min-w-\[128px\],
+.rui-modal-backdrop .min-w-\[128px\] {
+  min-width: 128px;
+}
+.bot-body .min-w-\[160px\],
+.rui-modal-backdrop .min-w-\[160px\] {
+  min-width: 160px;
+}
 @media (min-width: 640px) {
+  .bot-body .sm\:block,
+  .rui-modal-backdrop .sm\:block {
+    display: block;
+  }
   .bot-body .sm\:w-auto,
   .rui-modal-backdrop .sm\:w-auto {
     width: auto;
+  }
+  .bot-body .sm\:w-36,
+  .rui-modal-backdrop .sm\:w-36 {
+    width: 9rem;
+  }
+  .bot-body .sm\:w-44,
+  .rui-modal-backdrop .sm\:w-44 {
+    width: 11rem;
   }
   .bot-body .sm\:flex-none,
   .rui-modal-backdrop .sm\:flex-none {
     flex: none;
   }
+  .bot-body .sm\:flex-col,
+  .rui-modal-backdrop .sm\:flex-col {
+    flex-direction: column;
+  }
+  .bot-body .sm\:flex-wrap,
+  .rui-modal-backdrop .sm\:flex-wrap {
+    flex-wrap: wrap;
+  }
+  .bot-body .sm\:items-start,
+  .rui-modal-backdrop .sm\:items-start {
+    align-items: flex-start;
+  }
   .bot-body .sm\:justify-start,
   .rui-modal-backdrop .sm\:justify-start {
     justify-content: flex-start;
+  }
+  .bot-body .sm\:gap-1,
+  .rui-modal-backdrop .sm\:gap-1 {
+    gap: 0.25rem;
+  }
+  .bot-body .sm\:mb-1\.5,
+  .rui-modal-backdrop .sm\:mb-1\.5 {
+    margin-bottom: 0.375rem;
+  }
+  .bot-body .sm\:p-4,
+  .rui-modal-backdrop .sm\:p-4 {
+    padding: 1rem;
+  }
+  .bot-body .sm\:p-5,
+  .rui-modal-backdrop .sm\:p-5 {
+    padding: 1.25rem;
+  }
+  .bot-body .sm\:px-3,
+  .rui-modal-backdrop .sm\:px-3 {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  .bot-body .sm\:px-4,
+  .rui-modal-backdrop .sm\:px-4 {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .bot-body .sm\:py-4,
+  .rui-modal-backdrop .sm\:py-4 {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+  .bot-body .sm\:text-sm,
+  .rui-modal-backdrop .sm\:text-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+}
+@media (min-width: 768px) {
+  .bot-body .md\:col-span-2,
+  .rui-modal-backdrop .md\:col-span-2 {
+    grid-column: span 2 / span 2;
   }
 }
 
