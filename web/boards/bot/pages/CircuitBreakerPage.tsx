@@ -481,7 +481,7 @@ export function CircuitBreakerPage(): React.ReactElement {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100">
-              <span className="text-[11px] text-slate-400 font-mono truncate bot-mobile-hide">
+              <span className="text-[11px] text-slate-400 font-mono truncate min-w-0 flex-1 bot-mobile-hide">
                 {state.storeFile || '-'}
               </span>
               <RuiButton
@@ -489,7 +489,7 @@ export function CircuitBreakerPage(): React.ReactElement {
                 size="sm"
                 icon="save"
                 loading={state.configSaving}
-                className="w-full sm:w-auto justify-center"
+                className="shrink-0 justify-center"
                 onClick={() => scope.saveCbConfig()}
               >
                 {state.configSaving ? uiText('保存中...') : uiText('保存配置')}
