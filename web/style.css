@@ -499,6 +499,71 @@ header {
   background: var(--primary);
   border: 2px solid var(--panel);
 }
+header .desktop-subnav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+header .desktop-subnav-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dim);
+}
+header .desktop-subnav-model svg {
+  flex: none;
+}
+header .desktop-subnav-model .rui-select {
+  min-width: 180px;
+  max-width: 300px;
+}
+header .desktop-subnav-model .rui-select__trigger {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+header .desktop-subnav-model .rui-select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header .desktop-subnav-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+header .desktop-subnav-btns .rui-btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+header .desktop-subnav-btns .rui-btn:hover {
+  background: var(--rose);
+  color: var(--accent);
+  border-color: transparent;
+}
+header .desktop-subnav-btns .rui-btn:not(:has(span)) {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
 @media (min-width: 961px) {
   .layout.mini {
     --rail: 78px;

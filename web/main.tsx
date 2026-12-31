@@ -453,6 +453,7 @@ function App() {
   const activeSubNav =
     page === 'apps' && (filter === 'traffic' || filter === 'bot') ? subNav : null
   const compactSubHeader = Boolean(mobile && activeSubNav?.headerActions)
+  const desktopSubHeader = Boolean(!mobile && activeSubNav?.desktopHeaderActions)
   const bottomSubItems = activeSubNav
     ? (activeSubNav.items.some((i) => i.pinned)
         ? activeSubNav.items.filter((i) => i.pinned)
@@ -658,6 +659,8 @@ function App() {
               </div>
               {compactSubHeader ? (
                 <div className="mobile-subnav-actions">{activeSubNav?.headerActions}</div>
+              ) : desktopSubHeader ? (
+                <div className="desktop-subnav-actions">{activeSubNav?.desktopHeaderActions}</div>
               ) : (
                 <>
                   <button
