@@ -26,5 +26,11 @@
     "prettier": "^3.10.2",
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
+  },
+  "description": "Self-hosted monitoring and data collection platform — single-process Node.js 24 console with probes, SQLite history, Docker ops, and webhook alerts.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/richuff/hanami-monitor.git"
   }
 }
