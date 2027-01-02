@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "../../../confirm";
 import { Button, DataTable, Drawer, Empty, ErrorBox, Icon, PanelSkeleton, Progress, Select } from "../components/ui.jsx";
 import {
   delayLevel,
@@ -973,7 +974,7 @@ function CheckinDrawer({ state, onClose, onChanged }) {
   };
 
   const clearCookie = async () => {
-    if (!window.confirm("确定清除已保存的 Cookie？清除后将无法自动签到。")) return;
+    if (!(await askConfirm("确定清除已保存的 Cookie？清除后将无法自动签到。", { title: "清除 Cookie" }))) return;
     setSaving(true);
     try {
       await clearCheckinCookieApi();

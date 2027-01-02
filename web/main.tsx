@@ -1,4 +1,5 @@
 import { uiText, english, switchLabel, switchLanguage } from './i18n'
+import { ConfirmHost } from './confirm'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -660,7 +661,33 @@ function App() {
               {compactSubHeader ? (
                 <div className="mobile-subnav-actions">{activeSubNav?.headerActions}</div>
               ) : desktopSubHeader ? (
-                <div className="desktop-subnav-actions">{activeSubNav?.desktopHeaderActions}</div>
+                <div className="desktop-subnav-actions">
+                  {offline && (
+                    <div className="live lost">
+                      <WifiOff size={15} />
+                      {uiText('已断开连接')}
+                    </div>
+                  )}
+                  {activeSubNav?.desktopHeaderActions}
+                  <i className="divider" />
+                  <button
+                    className="icon"
+                    title={uiText('切换主题')}
+                    aria-label={uiText('切换主题')}
+                    onClick={() => setDark(!dark)}
+                  >
+                    {dark ? <Sun /> : <Moon />}
+                  </button>
+                  <button
+                    className="icon bell"
+                    title={uiText('状态提醒')}
+                    aria-label={uiText('状态提醒')}
+                    onClick={() => open({ kind: 'alerts' })}
+                  >
+                    <Bell />
+                    {alerts && <i />}
+                  </button>
+                </div>
               ) : (
                 <>
                   <button
@@ -959,6 +986,7 @@ function App() {
         </div>
         {petals && <GlobalPetals />}
         <Modals />
+        <ConfirmHost />
         {message && <Toast message={message} />}
       </AppContext.Provider>
     </RuiTooltipProvider>

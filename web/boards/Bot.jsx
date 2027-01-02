@@ -1,4 +1,5 @@
 import { uiText } from '../i18n'
+import { askConfirm } from '../confirm'
 import { useApp } from '../lib'
 import { Cpu, RefreshCw, ScrollText, ArchiveRestore } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -46,8 +47,8 @@ function BotContent() {
               ariaLabel={uiText('切换主模型')}
               value={activePrimaryModel}
               options={modelList.map((m) => ({ label: m, value: m }))}
-              onChange={(m) => {
-                if (confirm(uiText('切换主模型为 {model}？').replace('{model}', () => m)))
+              onChange={async (m) => {
+                if (await askConfirm(uiText('切换主模型为 {model}？').replace('{model}', () => m), { danger: false }))
                   scopeRef.current.quickSwitchActivePrimaryModel(m)
               }}
             />
@@ -97,8 +98,8 @@ function BotContent() {
               ariaLabel={uiText('切换主模型')}
               value={activePrimaryModel}
               options={modelList.map((m) => ({ label: m, value: m }))}
-              onChange={(m) => {
-                if (confirm(uiText('切换主模型为 {model}？').replace('{model}', () => m)))
+              onChange={async (m) => {
+                if (await askConfirm(uiText('切换主模型为 {model}？').replace('{model}', () => m), { danger: false }))
                   scopeRef.current.quickSwitchActivePrimaryModel(m)
               }}
             />

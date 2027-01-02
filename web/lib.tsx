@@ -360,13 +360,22 @@ export function useData<T>(path: string, refresh?: number, keepPrevious = false)
   return state.path === path || keepPrevious ? state : { value: undefined, error: undefined }
 }
 export function usePref(key: string, initial: boolean) {
-  const [value, set] = useState(() =>
-    localStorage.getItem(key) == null ? initial : localStorage.getItem(key) === 'true',
-  )
+  const [value, set] = useState(() => {
+    try {
+      const raw = localStorage.getItem(key)
+      return raw == null ? initial : raw === 'true'
+    } catch {
+      return initial
+    }
+  })
   return [
     value,
     (v: boolean) => {
-      localStorage.setItem(key, String(v))
+      try {
+        localStorage.setItem(key, String(v))
+      } catch {
+        // ignore storage errors in restricted environments
+      }
       set(v)
     },
   ] as const

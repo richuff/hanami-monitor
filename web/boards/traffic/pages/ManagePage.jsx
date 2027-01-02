@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { askConfirm } from "../../../confirm";
 import { Badge, Button, Empty, Icon, PanelSkeleton, Seg, Select } from "../components/ui.jsx";
 import {
   dbBackupApi, dbRestoreApi, dbVacuumApi, downloadTrafficCsv, fetchDbBackupsApi,
@@ -156,10 +157,10 @@ export default function ManagePage({ active, store }) {
         const r = await dbVacuumApi();
         toast.success(`VACUUM 完成，当前 ${fmtBytes(r.data.size)}`);
       } else if (kind === "restore") {
-        if (!window.confirm(`确定从 ${file} 恢复数据库吗？当前数据会被覆盖（恢复前会自动创建备份）。`)) return;
+        if (!(await askConfirm(`确定从 ${file} 恢复数据库吗？当前数据会被覆盖（恢复前会自动创建备份）。`, { title: "恢复数据库" }))) return;
         await dbRestoreApi(file);
-        toast.success("数据库已恢复");
-        window.location.reload();
+        toast.success("数据库已恢复，正在刷新数据");
+        store?.refresh?.({ priority: true });
       }
       await loadBackups();
     } catch (e) {

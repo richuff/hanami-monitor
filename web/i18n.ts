@@ -1,12 +1,23 @@
 import translations from './en.json'
 
 const preference = 'hanami.language'
-export const english = localStorage.getItem(preference) === 'en'
+function readLang(): string | null {
+  try {
+    return localStorage.getItem(preference)
+  } catch {
+    return null
+  }
+}
+export const english = readLang() === 'en'
 export const locale = english ? 'en' : 'zh-CN'
 document.documentElement.lang = locale
 export const switchLabel = english ? '简体中文' : 'English'
 export function switchLanguage() {
-  localStorage.setItem(preference, english ? 'zh-CN' : 'en')
+  try {
+    localStorage.setItem(preference, english ? 'zh-CN' : 'en')
+  } catch {
+    // ignore storage errors in restricted environments
+  }
   // Module-level navigation, chart and table definitions use the same locale.
   location.reload()
 }
