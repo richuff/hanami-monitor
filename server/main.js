@@ -968,7 +968,12 @@ function handleTriodockProxy(req, res, url) {
   if (!requireProxySession(req, res)) return
   const isTriodock = url.pathname.startsWith('/triodock/')
   const upstreamPath = (isTriodock ? url.pathname.slice('/triodock'.length) : url.pathname) + url.search
-  const headers = sanitizeProxyHeaders(req.headers, triodockProxyUrl.host)
+  const forwardedHost = req.headers.host || triodockProxyUrl.host
+  const headers = sanitizeProxyHeaders(req.headers, forwardedHost)
+  headers['x-forwarded-host'] = forwardedHost
+  if (!headers['x-forwarded-proto']) {
+    headers['x-forwarded-proto'] = req.socket?.encrypted ? 'https' : 'http'
+  }
   if (isTriodock) headers['x-forwarded-prefix'] = '/triodock'
   const isSse = upstreamPath.startsWith('/api/events')
   const upstream = (triodockProxyUrl.protocol === 'https:' ? https : http).request(
