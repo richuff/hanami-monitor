@@ -1,6 +1,6 @@
 import { uiText } from './i18n'
-import { useMemo } from 'react'
-import { Activity, ExternalLink } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Activity, ExternalLink, Layers3 } from 'lucide-react'
 import {
   Badge,
   Empty,
@@ -26,6 +26,30 @@ function appTheme(s: Source): string {
 
 export function Apps() {
   const { state, open } = useApp()
+  const [triodockState, setTriodockState] = useState<'pending' | 'ok' | 'down'>('pending')
+  const hasTriodockSource = useMemo(
+    () => state.sources.some((s) => s.id === 'triodock' || /triodock/i.test(s.name)),
+    [state.sources],
+  )
+  useEffect(() => {
+    if (hasTriodockSource) return
+    let active = true
+    const ac = new AbortController()
+    const timer = window.setTimeout(() => ac.abort(), 4500)
+    fetch('/triodock/api/health', { cache: 'no-store', signal: ac.signal })
+      .then((res) => {
+        if (active) setTriodockState(res.ok ? 'ok' : 'down')
+      })
+      .catch(() => {
+        if (active) setTriodockState('down')
+      })
+      .finally(() => window.clearTimeout(timer))
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      ac.abort()
+    }
+  }, [hasTriodockSource])
   const list = useMemo(
     () =>
       [...state.sources].sort(
@@ -36,9 +60,44 @@ export function Apps() {
 
   return (
     <>
-      {list.length ? (
-        <div className="app-launchpad">
-          {list.map((s) => {
+      <div className="app-launchpad">
+        {!hasTriodockSource && (
+          <article className="panel app-tile" key="triodock-gateway">
+            <div className="app-tile__top">
+              <div className="app-icon is-bot">
+                <Layers3 size={20} strokeWidth={2.1} aria-hidden="true" />
+                <i className={'app-dot ' + triodockState} title={statuses[triodockState]} />
+              </div>
+
+              <div className="app-tile__info">
+                <div className="app-tile__title-row">
+                  <span className="app-tile__name">TrioDock</span>
+                  <Badge status={triodockState} />
+                </div>
+                <div className="app-tile__sub">
+                  <span>{uiText('AI 工作台')}</span>
+                  <span>·</span>
+                  <span>/triodock/</span>
+                </div>
+                <p className="app-tile__msg" title={uiText('经加密反向隧道直连电脑 TrioDock，无需 Tailscale')}>
+                  {triodockState === 'ok'
+                    ? uiText('本机反向隧道已连通，点击直接进入')
+                    : triodockState === 'down'
+                      ? uiText('当前离线（请检查电脑 TrioDock 与反向隧道）')
+                      : uiText('正在检测电脑 TrioDock 隧道状态…')}
+                </p>
+              </div>
+            </div>
+
+            <div className="app-tile__actions">
+              <a className="btn compact primary" href="/triodock/">
+                <ExternalLink size={14} />
+                {uiText('打开应用')}
+              </a>
+            </div>
+          </article>
+        )}
+        {list.map((s) => {
             const href = entryHref(s.entryUrl)
             const st = statusOf(s, state.now)
             const theme = appTheme(s)
@@ -88,7 +147,7 @@ export function Apps() {
             )
           })}
         </div>
-      ) : (
+      {!list.length && hasTriodockSource && (
         <Empty>{uiText('暂无匹配的服务项目')}</Empty>
       )}
     </>

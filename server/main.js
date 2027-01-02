@@ -1,6 +1,7 @@
 import { pipeline } from 'node:stream/promises'
 import { Transform } from 'node:stream'
 import http from 'node:http'
+import https from 'node:https'
 import { forwardBoard } from './boards.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
@@ -90,6 +91,11 @@ setInterval(() => {
 }, 5 * 60 * 1000).unref()
 const xuiProxyUrl = (env.HANAMI_XUI_PROXY_URL || '').trim()
 const xuiBasePath = (env.HANAMI_XUI_BASE_PATH || '').trim()
+const rawTriodockUrl = env.HANAMI_TRIODOCK_URL === undefined ? 'http://127.0.0.1:13777' : env.HANAMI_TRIODOCK_URL.trim()
+const triodockProxyUrl =
+  rawTriodockUrl && !/^(off|none|false|0)$/i.test(rawTriodockUrl) ? new URL(rawTriodockUrl) : null
+if (triodockProxyUrl && !['http:', 'https:'].includes(triodockProxyUrl.protocol))
+  throw new Error('HANAMI_TRIODOCK_URL 仅支持 http/https 地址')
 const clipStreams = new Set()
 function broadcastClip(reason) {
   const payload = `event: clipboard\ndata: ${JSON.stringify({ reason, ts: Date.now() })}\n\n`
@@ -723,6 +729,13 @@ const server = http.createServer(async (req, res) => {
     )
       throw new Fault('请设置正确的 HANAMI_ORIGIN', 403)
     const url = new URL(req.url, 'http://localhost')
+    if (triodockProxyUrl && url.pathname === '/triodock') {
+      res.writeHead(301, { Location: '/triodock/' })
+      return res.end()
+    }
+    if (triodockProxyUrl && (url.pathname.startsWith('/triodock/') || url.pathname.startsWith('/preview/'))) {
+      return handleTriodockProxy(req, res, url)
+    }
     if (xuiBasePath && xuiProxyUrl && url.pathname.startsWith(xuiBasePath)) {
       return handleXuiProxy(req, res, url)
     }
@@ -876,7 +889,8 @@ async function handlePublicShare(req, res, url, token) {
   )
 }
 
-function handleXuiProxy(req, res, url) {
+function requireProxySession(req, res) {
+  if (!password) return true
   const cookies = Object.fromEntries(
     String(req.headers.cookie || '')
       .split(';')
@@ -887,22 +901,42 @@ function handleXuiProxy(req, res, url) {
       .filter(([k]) => k),
   )
   const sid = cookies.hanami_sid || ''
-  if (password && !monitor.checkSession(sid ? hexHash(sid) : '', pwDigest)) {
+  if (!monitor.checkSession(sid ? hexHash(sid) : '', pwDigest)) {
     if ((req.headers.accept || '').includes('text/html')) {
       res.writeHead(302, { Location: '/' })
-      return res.end()
+      res.end()
+      return false
     }
-    return send(res, { error: '请先登录花见控制台' }, 401)
+    send(res, { error: '请先登录花见控制台' }, 401)
+    return false
   }
-  const target = new URL(url.pathname.slice(xuiBasePath.length) + url.search, xuiProxyUrl)
-  const headers = { ...req.headers, host: target.host }
+  return true
+}
+
+function sanitizeProxyHeaders(reqHeaders, targetHost) {
+  const headers = { ...reqHeaders, host: targetHost }
   delete headers.connection
   delete headers['transfer-encoding']
-  const upstream = http.request(
+  if (headers.cookie) {
+    const kept = String(headers.cookie)
+      .split(';')
+      .map((p) => p.trim())
+      .filter((p) => p && !p.startsWith('hanami_sid='))
+    if (kept.length) headers.cookie = kept.join('; ')
+    else delete headers.cookie
+  }
+  return headers
+}
+
+function handleXuiProxy(req, res, url) {
+  if (!requireProxySession(req, res)) return
+  const target = new URL(url.pathname.slice(xuiBasePath.length) + url.search, xuiProxyUrl)
+  const headers = sanitizeProxyHeaders(req.headers, target.host)
+  const upstream = (target.protocol === 'https:' ? https : http).request(
     {
       protocol: target.protocol,
       hostname: target.hostname,
-      port: target.port || 80,
+      port: target.port || (target.protocol === 'https:' ? 443 : 80),
       path: target.pathname + target.search,
       method: req.method,
       headers,
@@ -924,5 +958,45 @@ function handleXuiProxy(req, res, url) {
     else res.destroy()
   })
   upstream.on('timeout', () => upstream.destroy())
+  res.on('close', () => {
+    if (!res.writableEnded && !upstream.destroyed) upstream.destroy()
+  })
+  req.pipe(upstream)
+}
+
+function handleTriodockProxy(req, res, url) {
+  if (!requireProxySession(req, res)) return
+  const isTriodock = url.pathname.startsWith('/triodock/')
+  const upstreamPath = (isTriodock ? url.pathname.slice('/triodock'.length) : url.pathname) + url.search
+  const headers = sanitizeProxyHeaders(req.headers, triodockProxyUrl.host)
+  if (isTriodock) headers['x-forwarded-prefix'] = '/triodock'
+  const isSse = upstreamPath.startsWith('/api/events')
+  const upstream = (triodockProxyUrl.protocol === 'https:' ? https : http).request(
+    {
+      protocol: triodockProxyUrl.protocol,
+      hostname: triodockProxyUrl.hostname,
+      port: triodockProxyUrl.port || (triodockProxyUrl.protocol === 'https:' ? 443 : 80),
+      path: upstreamPath || '/',
+      method: req.method,
+      headers,
+      timeout: isSse ? 0 : 60000,
+    },
+    (upRes) => {
+      const outHeaders = { ...upRes.headers }
+      delete outHeaders['transfer-encoding']
+      delete outHeaders.connection
+      res.removeHeader('Content-Security-Policy')
+      res.writeHead(upRes.statusCode || 502, outHeaders)
+      upRes.pipe(res)
+    },
+  )
+  upstream.on('error', () => {
+    if (!res.headersSent) send(res, { error: '无法连接电脑 TrioDock 反向隧道' }, 502)
+    else res.destroy()
+  })
+  if (!isSse) upstream.on('timeout', () => upstream.destroy())
+  res.on('close', () => {
+    if (!res.writableEnded && !upstream.destroyed) upstream.destroy()
+  })
   req.pipe(upstream)
 }

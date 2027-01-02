@@ -168,3 +168,64 @@ test('vault board exposes safe metadata only and never leaks secrets', async (t)
   })
   assert.equal(badSignups.status, 400)
 })
+
+test('triodock proxy enforces session auth, strips hanami_sid cookie, and supports disabling', async (t) => {
+  const seen = []
+  const mockUpstream = await listen(t, (req, res) => {
+    seen.push({
+      url: req.url,
+      cookie: req.headers.cookie || '',
+      prefix: req.headers['x-forwarded-prefix'] || '',
+    })
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, path: req.url }))
+  })
+
+  const url = await app(t, {
+    HANAMI_PASSWORD: 'test-triodock-password',
+    HANAMI_TRIODOCK_URL: mockUpstream,
+  })
+  const headers = { 'X-Hanami': '1' }
+
+  // Unauthenticated API & preview calls must fail closed
+  assert.equal((await fetch(url + '/triodock/api/health')).status, 401)
+  assert.equal((await fetch(url + '/preview/demo/index.html')).status, 401)
+  const htmlRedirect = await fetch(url + '/triodock/', {
+    headers: { Accept: 'text/html' },
+    redirect: 'manual',
+  })
+  assert.equal(htmlRedirect.status, 302)
+  assert.equal(htmlRedirect.headers.get('location'), '/')
+  assert.equal(seen.length, 0)
+
+  // Authenticated request forwards upstream and strips hanami_sid while preserving upstream cookies
+  const login = await fetch(url + '/api/login', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ password: 'test-triodock-password' }),
+  })
+  const sidCookie = login.headers.get('set-cookie').split(';')[0]
+  const res1 = await fetch(url + '/triodock/api/health?x=1', {
+    headers: { Cookie: `${sidCookie}; upstream_tok=abc` },
+  })
+  assert.equal(res1.status, 200)
+  assert.deepEqual(await res1.json(), { ok: true, path: '/api/health?x=1' })
+  assert.equal(seen[0].prefix, '/triodock')
+  assert.equal(seen[0].cookie, 'upstream_tok=abc')
+
+  const res2 = await fetch(url + '/preview/app/main.js', {
+    headers: { Cookie: sidCookie },
+  })
+  assert.equal(res2.status, 200)
+  assert.equal(seen[1].url, '/preview/app/main.js')
+  assert.equal(seen[1].prefix, '')
+  assert.equal(seen[1].cookie, '')
+
+  // Explicitly disabled via HANAMI_TRIODOCK_URL=off
+  const disabledUrl = await app(t, {
+    HANAMI_PASSWORD: 'test-triodock-password',
+    HANAMI_TRIODOCK_URL: 'off',
+  })
+  const disabledRes = await fetch(disabledUrl + '/triodock/api/health')
+  assert.equal(disabledRes.status, 404)
+})
