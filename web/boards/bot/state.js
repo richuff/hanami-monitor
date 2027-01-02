@@ -1,4 +1,5 @@
 import { uiText } from '../../i18n'
+import { askConfirm } from '../../confirm'
 import { boardFetch, downloadBoard } from '../client.js'
 export function createBotState(store) {
   const { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } = store
@@ -128,6 +129,14 @@ export function createBotState(store) {
       group: uiText('运营与配置'),
       icon: 'lucide-clock',
       keywords: uiText('tasks cron 定时 任务 调度'),
+    },
+    {
+      id: 'records',
+      name: uiText('小记录与提醒'),
+      shortName: uiText('记录'),
+      group: uiText('运营与配置'),
+      icon: 'lucide-book-marked',
+      keywords: uiText('records reminder todo ledger meme qzone 记录 提醒 闹钟 待办 记账 群梗 草稿'),
     },
     {
       id: 'groups',
@@ -319,7 +328,7 @@ export function createBotState(store) {
     } else if (item.id === 'action_backup') {
       openBackupModal()
     } else if (item.id === 'action_snowluma') {
-      window.open('/snowluma', '_blank', 'noopener,noreferrer')
+      window.open(`http://${location.hostname}:8000/snowluma`, '_blank', 'noopener,noreferrer')
     } else if (item.id === 'action_refresh') {
       refreshTab(true)
     }
@@ -721,7 +730,7 @@ export function createBotState(store) {
   }
 
   const deleteMemory = async (id) => {
-    if (!confirm(`${uiText('确定彻底删除记忆 #')}${id} ${uiText('吗？此操作不可逆。')}`)) return
+    if (!await askConfirm(`${uiText('确定彻底删除记忆 #')}${id} ${uiText('吗？此操作不可逆。')}`)) return
     try {
       await apiFetch(`/api/memories/${id}`, { method: 'DELETE' })
       showToast(`${uiText('记忆 #')}${id} ${uiText('已删除')}`)
@@ -1401,6 +1410,131 @@ export function createBotState(store) {
     } catch (e) {}
   }
 
+  // BOT 小记录与小提醒 (Records & Small Reminders)
+  const recordsLoading = ref(false)
+  const recordsFilter = ref('all')
+  const selectedRecordDetail = ref(null)
+  const botRecords = reactive({
+    pending_reminders: [],
+    once_reminders: [],
+    todos: [],
+    ledgers: [],
+    memes: [],
+    qzone_drafts: [],
+    counts: {
+      pending_reminders: 0,
+      once_reminders: 0,
+      reminders_active: 0,
+      todos: 0,
+      ledgers: 0,
+      memes: 0,
+      qzone_drafts: 0,
+    },
+  })
+
+  const fetchRecords = async () => {
+    recordsLoading.value = true
+    try {
+      const res = await apiFetch('/api/records')
+      botRecords.pending_reminders = res.pending_reminders || []
+      botRecords.once_reminders = res.once_reminders || []
+      botRecords.todos = res.todos || []
+      botRecords.ledgers = res.ledgers || []
+      botRecords.memes = res.memes || []
+      botRecords.qzone_drafts = res.qzone_drafts || []
+      if (res.counts) Object.assign(botRecords.counts, res.counts)
+    } catch (e) {
+    } finally {
+      recordsLoading.value = false
+    }
+  }
+
+  const openRecordDetail = (item) => {
+    selectedRecordDetail.value = item
+  }
+
+  const closeRecordDetail = () => {
+    selectedRecordDetail.value = null
+  }
+
+  const confirmPendingReminder = async (item) => {
+    try {
+      await apiFetch(`/api/records/pending_reminder/${encodeURIComponent(item.scope)}/confirm`, {
+        method: 'POST',
+      })
+      showToast(uiText('已设为一次性提醒'))
+      delete _tabFetchedAt.tasks
+      await Promise.all([fetchRecords(), fetchTasks()])
+    } catch (e) {}
+  }
+
+  const dismissPendingReminder = async (scope) => {
+    try {
+      await apiFetch(`/api/records/pending_reminder/${encodeURIComponent(scope)}`, {
+        method: 'DELETE',
+      })
+      showToast(uiText('已忽略该提醒提议'))
+      await fetchRecords()
+    } catch (e) {}
+  }
+
+  const toggleRecordTodo = async (td) => {
+    try {
+      await apiFetch(
+        `/api/records/todo/${encodeURIComponent(td.user_id)}/${encodeURIComponent(td.id)}/toggle`,
+        { method: 'POST' },
+      )
+      await fetchRecords()
+    } catch (e) {}
+  }
+
+  const deleteRecordTodo = async (td) => {
+    if (!await askConfirm(uiText('确定删除这条待办吗？'))) return
+    try {
+      await apiFetch(
+        `/api/records/todo/${encodeURIComponent(td.user_id)}/${encodeURIComponent(td.id)}`,
+        { method: 'DELETE' },
+      )
+      await fetchRecords()
+    } catch (e) {}
+  }
+
+  const deleteRecordLedger = async (lg) => {
+    if (!await askConfirm(uiText('确定删除这条记账记录吗？'))) return
+    try {
+      await apiFetch(
+        `/api/records/ledger/${encodeURIComponent(lg.user_id)}/${encodeURIComponent(lg.id)}`,
+        { method: 'DELETE' },
+      )
+      await fetchRecords()
+    } catch (e) {}
+  }
+
+  const deleteRecordMeme = async (m) => {
+    if (!await askConfirm(`${uiText('确定删除群梗「')}${m.term}${uiText('」吗？')}`)) return
+    try {
+      await apiFetch(
+        `/api/records/meme/${encodeURIComponent(m.bucket)}/${encodeURIComponent(m.term)}`,
+        { method: 'DELETE' },
+      )
+      await fetchRecords()
+    } catch (e) {}
+  }
+
+  const recordStatusBadge = (status) => {
+    const map = {
+      pending: '待审批',
+      published: '已发布',
+      deleted: '已删除',
+      replaced: '已替换',
+    }
+    return map[status] || status || '-'
+  }
+
+  const draftTabJump = (tabId) => {
+    navigateToTab(tabId)
+  }
+
   const openTaskModal = (task) => {
     editingTask.value = task
     if (task) {
@@ -1480,7 +1614,7 @@ export function createBotState(store) {
   }
 
   const deleteTask = async (id) => {
-    if (!confirm(uiText('确定删除该定时任务吗？'))) return
+    if (!await askConfirm(uiText('确定删除该定时任务吗？'))) return
     try {
       await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' })
       showToast(uiText('任务已删除'))
@@ -1660,7 +1794,7 @@ export function createBotState(store) {
   }
 
   const deleteMcpServer = async (id) => {
-    if (!confirm(`${uiText('确定删除 MCP 服务 [')}${id}${uiText('] 吗？')}`)) return
+    if (!await askConfirm(`${uiText('确定删除 MCP 服务 [')}${id}${uiText('] 吗？')}`)) return
     try {
       await apiFetch(`/api/mcp/servers/${id}`, { method: 'DELETE' })
       showToast(uiText('MCP 服务已删除'))
@@ -2113,7 +2247,7 @@ export function createBotState(store) {
 
   const resetAllCircuitBreakers = async () => {
     const pName = selectedCbProvider.value?.name || uiText('当前供应商')
-    if (!confirm(`${uiText('确定要重置【')}${pName}${uiText('】下所有模型的熔断与超时状态吗？')}`)) return
+    if (!await askConfirm(`${uiText('确定要重置【')}${pName}${uiText('】下所有模型的熔断与超时状态吗？')}`)) return
     try {
       await apiFetch('/api/circuit_breaker/reset_all', {
         method: 'POST',
@@ -2259,7 +2393,7 @@ export function createBotState(store) {
   }
 
   const deleteTurn = async (turnIndex) => {
-    if (!confirm(`${uiText('确定要删除第')} ${turnIndex + 1} ${uiText('条上下文消息吗？')}`)) return
+    if (!await askConfirm(`${uiText('确定要删除第')} ${turnIndex + 1} ${uiText('条上下文消息吗？')}`)) return
     try {
       await apiFetch(`/api/sessions/${encodeURIComponent(activeContext.scope)}/turns/${turnIndex}`, {
         method: 'DELETE',
@@ -2273,7 +2407,7 @@ export function createBotState(store) {
   }
 
   const clearSessionContext = async (scope) => {
-    if (!confirm(`${uiText('确定要清空会话 [')}${scope}${uiText('] 的全部短程上下文吗？')}`)) return
+    if (!await askConfirm(`${uiText('确定要清空会话 [')}${scope}${uiText('] 的全部短程上下文吗？')}`)) return
     try {
       await apiFetch(`/api/sessions/${encodeURIComponent(scope)}`, { method: 'DELETE' })
       showToast(uiText('该会话上下文已全部清空！'))
@@ -2290,7 +2424,7 @@ export function createBotState(store) {
     if (!session || !session.scope) return
     const label = sessionDisplayName(session)
     if (
-      !confirm(
+      !await askConfirm(
         `${uiText('确定彻底删除会话 [')}${label} / ${session.scope}${uiText('] 及其全部聊天记录、交接档案与 PostgreSQL 向量记忆吗？此操作不可恢复！')}`,
       )
     )
@@ -2313,7 +2447,7 @@ export function createBotState(store) {
 
   const triggerSessionHandoff = async (scope) => {
     if (
-      !confirm(`${uiText('确定要立即为会话 [')}${scope}${uiText('] 归档提炼交接笔记并重置短程上下文吗？')}`)
+      !await askConfirm(`${uiText('确定要立即为会话 [')}${scope}${uiText('] 归档提炼交接笔记并重置短程上下文吗？')}`)
     )
       return
     try {
@@ -2330,7 +2464,7 @@ export function createBotState(store) {
   }
 
   const resetMetrics = async () => {
-    if (!confirm(uiText('确定要清零所有 Token 消耗统计与缓存命中记录吗？此操作不可逆！'))) return
+    if (!await askConfirm(uiText('确定要清零所有 Token 消耗统计与缓存命中记录吗？此操作不可逆！'))) return
     try {
       await apiFetch('/api/metrics/reset', { method: 'POST' })
       showToast(uiText('Token 与缓存统计数据已全部清零！'))
@@ -2484,7 +2618,7 @@ export function createBotState(store) {
   }
 
   const clearTraces = async () => {
-    if (!confirm(uiText('确定要清空所有历史推理调用链记录吗？'))) return
+    if (!await askConfirm(uiText('确定要清空所有历史推理调用链记录吗？'))) return
     try {
       await apiFetch('/api/traces/clear', { method: 'POST' })
       tracesData.traces = []
@@ -2528,7 +2662,7 @@ export function createBotState(store) {
 
   const triggerSharedContextHandoff = async () => {
     const scope = tracesData.context_window.scope || 'group_shared'
-    if (!confirm(`${uiText('确定立即为 [')}${scope}${uiText('] 编写交接文档并清理当前短程上下文吗？')}`))
+    if (!await askConfirm(`${uiText('确定立即为 [')}${scope}${uiText('] 编写交接文档并清理当前短程上下文吗？')}`))
       return
     contextHandoffRunning.value = true
     try {
@@ -2757,7 +2891,7 @@ export function createBotState(store) {
   }
 
   const clearDshRuns = async () => {
-    if (!confirm(uiText('确定要清空 DeepSeek Harness 历史委托记录吗？'))) return
+    if (!await askConfirm(uiText('确定要清空 DeepSeek Harness 历史委托记录吗？'))) return
     try {
       await apiFetch('/api/dsh/clear', { method: 'POST' })
       dshExpandedRunId.value = ''
@@ -3365,7 +3499,7 @@ export function createBotState(store) {
       showToast(uiText('不能删除当前激活的供应商！请先切换至其他供应商'), 'error')
       return
     }
-    if (!confirm(`${uiText('确定要删除供应商 [')}${prov.name}] (${prov.id}${uiText(') 吗？')}`)) return
+    if (!await askConfirm(`${uiText('确定要删除供应商 [')}${prov.name}] (${prov.id}${uiText(') 吗？')}`)) return
     try {
       await apiFetch(`/api/providers/${prov.id}`, { method: 'DELETE' })
       showToast(`${uiText('已删除供应商 [')}${prov.name}]`)
@@ -3558,7 +3692,9 @@ export function createBotState(store) {
       if (logsAutoScroll.value) {
         scrollLogsToBottom()
       }
-    } catch (e) {}
+    } catch {
+      logsWsConnected.value = false
+    }
   }
 
   const closeLogsModal = () => {
@@ -3571,11 +3707,15 @@ export function createBotState(store) {
   }
 
   const clearLogs = async () => {
+    const prev = logs.value
     logs.value = []
     try {
       await apiFetch('/api/logs/clear', { method: 'POST' })
       showToast(uiText('日志缓冲区已清空'), 'success')
-    } catch (e) {}
+    } catch (e) {
+      logs.value = prev
+      showToast(uiText('清空日志失败') + (e?.message ? `: ${e.message}` : ''), 'error')
+    }
   }
 
   // =====================================================================
@@ -3610,7 +3750,7 @@ export function createBotState(store) {
     }
     const file = inputEl.files[0]
     if (
-      !confirm(
+      !await askConfirm(
         `${uiText('⚠️ 警告：还原备份将覆盖现有的配置文件与数据库记忆库！\n确认还原文件: [')}${file.name}${uiText('] 吗？')}`,
       )
     ) {
@@ -3844,8 +3984,9 @@ export function createBotState(store) {
       traces: fetchTraces,
       users: fetchUsers,
       tasks: fetchTasks,
+      records: fetchRecords,
       groups: () => Promise.all([fetchOverview(), fetchPlugins()]),
-      config: loadPrompts,
+      config: () => Promise.all([loadPrompts(), fetchCircuitBreaker()]),
     }
     const fn = readers[tab]
     if (!fn) return undefined
@@ -3911,18 +4052,24 @@ export function createBotState(store) {
       { signal: controller.signal },
     )
     let lastPollTick = Date.now()
-    pollTimer = setInterval(() => {
-      if (document.hidden) return // 页面不可见时彻底休眠
-      let intervalMs = 15000
+    let cachedIntervalMs = 15000
+    const syncPollInterval = () => {
       try {
         const storedPoll = parseInt(localStorage.getItem('hakimi_poll_interval') || '15000', 10)
-        if (!isNaN(storedPoll) && storedPoll >= 0) intervalMs = storedPoll
-      } catch (e) {
+        if (!isNaN(storedPoll) && storedPoll >= 0) cachedIntervalMs = storedPoll
+      } catch {
         /* ignore */
       }
-      if (intervalMs === 0) return
+    }
+    syncPollInterval()
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'hakimi_poll_interval' || e.key === null) syncPollInterval()
+    }, { signal: controller.signal })
+    pollTimer = setInterval(() => {
+      if (document.hidden) return // 页面不可见时彻底休眠
+      if (cachedIntervalMs === 0) return
       const nowTs = Date.now()
-      if (nowTs - lastPollTick < intervalMs - 200) return
+      if (nowTs - lastPollTick < cachedIntervalMs - 200) return
       lastPollTick = nowTs
       if (
         showProviderModal.value ||
@@ -4263,6 +4410,7 @@ export function createBotState(store) {
     importBackup,
     // Tasks
     tasks,
+    fetchTasks,
     showTaskModal,
     editingTask,
     taskForm,
@@ -4272,6 +4420,22 @@ export function createBotState(store) {
     runTaskNow,
     runningTaskId,
     deleteTask,
+    // Records & Small Reminders
+    botRecords,
+    recordsLoading,
+    recordsFilter,
+    selectedRecordDetail,
+    fetchRecords,
+    openRecordDetail,
+    closeRecordDetail,
+    confirmPendingReminder,
+    dismissPendingReminder,
+    toggleRecordTodo,
+    deleteRecordTodo,
+    deleteRecordLedger,
+    deleteRecordMeme,
+    recordStatusBadge,
+    draftTabJump,
     // Groups
     toggleGroupStatus,
     togglePluginStatus,

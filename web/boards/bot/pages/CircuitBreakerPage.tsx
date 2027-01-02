@@ -7,7 +7,6 @@ import {
   RuiCard,
   RuiEmpty,
   RuiIcon,
-  RuiInputNumber,
   RuiPopconfirm,
   RuiSkeleton,
   RuiStatusDot,
@@ -34,9 +33,6 @@ export function CircuitBreakerPage(): React.ReactElement {
   const toast = useToast();
   const [resettingAll, setResettingAll] = useState(false);
   const [expandedErrorKey, setExpandedErrorKey] = useState<string | null>(null);
-  const [configOpen, setConfigOpen] = useState<boolean>(() =>
-    typeof window === 'undefined' ? true : window.innerWidth >= 640,
-  );
 
   const state = useReactiveSnapshot(() => ({
     providers: [...(scope.cbData.providers || [])],
@@ -47,15 +43,8 @@ export function CircuitBreakerPage(): React.ReactElement {
     },
     activeProviderId: String(scope.cbData.active_provider_id || ''),
     config: { ...(scope.cbData.config || {}) },
-    storeFile: String(scope.cbData.store_file || ''),
     loading: Boolean(scope.cbLoading),
     pingingModel: String(scope.pingingModel || ''),
-    configForm: {
-      request_timeout: Number(scope.cbConfigForm.request_timeout || 15),
-      threshold: Number(scope.cbConfigForm.threshold || 2),
-      cooldown: Number(scope.cbConfigForm.cooldown || 300),
-    },
-    configSaving: Boolean(scope.cbConfigSaving),
   }));
 
   const selected = state.selectedProvider;
@@ -417,87 +406,6 @@ export function CircuitBreakerPage(): React.ReactElement {
         </div>
       )}
 
-      {/* Collapsible Global Circuit Breaker Config */}
-      <RuiCard
-        className="bot-compact-card"
-        title={
-          <button
-            type="button"
-            onClick={() => setConfigOpen((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5">
-              <RuiIcon name="sliders-horizontal" size={15} className="text-brand-600" />
-              <span>{uiText('全局配置')}</span>
-            </span>
-            <span className="text-xs font-normal text-slate-500 flex items-center gap-1">
-              <span>{configOpen ? uiText('收起') : `${state.configForm.request_timeout}s · ${state.configForm.threshold}${uiText('次')} · ${state.configForm.cooldown}s`}</span>
-              <RuiIcon name={configOpen ? 'chevron-up' : 'chevron-down'} size={14} />
-            </span>
-          </button>
-        }
-      >
-        {configOpen && (
-          <div className="space-y-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
-                <label className="block text-xs font-medium text-slate-700 shrink-0">{uiText('超时 (秒)')}</label>
-                <RuiInputNumber
-                  value={state.configForm.request_timeout}
-                  min={3}
-                  max={60}
-                  step={1}
-                  onChange={(val) => {
-                    scope.cbConfigForm.request_timeout = val;
-                  }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
-                <label className="block text-xs font-medium text-slate-700 shrink-0">{uiText('阈值 (次)')}</label>
-                <RuiInputNumber
-                  value={state.configForm.threshold}
-                  min={1}
-                  max={10}
-                  step={1}
-                  onChange={(val) => {
-                    scope.cbConfigForm.threshold = val;
-                  }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
-                <label className="block text-xs font-medium text-slate-700 shrink-0">{uiText('冷却 (秒)')}</label>
-                <RuiInputNumber
-                  value={state.configForm.cooldown}
-                  min={30}
-                  max={3600}
-                  step={30}
-                  onChange={(val) => {
-                    scope.cbConfigForm.cooldown = val;
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100">
-              <span className="text-[11px] text-slate-400 font-mono truncate min-w-0 flex-1 bot-mobile-hide">
-                {state.storeFile || '-'}
-              </span>
-              <RuiButton
-                variant="primary"
-                size="sm"
-                icon="save"
-                loading={state.configSaving}
-                className="shrink-0 justify-center"
-                onClick={() => scope.saveCbConfig()}
-              >
-                {state.configSaving ? uiText('保存中...') : uiText('保存配置')}
-              </RuiButton>
-            </div>
-          </div>
-        )}
-      </RuiCard>
     </div>
   );
 }
